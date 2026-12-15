@@ -84,7 +84,7 @@ export function Footer() {
         <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-[var(--border-subtle)] pt-6 font-mono text-[11px] text-[var(--text-muted)] sm:flex-row sm:items-center">
           <span>© {year} Minindu Vithanage · Southframe. All rights reserved.</span>
           <span className="tracking-[0.16em] uppercase">
-            35MM // FULL FRAME // DESIGNED WITH PRECISION
+            35MM · FULL FRAME · DESIGNED WITH PRECISION
           </span>
         </div>
       </div>

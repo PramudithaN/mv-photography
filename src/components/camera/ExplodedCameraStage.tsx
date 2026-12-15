@@ -80,10 +80,14 @@ function computeStoryState(p: number): StoryState {
 export function ExplodedCameraStage() {
   const sectionRef = useRef<HTMLElement | null>(null);
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
+  const isMobileRef = useRef(typeof window !== 'undefined' ? window.innerWidth < 768 : false);
   const navigate = useNavigate();
 
   const [activeLayer, setActiveLayer] = useState<CameraLayerId | null>(null);
   const [modelLoaded, setModelLoaded] = useState(false);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 768 : false
+  );
   const [story, setStory] = useState<StoryState>(() => computeStoryState(0));
 
   useEffect(() => {
@@ -127,15 +131,27 @@ export function ExplodedCameraStage() {
     renderer.toneMappingExposure = 1.05;
     host.appendChild(renderer.domElement);
 
+    const mobileStageGroup = new THREE.Group();
+    const driftGroup = new THREE.Group();
     const pivotRoot = new THREE.Group();
+    // Lock initial Beat 0 transform immediately so there is never a 2-angle flash on load
+    pivotRoot.position.set(0, -0.08, 0);
+    pivotRoot.rotation.set(Math.PI / 2, 0, 0);
+    pivotRoot.scale.setScalar(1.46);
+
     const bodyGroup = new THREE.Group();
     const lensGroup = new THREE.Group();
     pivotRoot.add(bodyGroup);
     pivotRoot.add(lensGroup);
-    scene.add(pivotRoot);
+    driftGroup.add(pivotRoot);
+    mobileStageGroup.add(driftGroup);
+    scene.add(mobileStageGroup);
 
     let tl: ReturnType<typeof createTimeline> | null = null;
     let disposed = false;
+    const parts: Record<string, THREE.Object3D | undefined> = {};
+    const originPos: Record<string, THREE.Vector3> = {};
+    const originRot: Record<string, THREE.Euler> = {};
 
     const edgeMat = new THREE.LineBasicMaterial({
       color: 0x141417,
@@ -167,10 +183,6 @@ export function ExplodedCameraStage() {
         const byName = (name: string) => model.getObjectByName(name);
         const bodyNames = ['chassis', 'leftModule', 'rightModule', 'frontGrip', 'topControls', 'evfModule'] as const;
         const lensNames = ['throatCollar', 'rearLensRing', 'apertureBarrel', 'focusBarrel', 'frontGlass'] as const;
-
-        const parts: Record<string, THREE.Object3D | undefined> = {};
-        const originPos: Record<string, THREE.Vector3> = {};
-        const originRot: Record<string, THREE.Euler> = {};
 
         bodyNames.forEach((name) => {
           const obj = byName(name);
@@ -320,34 +332,34 @@ export function ExplodedCameraStage() {
           7300
         );
 
-        // BEAT 6 (8150 -> 10000ms):
+        // BEAT 6 (8050 -> 10000ms):
         // Full 11-Part Solid Disassembly Finale right above Contact!
         tl.add(
           pivotRoot.position,
-          { x: 0, y: 0.05, z: 0, duration: 650 },
-          8150
+          { x: 0, y: 0.05, z: 0, duration: 550 },
+          8050
         );
         tl.add(
           pivotRoot.rotation,
-          { x: 0.34, y: -0.72, z: 0.12, duration: 850, ease: 'outCubic' },
-          8150
+          { x: 0.34, y: -0.72, z: 0.12, duration: 700, ease: 'outCubic' },
+          8050
         );
         tl.add(
           camera.position,
-          { x: -1.05, y: 1.35, z: 10.1, duration: 850, ease: 'outCubic' },
-          8150
+          { x: -1.05, y: 1.35, z: 10.1, duration: 700, ease: 'outCubic' },
+          8050
         );
         tl.add(
           edgeMat,
-          { opacity: 0.24, duration: 700 },
-          8250
+          { opacity: 0.24, duration: 600 },
+          8100
         );
 
         const movePart = (
           key: string,
           delta: { x?: number; y?: number; z?: number },
           startMs: number,
-          dur = 1350
+          dur = 800
         ) => {
           const obj = parts[key];
           const orig = originPos[key];
@@ -365,36 +377,24 @@ export function ExplodedCameraStage() {
           );
         };
 
-        movePart('evfModule', { y: 0.56, z: -0.1 }, 8350);
-        movePart('topControls', { y: 0.32 }, 8320);
-        movePart('leftModule', { x: -0.45 }, 8360);
-        movePart('rightModule', { x: 0.45 }, 8360);
-        movePart('frontGrip', { x: -0.22, z: 0.32 }, 8380);
+        movePart('evfModule', { y: 0.62, z: -0.12 }, 8060, 800);
+        movePart('topControls', { y: 0.36 }, 8050, 800);
+        movePart('leftModule', { x: -0.48 }, 8080, 800);
+        movePart('rightModule', { x: 0.48 }, 8080, 800);
+        movePart('frontGrip', { x: -0.26, z: 0.36 }, 8100, 800);
 
-        movePart('throatCollar', { z: 0.26 }, 8350);
-        movePart('rearLensRing', { z: 0.54 }, 8400);
-        movePart('apertureBarrel', { z: 0.84 }, 8450);
-        movePart('focusBarrel', { z: 1.16 }, 8500);
-        movePart('frontGlass', { z: 1.52 }, 8550);
-
-        if (parts.apertureBarrel && originRot.apertureBarrel) {
-          tl.add(
-            parts.apertureBarrel.rotation,
-            { z: originRot.apertureBarrel.z + 0.65, duration: 1350, ease: 'outSine' },
-            8450
-          );
-        }
-        if (parts.focusBarrel && originRot.focusBarrel) {
-          tl.add(
-            parts.focusBarrel.rotation,
-            { z: originRot.focusBarrel.z - 0.45, duration: 1350, ease: 'outSine' },
-            8500
-          );
-        }
+        // Front-to-back stagger ensures no rear barrel can ever overtake or override frontGlass
+        movePart('frontGlass', { z: 2.62 }, 8050, 800);
+        movePart('focusBarrel', { z: 2.00 }, 8090, 800);
+        movePart('apertureBarrel', { z: 1.42 }, 8130, 800);
+        movePart('rearLensRing', { z: 0.88 }, 8170, 800);
+        movePart('throatCollar', { z: 0.40 }, 8210, 800);
 
         if (prefersReduced) {
           tl.seek(tl.duration * 0.92);
           setStory(computeStoryState(0.92));
+        } else {
+          tl.seek(currentProgress * tl.duration);
         }
       },
       undefined,
@@ -407,8 +407,11 @@ export function ExplodedCameraStage() {
       if (!host) return;
       const w = host.clientWidth || window.innerWidth;
       const h = host.clientHeight || window.innerHeight;
+      const mobile = w < 768;
+      isMobileRef.current = mobile;
+      setIsMobile(mobile);
       camera.aspect = w / h;
-      const zoomScale = w < 640 ? 1.52 : w < 1024 ? 1.2 : 1.0;
+      const zoomScale = w < 640 ? 1.72 : w < 1024 ? 1.24 : 1.0;
       camera.zoom = 1 / zoomScale;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
@@ -428,10 +431,60 @@ export function ExplodedCameraStage() {
     };
 
     const tick = () => {
-      currentProgress += (targetProgress - currentProgress) * 0.11;
+      currentProgress += (targetProgress - currentProgress) * 0.068;
 
       if (tl && !prefersReduced) {
         tl.seek(currentProgress * tl.duration);
+      }
+
+      // Calm low-frequency float on driftGroup + individual mechanical part micro-motion on scroll
+      if (!prefersReduced) {
+        const p = currentProgress;
+        driftGroup.rotation.set(
+          Math.sin(p * 7) * 0.025,
+          Math.sin(p * 9) * 0.045,
+          Math.sin(p * 6) * 0.015
+        );
+        driftGroup.position.set(0, Math.sin(p * 8) * 0.028, 0);
+
+        // Coaxial mechanical breathing (pure Z/Y translation so off-center barrel pivots never skew)
+        if (p < 0.80) {
+          if (parts.frontGlass && originPos.frontGlass) {
+            parts.frontGlass.position.z = originPos.frontGlass.z + Math.sin(p * 18) * 0.035;
+          }
+          if (parts.focusBarrel && originPos.focusBarrel) {
+            parts.focusBarrel.position.z = originPos.focusBarrel.z + Math.sin(p * 18 + 0.6) * 0.022;
+          }
+          if (parts.evfModule && originPos.evfModule) {
+            parts.evfModule.position.y = originPos.evfModule.y + Math.sin(p * 16) * 0.024;
+          }
+        }
+      }
+
+      // Stateless mobile stage framing: centered visually at world X=0 and sized to fill each beat cleanly
+      if (isMobileRef.current) {
+        const w1 = bandOpacity(currentProgress, 0.04, 0.10, 0.17, 0.23); // Beat 1: Minindu bio
+        const w2 = bandOpacity(currentProgress, 0.18, 0.24, 0.35, 0.41); // Beat 2: Photography divisions
+        const w3 = bandOpacity(currentProgress, 0.36, 0.42, 0.52, 0.58); // Beat 3: Design polaroids
+        const w6 = bandOpacity(currentProgress, 0.80, 0.87, 1.0, 1.01);  // Beat 6: Exploded assembly
+
+        const w6Explode = bandOpacity(currentProgress, 0.81, 0.89, 1.0, 1.01);
+        const mobileScale = 1 - 0.10 * w1 + 0.42 * w2 + 0.06 * w3 - 0.08 * w6;
+        const mobileY = 1.02 * w1 + 1.18 * w2 + 1.56 * w3 + 0.55 * w6;
+        // Keep pivotRoot horizontally centered all the way until Beat 4 finishes centering pivotRoot.position.x at 0.59
+        const centerWeight = bandOpacity(currentProgress, 0.03, 0.05, 0.60, 0.64);
+        // Side-profile lens in Beat 2 extends in +X; exploded assembly in Beat 6 leans left in -X as parts separate
+        const visualOffsetX = -0.58 * w2 + 0.46 * w6Explode;
+
+        mobileStageGroup.scale.setScalar(mobileScale);
+        mobileStageGroup.position.set(
+          -pivotRoot.position.x * mobileScale * centerWeight + visualOffsetX,
+          mobileY,
+          0
+        );
+      } else {
+        mobileStageGroup.position.set(0, 0, 0);
+        mobileStageGroup.scale.setScalar(1);
       }
 
       const nextStory = computeStoryState(currentProgress);
@@ -491,7 +544,7 @@ export function ExplodedCameraStage() {
     <section
       id="camera-blueprint"
       ref={sectionRef}
-      className="relative h-[860vh] sm:h-[960vh] bg-[var(--bg-primary)]"
+      className="relative h-[1080vh] sm:h-[1200vh] bg-[var(--bg-primary)]"
     >
       <div className="sticky top-0 flex h-[100svh] w-full flex-col justify-between overflow-hidden bg-blueprint-grid px-4 pb-6 pt-20 sm:px-8 lg:px-12">
         <div className="pointer-events-none absolute inset-0 burgundy-radial" />
@@ -546,10 +599,10 @@ export function ExplodedCameraStage() {
             story.beat4Opacity > 0.05 ? 'z-0' : 'z-20'
           }`}
         >
-          {/* BEAT 1: Camera Right-Cropped -> Editorial Bio Column on LEFT */}
+          {/* BEAT 1: Camera Right-Cropped -> Editorial Bio Column (Bottom-docked on mobile, left on desktop) */}
           {story.beat1Opacity > 0.01 && (
             <div
-              className="pointer-events-none absolute left-0 max-w-[540px] pr-6"
+              className="pointer-events-none absolute inset-x-0 bottom-10 mx-auto max-w-[540px] border border-[var(--border-subtle)] bg-[#e4e4e2]/88 p-4 backdrop-blur-md md:inset-x-auto md:bottom-auto md:left-0 md:border-0 md:bg-transparent md:p-0 md:pr-6 md:backdrop-blur-none"
               style={{
                 opacity: story.beat1Opacity,
                 transform: `translateY(${(1 - story.beat1Opacity) * 20}px)`,
@@ -558,23 +611,23 @@ export function ExplodedCameraStage() {
               <div className="relative">
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute -left-2 -top-7 text-6xl text-[var(--text-primary)]/12 sm:text-7xl"
+                  className="pointer-events-none absolute -left-2 -top-5 text-5xl text-[var(--text-primary)]/12 sm:-top-7 sm:text-7xl"
                   style={{ fontFamily: 'var(--font-script)' }}
                 >
                   Minindu,
                 </span>
-                <h2 className="relative font-display text-4xl font-bold tracking-[0.06em] uppercase text-[var(--text-primary)] sm:text-5xl">
+                <h2 className="relative font-display text-3xl font-bold tracking-[0.06em] uppercase text-[var(--text-primary)] sm:text-5xl">
                   MININDU,
                 </h2>
               </div>
 
-              <div className="mt-5 space-y-4 text-xs leading-relaxed text-[var(--text-secondary)] sm:text-sm">
+              <div className="mt-3 space-y-2.5 text-xs leading-relaxed text-[var(--text-secondary)] sm:mt-5 sm:space-y-4 sm:text-sm">
                 <p>
                   Working at the intersection of structured visual design and optical storytelling,
                   Minindu Vithanage crafts brand identity systems, tactile packaging, and digital
                   interfaces defined by restraint and clarity.
                 </p>
-                <p>
+                <p className="hidden sm:block">
                   Every frame obeys the same discipline: measured light, deliberate negative space,
                   and architectural tension across both screen and print.
                 </p>
@@ -584,51 +637,51 @@ export function ExplodedCameraStage() {
                 </p>
               </div>
 
-              <div className="mt-6 font-mono text-[11px] tracking-[0.14em] text-[var(--text-muted)]">
-                @mininduvithanage
+              <div className="mt-3 font-mono text-[10px] tracking-[0.14em] text-[var(--text-muted)] sm:mt-6 sm:text-[11px]">
+                @minindu01
               </div>
             </div>
           )}
 
-          {/* BEAT 2: Camera Sideways LEFT -> 2 Photography Archival Cards (Southframe & Minindu) on RIGHT */}
+          {/* BEAT 2: Camera Sideways LEFT -> 2 Photography Archival Cards (Compact 2-col on mobile, full on desktop) */}
           {story.beat2Opacity > 0.01 && (
             <div
-              className={`absolute right-0 w-full max-w-[630px] ${
+              className={`absolute inset-x-0 bottom-8 mx-auto w-full max-w-[630px] md:inset-x-auto md:bottom-auto md:right-0 ${
                 story.beat2Opacity > 0.2 ? 'pointer-events-auto' : 'pointer-events-none'
               }`}
               style={{
                 opacity: story.beat2Opacity,
-                transform: `translate3d(${(1 - story.beat2Opacity) * 32}px, ${(1 - story.beat2Opacity) * 16}px, 0) scale(${0.96 + story.beat2Opacity * 0.04})`,
+                transform: `translate3d(${isMobile ? 0 : (1 - story.beat2Opacity) * 32}px, ${(1 - story.beat2Opacity) * 16}px, 0) scale(${0.96 + story.beat2Opacity * 0.04})`,
               }}
             >
-              <div className="mb-4 flex items-center justify-between">
-                <span className="font-mono text-[10px] tracking-[0.24em] uppercase text-[var(--accent-bright)]">
+              <div className="mb-2.5 flex items-center justify-between sm:mb-4">
+                <span className="font-mono text-[9px] sm:text-[10px] tracking-[0.22em] uppercase text-[var(--accent-bright)]">
                   01 · TWO PHOTOGRAPHY DIVISIONS
                 </span>
-                <span className="font-mono text-[10px] tracking-[0.16em] uppercase text-[var(--text-muted)]">
+                <span className="hidden sm:inline font-mono text-[10px] tracking-[0.16em] uppercase text-[var(--text-muted)]">
                   SELECT TO ENTER GALLERY
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+              <div className="grid grid-cols-2 gap-3 sm:gap-5">
                 {/* Southframe Archival Card */}
                 <Link
                   to="/photography/southframe"
                   data-cursor="SOUTHFRAME"
-                  className="group flex flex-col justify-between border border-[var(--border-subtle)] bg-[#f8f8f6] p-5 shadow-[0_20px_48px_rgba(20,20,23,0.12)] transition-all duration-400 hover:-translate-y-1 hover:border-[var(--accent-primary)]"
+                  className="group flex flex-col justify-between border border-[var(--border-subtle)] bg-[#f8f8f6] p-3 shadow-[0_20px_48px_rgba(20,20,23,0.12)] transition-all duration-400 hover:-translate-y-1 hover:border-[var(--accent-primary)] sm:p-5"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-[9px] tracking-[0.22em] uppercase text-[#141417]">
-                      SOUTHFRAME STUDIO
+                    <span className="font-mono text-[8px] tracking-[0.16em] uppercase text-[#141417] sm:text-[9px] sm:tracking-[0.22em]">
+                      SOUTHFRAME
                     </span>
-                    <div className="flex items-center gap-1.5">
+                    <div className="hidden sm:flex items-center gap-1.5">
                       <span className="h-1 w-1 rounded-full bg-[#141417]" />
                       <span className="h-1 w-1 rounded-full bg-[#141417]" />
                       <span className="h-1 w-1 rounded-full bg-[#141417]" />
                     </div>
                   </div>
 
-                  <div className="mt-4 aspect-[4/3] w-full overflow-hidden bg-[#16161a]">
+                  <div className="mt-2.5 aspect-[4/3] w-full overflow-hidden bg-[#16161a] sm:mt-4">
                     <img
                       src={SOUTHFRAME_PHOTOS[0].src}
                       alt={SOUTHFRAME_PHOTOS[0].alt}
@@ -636,23 +689,27 @@ export function ExplodedCameraStage() {
                     />
                   </div>
 
-                  <div className="mt-4">
-                    <h3 className="font-display text-xl font-bold leading-tight text-[#8b1e2d]">
+                  <div className="mt-2.5 sm:mt-4">
+                    <h3 className="font-display text-sm font-bold leading-tight text-[#8b1e2d] sm:text-xl">
                       Southframe Studio.
                     </h3>
-                    <p className="mt-1.5 text-[11px] leading-relaxed text-[#4c4a46]">
+                    <p className="mt-1 hidden text-[11px] leading-relaxed text-[#4c4a46] sm:block">
                       Commercial campaigns, architecture, and flagship live events.
                     </p>
                   </div>
 
-                  <div className="mt-5 flex items-end justify-between border-t border-black/10 pt-3">
+                  <div className="mt-3 flex items-end justify-between border-t border-black/10 pt-2 sm:mt-5 sm:pt-3">
                     <div>
-                      <div className="font-sans text-xs font-medium text-[#141417]">
-                        01 Commercial / 2026
+                      <div className="font-sans text-[10px] font-medium text-[#141417] sm:text-xs">
+                        01 Commercial
                       </div>
-                      <div className="font-mono text-[9px] text-[#52504c]">southframe.lk</div>
+                      <div className="hidden sm:block font-mono text-[9px] text-[#52504c]">
+                        southframe.lk
+                      </div>
                     </div>
-                    <ArchivalBarcode label="STUDIO" />
+                    <div className="hidden sm:block">
+                      <ArchivalBarcode label="STUDIO" />
+                    </div>
                   </div>
                 </Link>
 
@@ -660,20 +717,20 @@ export function ExplodedCameraStage() {
                 <Link
                   to="/photography/minindu"
                   data-cursor="FINE ART"
-                  className="group flex flex-col justify-between border border-[var(--border-subtle)] bg-[#f8f8f6] p-5 shadow-[0_20px_48px_rgba(20,20,23,0.12)] transition-all duration-400 hover:-translate-y-1 hover:border-[var(--accent-primary)]"
+                  className="group flex flex-col justify-between border border-[var(--border-subtle)] bg-[#f8f8f6] p-3 shadow-[0_20px_48px_rgba(20,20,23,0.12)] transition-all duration-400 hover:-translate-y-1 hover:border-[var(--accent-primary)] sm:p-5"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-[9px] tracking-[0.22em] uppercase text-[#141417]">
-                      PERSONAL ARCHIVE
+                    <span className="font-mono text-[8px] tracking-[0.16em] uppercase text-[#141417] sm:text-[9px] sm:tracking-[0.22em]">
+                      PERSONAL
                     </span>
-                    <div className="flex items-center gap-1.5">
+                    <div className="hidden sm:flex items-center gap-1.5">
                       <span className="h-1 w-1 rounded-full bg-[#141417]" />
                       <span className="h-1 w-1 rounded-full bg-[#141417]" />
                       <span className="h-1 w-1 rounded-full bg-[#141417]" />
                     </div>
                   </div>
 
-                  <div className="mt-4 aspect-[4/3] w-full overflow-hidden bg-[#16161a]">
+                  <div className="mt-2.5 aspect-[4/3] w-full overflow-hidden bg-[#16161a] sm:mt-4">
                     <img
                       src={MININDU_PHOTOS[0].src}
                       alt={MININDU_PHOTOS[0].alt}
@@ -681,65 +738,68 @@ export function ExplodedCameraStage() {
                     />
                   </div>
 
-                  <div className="mt-4">
-                    <h3 className="font-display text-xl font-bold leading-tight text-[#141417]">
+                  <div className="mt-2.5 sm:mt-4">
+                    <h3 className="font-display text-sm font-bold leading-tight text-[#141417] sm:text-xl">
                       Minindu Vithanage.
                     </h3>
-                    <p className="mt-1.5 text-[11px] leading-relaxed text-[#4c4a46]">
+                    <p className="mt-1 hidden text-[11px] leading-relaxed text-[#4c4a46] sm:block">
                       Portraiture, silver-gelatin street monochrome &amp; fine-art studies.
                     </p>
                   </div>
 
-                  <div className="mt-5 flex items-end justify-between border-t border-black/10 pt-3">
+                  <div className="mt-3 flex items-end justify-between border-t border-black/10 pt-2 sm:mt-5 sm:pt-3">
                     <div>
-                      <div className="font-sans text-xs font-medium text-[#141417]">
-                        02 Fine-Art / 2026
+                      <div className="font-sans text-[10px] font-medium text-[#141417] sm:text-xs">
+                        02 Fine-Art
                       </div>
-                      <div className="font-mono text-[9px] text-[#52504c]">minindu.studio</div>
+                      <div className="hidden sm:block font-mono text-[9px] text-[#52504c]">
+                        minindu.studio
+                      </div>
                     </div>
-                    <ArchivalBarcode label="ARCHIVE" />
+                    <div className="hidden sm:block">
+                      <ArchivalBarcode label="ARCHIVE" />
+                    </div>
                   </div>
                 </Link>
               </div>
             </div>
           )}
 
-          {/* BEAT 3: Camera Forward RIGHT -> Design Polaroid Collage on LEFT */}
+          {/* BEAT 3: Camera Forward RIGHT -> Design Polaroid Collage (Bottom-docked on mobile, left on desktop) */}
           {story.beat3Opacity > 0.01 && (
             <div
-              className={`absolute left-0 w-full max-w-[590px] ${
+              className={`absolute inset-x-0 bottom-8 mx-auto w-full max-w-[590px] md:inset-x-auto md:bottom-auto md:left-0 ${
                 story.beat3Opacity > 0.2 ? 'pointer-events-auto' : 'pointer-events-none'
               }`}
               style={{
                 opacity: story.beat3Opacity,
-                transform: `translate3d(${(1 - story.beat3Opacity) * -32}px, ${(1 - story.beat3Opacity) * 16}px, 0) scale(${0.96 + story.beat3Opacity * 0.04})`,
+                transform: `translate3d(${isMobile ? 0 : (1 - story.beat3Opacity) * -32}px, ${(1 - story.beat3Opacity) * 16}px, 0) scale(${0.96 + story.beat3Opacity * 0.04})`,
               }}
             >
-              <div className="relative mb-6 inline-block">
+              <div className="relative mb-4 flex flex-wrap items-center gap-2.5 sm:mb-6 sm:inline-block">
                 <h2
-                  className="text-4xl font-bold leading-[0.95] tracking-[-0.03em] text-[var(--text-primary)] sm:text-5xl"
+                  className="text-3xl font-bold leading-[0.95] tracking-[-0.03em] text-[var(--text-primary)] sm:text-5xl"
                   style={{ fontFamily: 'var(--font-editorial-bold)' }}
                 >
                   Design Collection
                 </h2>
                 <span
-                  className="absolute -bottom-2 -right-5 rotate-[-7deg] px-2.5 py-0.5 font-mono text-[9px] font-semibold tracking-[0.18em] uppercase text-white shadow-sm"
+                  className="inline-block rotate-[-4deg] px-2 py-0.5 font-mono text-[8px] font-semibold tracking-[0.16em] uppercase text-white shadow-sm sm:absolute sm:-bottom-2 sm:-right-5 sm:rotate-[-7deg] sm:px-2.5 sm:text-[9px]"
                   style={{ backgroundColor: 'var(--accent-primary)' }}
                 >
                   CASE STUDIES
                 </span>
               </div>
 
-              {/* Overlapping Polaroids + Remaining Pair */}
-              <div className="grid grid-cols-2 gap-5 sm:gap-6">
+              <div className="grid grid-cols-2 gap-3 sm:gap-6">
                 {DESIGN_PROJECTS.map((project, idx) => {
-                  const tilts = [-5, 3.5, -2.5, 4.5];
+                  const tilts = [-4, 3, -2.5, 4];
                   return (
                     <Link
                       key={project.slug}
                       to={`/design/${project.slug}`}
                       data-cursor="CASE STUDY"
-                      className="group relative rounded-[2px] bg-[#f5f5f2] p-2.5 pb-4 shadow-[0_18px_38px_rgba(20,20,23,0.16)] transition-all duration-400 hover:z-30 hover:!rotate-0 hover:scale-[1.04]"
+                      className="group relative rounded-[2px] bg-[#f5f5f2] p-2 pb-3 shadow-[0_18px_38px_rgba(20,20,23,0.16)] transition-all duration-400 hover:z-30 hover:!rotate-0 hover:scale-[1.04] sm:p-2.5 sm:pb-4"
                       style={{ transform: `rotate(${tilts[idx % tilts.length]}deg)` }}
                     >
                       <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#1a1a1f]">
@@ -752,11 +812,11 @@ export function ExplodedCameraStage() {
                           <ArrowUpRight className="h-3 w-3" />
                         </span>
                       </div>
-                      <div className="mt-2.5 text-center">
-                        <h3 className="font-display text-sm font-bold tracking-tight text-[#141417]">
+                      <div className="mt-2 text-center sm:mt-2.5">
+                        <h3 className="truncate font-display text-xs font-bold tracking-tight text-[#141417] sm:text-sm">
                           {project.title}
                         </h3>
-                        <p className="font-sans text-[10px] text-[#52504c]">
+                        <p className="truncate font-sans text-[9px] text-[#52504c] sm:text-[10px]">
                           {project.category} · {project.year}
                         </p>
                       </div>
@@ -767,35 +827,41 @@ export function ExplodedCameraStage() {
             </div>
           )}
 
-          {/* BEAT 4: Solo Lens Face-On Center with 6 Fanned Polaroids */}
+          {/* BEAT 4: Solo Lens Face-On Center with 6 Fanned Polaroids (Scaled cleanly on mobile) */}
           {story.beat4Opacity > 0.01 && (
             <div
               className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center"
               style={{ opacity: story.beat4Opacity }}
             >
-              <div className="relative flex h-[450px] w-full max-w-[920px] items-center justify-center">
-                {LENS_FAN_PRINTS.map((print, idx) => (
-                  <div
-                    key={idx}
-                    className="absolute w-36 sm:w-44 rounded-[2px] bg-[#f5f5f2] p-2 pb-4 shadow-[0_18px_38px_rgba(20,20,23,0.22)]"
-                    style={{
-                      transform: `translate(${print.x * story.beat4Opacity}px, ${print.y * story.beat4Opacity}px) rotate(${print.rot * story.beat4Opacity}deg) scale(${0.7 + print.scale * 0.3 * story.beat4Opacity})`,
-                    }}
-                  >
-                    <img
-                      src={print.src}
-                      alt={print.title}
-                      className="aspect-[4/3] w-full object-cover"
-                    />
-                    <div className="mt-2 truncate text-center font-display text-[10px] font-bold tracking-tight text-[#141417]">
-                      {print.title}
+              <div className="-mt-4 relative flex h-[380px] w-full max-w-[920px] items-center justify-center sm:mt-0 sm:h-[450px]">
+                {LENS_FAN_PRINTS.map((print, idx) => {
+                  const spreadX = isMobile ? 0.36 : 1;
+                  const spreadY = isMobile ? 0.62 : 1;
+                  const scrollTwist = (story.progress - 0.67) * 36;
+                  const scrollFloatY = Math.sin(story.progress * 18 + idx) * 4;
+                  return (
+                    <div
+                      key={idx}
+                      className="absolute w-24 rounded-[2px] bg-[#f5f5f2] p-1.5 pb-2.5 shadow-[0_18px_38px_rgba(20,20,23,0.22)] sm:w-44 sm:p-2 sm:pb-4"
+                      style={{
+                        transform: `translate(${print.x * spreadX * story.beat4Opacity}px, ${print.y * spreadY * story.beat4Opacity + scrollFloatY}px) rotate(${print.rot * story.beat4Opacity + scrollTwist * (idx % 2 === 0 ? 0.35 : -0.35)}deg) scale(${0.7 + print.scale * 0.3 * story.beat4Opacity})`,
+                      }}
+                    >
+                      <img
+                        src={print.src}
+                        alt={print.title}
+                        className="aspect-[4/3] w-full object-cover"
+                      />
+                      <div className="mt-1.5 truncate text-center font-display text-[8px] font-bold tracking-tight text-[#141417] sm:mt-2 sm:text-[10px]">
+                        {print.title}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               <div
-                className="mt-8 text-center"
+                className="mt-4 px-4 text-center sm:mt-8"
                 style={{
                   transform: `translateY(${(1 - story.beat4Opacity) * 18}px)`,
                 }}
@@ -803,60 +869,86 @@ export function ExplodedCameraStage() {
                 <p className="font-sans text-xs tracking-[0.04em] text-[var(--text-secondary)] sm:text-base">
                   Capturing light, form, and legacy. One frame at a time.
                 </p>
-                <h3 className="mt-1.5 font-display text-lg font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl">
+                <h3 className="mt-1 font-display text-base font-bold tracking-tight text-[var(--text-primary)] sm:mt-1.5 sm:text-2xl">
                   Southframe · Minindu Vithanage Photography
                 </h3>
               </div>
             </div>
           )}
 
-          {/* BEAT 6: Final 11-Part Disassembly Callouts (Desktop, right before Contact) */}
+          {/* BEAT 6: Final 11-Part Disassembly Callouts (Responsive: 2x2 bar on mobile, 4 corners on desktop) */}
           {story.calloutsVisible && (
-            <div className="pointer-events-none absolute inset-0 hidden lg:block">
-              {[
-                { part: CAMERA_PARTS[0], style: { left: '16px', bottom: '18px' } },
-                { part: CAMERA_PARTS[2], style: { right: '16px', top: '20px' } },
-                { part: CAMERA_PARTS[3], style: { right: '16px', top: '210px' } },
-                { part: CAMERA_PARTS[1], style: { right: '16px', bottom: '18px' } },
-              ].map(({ part, style }) => {
-                const isActive = activeLayer === part.id;
-                return (
+            <>
+              <div className="pointer-events-none absolute inset-0 hidden lg:block">
+                {[
+                  { part: CAMERA_PARTS[0], style: { left: '16px', bottom: '18px' } },
+                  { part: CAMERA_PARTS[2], style: { right: '16px', top: '20px' } },
+                  { part: CAMERA_PARTS[3], style: { right: '16px', top: '210px' } },
+                  { part: CAMERA_PARTS[1], style: { right: '16px', bottom: '18px' } },
+                ].map(({ part, style }) => {
+                  const isActive = activeLayer === part.id;
+                  return (
+                    <button
+                      key={part.id}
+                      type="button"
+                      onMouseEnter={() => setActiveLayer(part.id)}
+                      onMouseLeave={() => setActiveLayer(null)}
+                      onClick={() => handleNavigate(part.craftLink.to)}
+                      data-cursor="OPEN"
+                      className="pointer-events-auto absolute w-60 border p-3.5 text-left shadow-sm transition-all duration-300"
+                      style={{
+                        ...style,
+                        backgroundColor: isActive
+                          ? 'rgba(139, 30, 45, 0.12)'
+                          : 'rgba(255, 255, 255, 0.9)',
+                        borderColor: isActive ? 'var(--accent-bright)' : 'var(--border-medium)',
+                        backdropFilter: 'blur(10px)',
+                      }}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-[9px] tracking-[0.22em] uppercase text-[var(--accent-bright)]">
+                          {part.code}
+                        </span>
+                        <ArrowUpRight className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                      </div>
+                      <div className="mt-1 font-display text-sm font-medium text-[var(--text-primary)]">
+                        {part.name}
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+                        {part.subtitle}
+                      </div>
+                      <div className="mt-2 border-t border-[var(--border-subtle)] pt-2 font-mono text-[10px] tracking-[0.14em] uppercase text-[var(--text-primary)]">
+                        {part.craftLink.label}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Mobile Compact 2x2 Discipline Links */}
+              <div className="pointer-events-auto absolute inset-x-0 bottom-4 grid grid-cols-2 gap-2 lg:hidden">
+                {CAMERA_PARTS.map((part) => (
                   <button
                     key={part.id}
                     type="button"
-                    onMouseEnter={() => setActiveLayer(part.id)}
-                    onMouseLeave={() => setActiveLayer(null)}
                     onClick={() => handleNavigate(part.craftLink.to)}
-                    data-cursor="OPEN"
-                    className="pointer-events-auto absolute w-60 border p-3.5 text-left shadow-sm transition-all duration-300"
-                    style={{
-                      ...style,
-                      backgroundColor: isActive
-                        ? 'rgba(139, 30, 45, 0.12)'
-                        : 'rgba(255, 255, 255, 0.9)',
-                      borderColor: isActive ? 'var(--accent-bright)' : 'var(--border-medium)',
-                      backdropFilter: 'blur(10px)',
-                    }}
+                    className="flex items-center justify-between border border-[var(--border-medium)] bg-white/90 px-3 py-2 text-left backdrop-blur-md"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono text-[9px] tracking-[0.22em] uppercase text-[var(--accent-bright)]">
+                    <div className="min-w-0">
+                      <div className="font-mono text-[8px] tracking-[0.18em] uppercase text-[var(--accent-bright)]">
                         {part.code}
-                      </span>
-                      <ArrowUpRight className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                      </div>
+                      <div className="truncate font-display text-[11px] font-medium text-[var(--text-primary)]">
+                        {part.craftLink.discipline === 'Multidisciplinary Practice'
+                          ? 'Practice & Contact'
+                          : part.craftLink.discipline}
+                      </div>
                     </div>
-                    <div className="mt-1 font-display text-sm font-medium text-[var(--text-primary)]">
-                      {part.name}
-                    </div>
-                    <div className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
-                      {part.subtitle}
-                    </div>
-                    <div className="mt-2 border-t border-[var(--border-subtle)] pt-2 font-mono text-[10px] tracking-[0.14em] uppercase text-[var(--text-primary)]">
-                      {part.craftLink.label}
-                    </div>
+                    <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)]" />
                   </button>
-                );
-              })}
-            </div>
+                ))}
+              </div>
+            </>
           )}
         </div>
 

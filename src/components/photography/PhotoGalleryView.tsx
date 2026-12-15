@@ -145,18 +145,18 @@ export function PhotoGalleryView({
           <div className="mx-auto mt-12 max-w-[920px]">
             <div className="flex items-start justify-between gap-6">
               <div>
-                {/* Overlapping Charcoal Block behind first word (matching "Today Minimalist.") */}
+                <img
+                  src="/images/minindu/minindu-logo.avif"
+                  alt="Minindu Vithanage Photography"
+                  className="mb-4 h-9 w-auto mix-blend-multiply sm:h-11"
+                />
+                {/* Overlapping Charcoal Block behind first letters (matching "Today Minimalist.") */}
                 <h1 className="font-display text-4xl font-bold leading-[1.06] tracking-tight text-[#141417] sm:text-6xl">
-                  <span className="relative inline-block pl-6 pt-3">
-                    <span
-                      aria-hidden="true"
-                      className="absolute left-0 top-0 h-11 w-24 bg-[#141417] sm:h-14 sm:w-32"
-                    />
-                    <span className="relative z-10 text-white mix-blend-difference">
-                      Minindu
-                    </span>
+                  <span className="inline-flex items-baseline">
+                    <span className="bg-[#141417] px-2.5 py-0.5 text-white">Min</span>
+                    <span className="pl-0.5 text-[#141417]">indu</span>
                   </span>
-                  <span className="block pl-6">Minimalist.</span>
+                  <span className="mt-1 block">Minimalist.</span>
                 </h1>
 
                 {/* Three-dot minimal divider */}
@@ -254,8 +254,8 @@ export function PhotoGalleryView({
                       {/* High-Contrast Outlined Numeral (01 / 02 / 03 / 04) */}
                       <span
                         aria-hidden="true"
-                        className={`pointer-events-none absolute z-20 select-none font-display text-5xl font-bold leading-none sm:text-6xl ${
-                          isOdd ? '-top-5 right-3 sm:-top-6 sm:right-5' : 'top-8 -left-4 sm:-left-7'
+                        className={`pointer-events-none absolute z-20 select-none font-display text-4xl font-bold leading-none sm:text-6xl ${
+                          isOdd ? '-top-4 right-2 sm:-top-6 sm:right-5' : 'top-3 left-2 sm:top-8 sm:-left-7'
                         }`}
                         style={{
                           color: '#f5f5f2',

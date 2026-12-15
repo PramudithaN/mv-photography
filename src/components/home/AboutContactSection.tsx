@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Check, Copy, Send } from 'lucide-react';
+import { ArrowUpRight, Check, Copy, Send } from 'lucide-react';
 import { SITE_INFO } from '../../data/site';
 import { SOUTHFRAME_PHOTOS } from '../../data/southframe';
 import { MININDU_PHOTOS } from '../../data/minindu';
@@ -71,11 +71,18 @@ export function AboutContactSection() {
             </div>
 
             <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
-              <h2 className="font-display text-3xl font-bold uppercase leading-[1.06] tracking-tight text-[#141417] sm:col-span-5 sm:text-4xl">
-                CRAFTED IN
-                <span className="block">CHARCOAL</span>
-                <span className="block text-[var(--accent-primary)]">&amp; LIGHT.</span>
-              </h2>
+              <div className="sm:col-span-5">
+                <h2 className="font-display text-3xl font-bold uppercase leading-[1.06] tracking-tight text-[#141417] sm:text-4xl">
+                  CRAFTED IN
+                  <span className="block">CHARCOAL</span>
+                  <span className="block text-[var(--accent-primary)]">&amp; LIGHT.</span>
+                </h2>
+                <img
+                  src="/images/minindu/minindu-logo.avif"
+                  alt="Minindu Vithanage Photography"
+                  className="mt-6 h-9 w-auto mix-blend-multiply sm:h-10"
+                />
+              </div>
 
               <div className="space-y-4 text-xs leading-relaxed text-[#4c4a46] sm:col-span-7 sm:text-right sm:text-sm">
                 <p>{SITE_INFO.bio}</p>
@@ -105,7 +112,7 @@ export function AboutContactSection() {
             </div>
 
             <div className="mt-8 text-center font-sans text-[11px] text-[#4c4a46]">
-              @mininduvithanage
+              @minindu01
             </div>
           </div>
         </div>
@@ -167,7 +174,7 @@ export function AboutContactSection() {
 
               {/* Split-Block Display Word (matching PERJALA[NAN]) */}
               <div className="mt-10">
-                <div className="inline-flex items-stretch font-display text-3xl font-bold tracking-[0.08em] uppercase sm:text-4xl">
+                <div className="inline-flex items-stretch font-display text-2xl font-bold tracking-[0.06em] uppercase sm:text-4xl sm:tracking-[0.08em]">
                   <span className="py-1 text-[#7a7670]">COMM</span>
                   <span className="bg-[var(--accent-primary)] px-2.5 py-1 text-white">
                     ISSION
@@ -207,6 +214,27 @@ export function AboutContactSection() {
                       </>
                     )}
                   </button>
+                </div>
+              </div>
+
+              {/* Social Channels */}
+              <div className="mt-4">
+                <div className="font-mono text-[9px] tracking-[0.2em] uppercase text-[var(--text-muted)]">
+                  Socials
+                </div>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {SITE_INFO.socials.map((social) => (
+                    <a
+                      key={social.id}
+                      href={social.href}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 border border-[var(--border-medium)] bg-[#fafaf8] px-3 py-1.5 font-mono text-[10px] tracking-[0.14em] uppercase text-[var(--text-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white"
+                    >
+                      {social.label}
+                      <ArrowUpRight className="h-3 w-3 opacity-70" />
+                    </a>
+                  ))}
                 </div>
               </div>
 
