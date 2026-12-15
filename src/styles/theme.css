@@ -12,11 +12,11 @@
   --bg-overlay: rgba(239, 239, 237, 0.92);
 
   /* Typography Families */
-  --font-display: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: 'Jost', 'Plus Jakarta Sans', sans-serif;
   --font-serif: 'Cormorant Garamond', Georgia, serif;
   --font-editorial-bold: 'Playfair Display', Georgia, serif;
-  --font-script: 'Alex Brush', cursive;
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-script: 'Mrs Saint Delafield', cursive;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
   /* Hairline Borders & Architectural Grid */

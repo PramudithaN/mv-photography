@@ -19,8 +19,6 @@ interface PhotoGalleryViewProps {
   };
 }
 
-const POLAROID_TILTS = [-5.5, 4.5, -3.2, 6.0, -4.8, 3.8];
-
 export function PhotoGalleryView({
   division,
   name,
@@ -61,15 +59,17 @@ export function PhotoGalleryView({
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-blueprint-grid pt-24 pb-28">
-      {/* Subtle diagonal window-light shadows (matching Antique Collection reference) */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 opacity-35"
-        style={{
-          backgroundImage:
-            'repeating-linear-gradient(-28deg, transparent 0px, transparent 120px, rgba(20,20,23,0.045) 120px, rgba(20,20,23,0.045) 210px)',
-        }}
-      />
+      {/* Subtle diagonal window-light shadows (Southframe only) */}
+      {isSouthframe && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-0 opacity-35"
+          style={{
+            backgroundImage:
+              'repeating-linear-gradient(-28deg, transparent 0px, transparent 120px, rgba(20,20,23,0.045) 120px, rgba(20,20,23,0.045) 210px)',
+          }}
+        />
+      )}
 
       {/* Division Hero Header */}
       <section className="relative z-10 mx-auto max-w-[1320px] px-5 pb-10 pt-6 sm:px-8 lg:px-12">
@@ -93,71 +93,152 @@ export function PhotoGalleryView({
           </Link>
         </div>
 
-        {/* Centered Editorial Title + Tilted Burgundy Accent Tape */}
-        <div className="mt-10 flex flex-col items-center text-center">
-          <div className="relative inline-block">
-            <h1
-              className="text-5xl font-bold leading-[0.94] tracking-[-0.03em] text-[var(--text-primary)] sm:text-7xl"
-              style={{ fontFamily: 'var(--font-editorial-bold)' }}
-            >
-              {isSouthframe ? 'Southframe' : 'Minindu'}
-              <span className="block">{isSouthframe ? 'Studio' : 'Collection'}</span>
-            </h1>
+        {/* Header: Centered for Southframe, Today Minimalist Swiss layout for Minindu */}
+        {isSouthframe ? (
+          <div className="mt-10 flex flex-col items-center text-center">
+            <div className="relative inline-block">
+              <h1
+                className="text-5xl font-bold leading-[0.94] tracking-[-0.03em] text-[var(--text-primary)] sm:text-7xl"
+                style={{ fontFamily: 'var(--font-editorial-bold)' }}
+              >
+                Southframe
+                <span className="block">Studio</span>
+              </h1>
+              <span
+                className="absolute -bottom-2 -right-4 rotate-[-8deg] px-3 py-1 font-mono text-[10px] font-semibold tracking-[0.18em] uppercase text-white shadow-md sm:-right-8"
+                style={{ backgroundColor: 'var(--accent-primary)' }}
+              >
+                COMMERCIAL
+              </span>
+            </div>
 
-            {/* Tilted Burgundy Accent Sticker Badge */}
-            <span
-              className="absolute -bottom-2 -right-4 rotate-[-8deg] px-3 py-1 font-mono text-[10px] font-semibold tracking-[0.18em] uppercase text-white shadow-md sm:-right-8"
-              style={{ backgroundColor: 'var(--accent-primary)' }}
-            >
-              {isSouthframe ? 'COMMERCIAL' : 'PERSONAL ARCHIVE'}
-            </span>
+            <p className="mt-6 font-mono text-[11px] tracking-[0.18em] uppercase text-[var(--text-secondary)]">
+              {tagline}
+            </p>
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-[var(--text-secondary)]">
+              {subtitle}
+            </p>
+
+            <div className="mt-8 flex flex-wrap justify-center gap-2">
+              {categories.map((cat) => {
+                const active = selectedCategory === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat)}
+                    data-cursor="FILTER"
+                    className="border px-4 py-2 font-mono text-[10px] tracking-[0.18em] uppercase transition-all duration-300"
+                    style={{
+                      borderColor: active ? 'var(--accent-bright)' : 'var(--border-medium)',
+                      backgroundColor: active ? 'var(--accent-primary)' : 'rgba(255,255,255,0.65)',
+                      color: active ? '#ffffff' : 'var(--text-secondary)',
+                    }}
+                  >
+                    {cat}
+                  </button>
+                );
+              })}
+            </div>
           </div>
+        ) : (
+          <div className="mx-auto mt-12 max-w-[920px]">
+            <div className="flex items-start justify-between gap-6">
+              <div>
+                {/* Overlapping Charcoal Block behind first word (matching "Today Minimalist.") */}
+                <h1 className="font-display text-4xl font-bold leading-[1.06] tracking-tight text-[#141417] sm:text-6xl">
+                  <span className="relative inline-block pl-6 pt-3">
+                    <span
+                      aria-hidden="true"
+                      className="absolute left-0 top-0 h-11 w-24 bg-[#141417] sm:h-14 sm:w-32"
+                    />
+                    <span className="relative z-10 text-white mix-blend-difference">
+                      Minindu
+                    </span>
+                  </span>
+                  <span className="block pl-6">Minimalist.</span>
+                </h1>
 
-          <p className="mt-6 font-mono text-[11px] tracking-[0.18em] uppercase text-[var(--text-secondary)]">
-            {tagline}
-          </p>
-          <p className="mt-3 max-w-xl text-sm leading-relaxed text-[var(--text-secondary)]">
-            {subtitle}
-          </p>
+                {/* Three-dot minimal divider */}
+                <div className="mt-6 flex items-center gap-2 pl-1">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#141417]" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#141417]" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#141417]" />
+                </div>
 
-          {/* Category Filter Pills */}
-          <div className="mt-8 flex flex-wrap justify-center gap-2">
-            {categories.map((cat) => {
-              const active = selectedCategory === cat;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat)}
-                  data-cursor="FILTER"
-                  className="border px-4 py-2 font-mono text-[10px] tracking-[0.18em] uppercase transition-all duration-300"
-                  style={{
-                    borderColor: active ? 'var(--accent-bright)' : 'var(--border-medium)',
-                    backgroundColor: active ? 'var(--accent-primary)' : 'rgba(255,255,255,0.65)',
-                    color: active ? '#ffffff' : 'var(--text-secondary)',
-                  }}
-                >
-                  {cat}
-                </button>
-              );
-            })}
+                <p className="mt-4 max-w-xs pl-1 font-sans text-xs font-medium leading-relaxed text-[var(--text-secondary)] sm:text-sm">
+                  {tagline}
+                  <br />
+                  Quiet frames in natural shadow.
+                </p>
+              </div>
+
+              <div className="flex flex-col items-end pt-3">
+                <span className="h-[2px] w-12 bg-[#141417]" />
+                <span className="mt-2 font-mono text-[11px] tracking-[0.14em] text-[var(--text-secondary)]">
+                  25/26
+                </span>
+              </div>
+            </div>
+
+            {/* Category Filter Pills */}
+            <div className="mt-8 flex flex-wrap gap-2">
+              {categories.map((cat) => {
+                const active = selectedCategory === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat)}
+                    data-cursor="FILTER"
+                    className="border px-3.5 py-1.5 font-mono text-[10px] tracking-[0.18em] uppercase transition-all duration-300"
+                    style={{
+                      borderColor: active ? '#141417' : 'var(--border-medium)',
+                      backgroundColor: active ? '#141417' : 'transparent',
+                      color: active ? '#ffffff' : 'var(--text-secondary)',
+                    }}
+                  >
+                    {cat}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        )}
       </section>
 
-      {/* Antique Collection Overlapping Polaroid Collage */}
-      <section className="relative z-10 mx-auto max-w-[980px] px-5 pt-10 sm:px-8">
-        <div ref={gridRef} className="relative flex flex-col items-center">
-          {/* Top Overlapping Pair + Curved Dashed Note */}
-          {filtered.length >= 2 ? (
-            <div className="relative flex w-full flex-col items-center lg:flex-row lg:items-center lg:justify-center lg:gap-10">
-              {/* Overlapping 2 Polaroids */}
-              <div className="relative flex h-[430px] w-full max-w-[520px] items-center justify-center sm:h-[480px]">
-                {[filtered[0], filtered[1]].map((photo, idx) => {
-                  const isFront = idx === 1;
-                  return (
+      {/* Southframe Editorial Magazine Spreads OR Minindu Polaroid Collage */}
+      {isSouthframe ? (
+        <section className="relative z-10 mx-auto max-w-[1160px] px-5 pt-10 sm:px-8">
+          <div ref={gridRef} className="space-y-20 sm:space-y-28">
+            {filtered.map((photo, idx) => {
+              const isOdd = idx % 2 === 0;
+              const numLabel = String(idx + 1).padStart(2, '0');
+
+              return (
+                <div key={photo.id} className="gallery-plate space-y-10">
+                  {/* Photo Strip with Same-Image Side Detail Slice & High-Contrast Numeral */}
+                  <div className="relative flex items-stretch gap-3 sm:gap-5">
+                    {/* Left Cropped Detail Slice of THIS Image on Odd Spreads */}
+                    {isOdd && (
+                      <div
+                        onClick={() => setLightboxIndex(idx)}
+                        role="button"
+                        tabIndex={-1}
+                        data-cursor="INSPECT"
+                        className="hidden w-20 shrink-0 cursor-pointer overflow-hidden bg-[#1a1a1f] sm:block md:w-28"
+                      >
+                        <img
+                          src={photo.src}
+                          alt=""
+                          aria-hidden="true"
+                          className="h-full w-full scale-110 object-cover object-left opacity-90"
+                        />
+                      </div>
+                    )}
+
+                    {/* Main Interactive Photo Plate */}
                     <article
-                      key={photo.id}
                       onClick={() => setLightboxIndex(idx)}
                       role="button"
                       tabIndex={0}
@@ -168,129 +249,224 @@ export function PhotoGalleryView({
                         }
                       }}
                       data-cursor="INSPECT"
-                      className={`gallery-plate group absolute w-[250px] cursor-pointer rounded-[2px] bg-[#f5f5f2] p-3 pb-5 shadow-[0_22px_48px_rgba(20,20,23,0.2)] transition-all duration-500 ease-out hover:z-30 hover:!rotate-0 hover:scale-[1.04] sm:w-[310px] sm:p-3.5 sm:pb-6 ${
-                        isFront
-                          ? 'z-20 translate-x-[58px] -translate-y-[38px] rotate-[-9deg] sm:translate-x-[82px] sm:-translate-y-[44px]'
-                          : 'z-10 -translate-x-[68px] translate-y-[44px] rotate-[-18deg] sm:-translate-x-[94px] sm:translate-y-[52px]'
-                      }`}
+                      className="group relative flex-1 cursor-pointer"
                     >
-                      <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#1a1a1f]">
+                      {/* High-Contrast Outlined Numeral (01 / 02 / 03 / 04) */}
+                      <span
+                        aria-hidden="true"
+                        className={`pointer-events-none absolute z-20 select-none font-display text-5xl font-bold leading-none sm:text-6xl ${
+                          isOdd ? '-top-5 right-3 sm:-top-6 sm:right-5' : 'top-8 -left-4 sm:-left-7'
+                        }`}
+                        style={{
+                          color: '#f5f5f2',
+                          WebkitTextStroke: '1.5px #141417',
+                          filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.28))',
+                        }}
+                      >
+                        {numLabel}
+                      </span>
+
+                      <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#1a1a1f]">
                         <img
                           src={photo.src}
                           alt={photo.alt}
                           loading="lazy"
                           decoding="async"
-                          className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                          className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
                         />
-                        <div className="absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center bg-black/65 text-white opacity-0 backdrop-blur-sm transition-opacity duration-300 group-hover:opacity-100">
+                        <div className="absolute right-3 bottom-3 flex h-8 w-8 items-center justify-center bg-black/65 text-white opacity-0 backdrop-blur-sm transition-opacity duration-300 group-hover:opacity-100">
                           <Maximize2 className="h-3.5 w-3.5" />
                         </div>
                       </div>
-                      <div className="mt-3.5 text-center">
-                        <h2 className="font-display text-base font-bold tracking-tight text-[#141417] sm:text-lg">
-                          {photo.title}
-                        </h2>
-                        <p className="mt-0.5 font-sans text-[10px] font-medium text-[#52504c]">
-                          {photo.clientOrSeries} · {photo.exif.focalLength}
-                        </p>
+
+                      {/* Metadata Bar directly beneath image */}
+                      <div className="mt-3 flex items-center justify-between font-mono text-[10px] tracking-[0.12em] text-[var(--text-secondary)] sm:text-[11px]">
+                        <span>{photo.clientOrSeries}</span>
+                        <span>
+                          {photo.exif.location} · {photo.exif.year}
+                        </span>
+                      </div>
+                    </article>
+
+                    {/* Right Cropped Detail Slice of THIS Image on Even Spreads */}
+                    {!isOdd && (
+                      <div
+                        onClick={() => setLightboxIndex(idx)}
+                        role="button"
+                        tabIndex={-1}
+                        data-cursor="INSPECT"
+                        className="hidden w-20 shrink-0 cursor-pointer overflow-hidden bg-[#1a1a1f] sm:block md:w-28"
+                      >
+                        <img
+                          src={photo.src}
+                          alt=""
+                          aria-hidden="true"
+                          className="h-full w-full scale-110 object-cover object-right opacity-90"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Editorial Typography & 4-Swatch Band (matching Make peace with Silence spread) */}
+                  <div className="grid grid-cols-1 items-start gap-8 border-b border-[var(--border-subtle)] pb-12 sm:grid-cols-12">
+                    <div className="sm:col-span-7">
+                      <h2 className="font-display text-3xl font-bold leading-[1.06] tracking-tight text-[var(--text-primary)] sm:text-4xl">
+                        {photo.title}
+                      </h2>
+                      <p className="mt-3 max-w-md text-xs leading-relaxed text-[var(--text-secondary)] sm:text-sm">
+                        {photo.description}
+                      </p>
+                      <div className="mt-6 flex items-center gap-1.5">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[var(--text-primary)]" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-[var(--text-primary)]" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-[var(--text-primary)]" />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col items-start sm:col-span-5 sm:items-end sm:text-right">
+                      <p className="font-mono text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                        {photo.exif.camera}
+                        <br />
+                        {photo.exif.lens}
+                        <br />
+                        {photo.exif.focalLength} · {photo.exif.aperture} · {photo.exif.shutter}
+                      </p>
+
+                      {/* 4-Swatch Studio Palette Strip */}
+                      <div className="mt-5 flex items-center">
+                        <span className="h-7 w-8 bg-[#141417]" />
+                        <span className="h-7 w-8 bg-[#4c4a46]" />
+                        <span className="h-7 w-8 bg-[#8b1e2d]" />
+                        <span className="h-7 w-8 bg-[#c8c5be]" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Cross-Division Banner */}
+          <div className="mt-20 flex flex-col items-start justify-between gap-6 border border-[var(--border-medium)] bg-white/75 p-8 backdrop-blur-sm sm:flex-row sm:items-center">
+            <div>
+              <span className="font-mono text-[10px] tracking-[0.24em] uppercase text-[var(--accent-bright)]">
+                COMPANION PHOTOGRAPHY DIVISION
+              </span>
+              <h3 className="mt-2 font-display text-2xl font-medium text-[var(--text-primary)]">
+                {siblingLink.name}
+              </h3>
+              <p className="mt-1 text-sm text-[var(--text-secondary)]">{siblingLink.label}</p>
+            </div>
+            <Link
+              to={siblingLink.to}
+              data-cursor="OPEN"
+              className="inline-flex items-center gap-3 border border-[var(--accent-primary)] bg-[var(--accent-tint)] px-6 py-3.5 font-mono text-xs tracking-[0.2em] uppercase text-[var(--text-primary)] transition-all hover:border-[var(--accent-bright)] hover:bg-[var(--accent-primary)] hover:text-white"
+            >
+              Visit Division
+              <ArrowUpRight className="h-4 w-4" />
+            </Link>
+          </div>
+        </section>
+      ) : (
+        <section className="relative z-10 mx-auto max-w-[920px] px-5 pt-8 sm:px-8">
+          {/* Today Minimalist Clean Grid: Wide Banner Top + Twin Tall Portrait Frames Below */}
+          <div ref={gridRef} className="space-y-6 sm:space-y-8">
+            {filtered.length > 0 && (
+              <article
+                onClick={() => setLightboxIndex(0)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setLightboxIndex(0);
+                  }
+                }}
+                data-cursor="INSPECT"
+                className="gallery-plate group relative w-full cursor-pointer overflow-hidden bg-[#1a1a1f]"
+              >
+                <div className="aspect-[16/8] w-full overflow-hidden">
+                  <img
+                    src={filtered[0].src}
+                    alt={filtered[0].alt}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                  />
+                </div>
+                <div className="absolute right-3 bottom-3 flex h-8 w-8 items-center justify-center bg-black/65 text-white opacity-0 backdrop-blur-sm transition-opacity duration-300 group-hover:opacity-100">
+                  <Maximize2 className="h-3.5 w-3.5" />
+                </div>
+              </article>
+            )}
+
+            {filtered.length > 1 && (
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-8">
+                {filtered.slice(1).map((photo, offsetIdx) => {
+                  const realIdx = offsetIdx + 1;
+                  return (
+                    <article
+                      key={photo.id}
+                      onClick={() => setLightboxIndex(realIdx)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setLightboxIndex(realIdx);
+                        }
+                      }}
+                      data-cursor="INSPECT"
+                      className="gallery-plate group relative cursor-pointer overflow-hidden bg-[#1a1a1f]"
+                    >
+                      <div className="aspect-[3/4] w-full overflow-hidden">
+                        <img
+                          src={photo.src}
+                          alt={photo.alt}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                        />
+                      </div>
+                      <div className="absolute right-3 bottom-3 flex h-8 w-8 items-center justify-center bg-black/65 text-white opacity-0 backdrop-blur-sm transition-opacity duration-300 group-hover:opacity-100">
+                        <Maximize2 className="h-3.5 w-3.5" />
                       </div>
                     </article>
                   );
                 })}
               </div>
+            )}
 
-              {/* Curved Dashed Connector + Short Editorial Note */}
-              <div className="mt-4 flex max-w-[260px] flex-col items-start lg:mt-24">
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 70 80"
-                  className="mb-2 hidden h-16 w-14 text-[var(--text-primary)] lg:block"
-                  fill="none"
-                >
-                  <path
-                    d="M 12 6 C 48 20, 56 52, 24 74"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeDasharray="5 5"
-                  />
-                </svg>
-                <p className="font-sans text-xs leading-relaxed text-[var(--text-secondary)]">
-                  {isSouthframe
-                    ? 'Commissioned commercial plates crafted with precision lighting, architectural balance, and tactile contrast.'
-                    : 'Selected personal studies exploring shadow, quiet architecture, and unhurried medium-format light.'}
-                </p>
+            <div className="pt-4 font-sans text-xs text-[var(--text-secondary)]">
+              <div>Photographs by</div>
+              <div className="mt-0.5 font-semibold text-[var(--text-primary)]">
+                @mininduvithanage
               </div>
             </div>
-          ) : null}
-
-          {/* Remaining Polaroids Row */}
-          <div className="mt-12 grid w-full max-w-[820px] grid-cols-1 justify-items-center gap-10 sm:grid-cols-2">
-            {(filtered.length >= 2 ? filtered.slice(2) : filtered).map((photo, offsetIdx) => {
-              const realIdx = filtered.length >= 2 ? offsetIdx + 2 : offsetIdx;
-              const tilt = POLAROID_TILTS[(realIdx + 2) % POLAROID_TILTS.length];
-              return (
-                <article
-                  key={photo.id}
-                  onClick={() => setLightboxIndex(realIdx)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setLightboxIndex(realIdx);
-                    }
-                  }}
-                  data-cursor="INSPECT"
-                  className="gallery-plate group relative w-full max-w-[330px] cursor-pointer rounded-[2px] bg-[#f5f5f2] p-3.5 pb-6 shadow-[0_22px_48px_rgba(20,20,23,0.18)] transition-all duration-500 ease-out hover:z-30 hover:!rotate-0 hover:scale-[1.04]"
-                  style={{ transform: `rotate(${tilt}deg)` }}
-                >
-                  <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#1a1a1f]">
-                    <img
-                      src={photo.src}
-                      alt={photo.alt}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-                    />
-                    <div className="absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center bg-black/65 text-white opacity-0 backdrop-blur-sm transition-opacity duration-300 group-hover:opacity-100">
-                      <Maximize2 className="h-3.5 w-3.5" />
-                    </div>
-                  </div>
-                  <div className="mt-3.5 text-center">
-                    <h2 className="font-display text-base font-bold tracking-tight text-[#141417] sm:text-lg">
-                      {photo.title}
-                    </h2>
-                    <p className="mt-0.5 font-sans text-[10px] font-medium text-[#52504c]">
-                      {photo.clientOrSeries} · {photo.exif.focalLength} · {photo.exif.aperture}
-                    </p>
-                  </div>
-                </article>
-              );
-            })}
           </div>
-        </div>
 
-        {/* Cross-Division Banner */}
-        <div className="mt-24 flex flex-col items-start justify-between gap-6 border border-[var(--border-medium)] bg-white/75 p-8 backdrop-blur-sm sm:flex-row sm:items-center">
-          <div>
-            <span className="font-mono text-[10px] tracking-[0.24em] uppercase text-[var(--accent-bright)]">
-              COMPANION PHOTOGRAPHY DIVISION
-            </span>
-            <h3 className="mt-2 font-display text-2xl font-medium text-[var(--text-primary)]">
-              {siblingLink.name}
-            </h3>
-            <p className="mt-1 text-sm text-[var(--text-secondary)]">{siblingLink.label}</p>
+          {/* Cross-Division Banner */}
+          <div className="mt-20 flex flex-col items-start justify-between gap-6 border border-[var(--border-medium)] bg-white/75 p-8 backdrop-blur-sm sm:flex-row sm:items-center">
+            <div>
+              <span className="font-mono text-[10px] tracking-[0.24em] uppercase text-[var(--accent-bright)]">
+                COMPANION PHOTOGRAPHY DIVISION
+              </span>
+              <h3 className="mt-2 font-display text-2xl font-medium text-[var(--text-primary)]">
+                {siblingLink.name}
+              </h3>
+              <p className="mt-1 text-sm text-[var(--text-secondary)]">{siblingLink.label}</p>
+            </div>
+            <Link
+              to={siblingLink.to}
+              data-cursor="OPEN"
+              className="inline-flex items-center gap-3 border border-[var(--accent-primary)] bg-[var(--accent-tint)] px-6 py-3.5 font-mono text-xs tracking-[0.2em] uppercase text-[var(--text-primary)] transition-all hover:border-[var(--accent-bright)] hover:bg-[var(--accent-primary)] hover:text-white"
+            >
+              Visit Division
+              <ArrowUpRight className="h-4 w-4" />
+            </Link>
           </div>
-          <Link
-            to={siblingLink.to}
-            data-cursor="OPEN"
-            className="inline-flex items-center gap-3 border border-[var(--accent-primary)] bg-[var(--accent-tint)] px-6 py-3.5 font-mono text-xs tracking-[0.2em] uppercase text-[var(--text-primary)] transition-all hover:border-[var(--accent-bright)] hover:bg-[var(--accent-primary)] hover:text-white"
-          >
-            Visit Division
-            <ArrowUpRight className="h-4 w-4" />
-          </Link>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* EXIF Fullscreen Lightbox */}
       <ExifLightbox

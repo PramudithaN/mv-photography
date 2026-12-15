@@ -23,7 +23,7 @@ export function DesignDetailPage() {
             All Design Case Studies
           </Link>
           <span className="font-mono text-[10px] tracking-[0.24em] uppercase text-[var(--accent-bright)]">
-            CASE STUDY {project.index} // {project.category}
+            CASE STUDY {project.index} · {project.category}
           </span>
         </div>
 
@@ -108,7 +108,7 @@ export function DesignDetailPage() {
         <section className="mt-16 grid grid-cols-1 gap-10 border-y border-[var(--border-subtle)] py-14 lg:grid-cols-3">
           <div>
             <span className="font-mono text-[10px] tracking-[0.24em] uppercase text-[var(--accent-bright)]">
-              01 // CHALLENGE
+              01 · CHALLENGE
             </span>
             <p className="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
               {project.challenge}
@@ -116,7 +116,7 @@ export function DesignDetailPage() {
           </div>
           <div>
             <span className="font-mono text-[10px] tracking-[0.24em] uppercase text-[var(--accent-bright)]">
-              02 // DIRECTION
+              02 · DIRECTION
             </span>
             <p className="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
               {project.approach}
@@ -124,7 +124,7 @@ export function DesignDetailPage() {
           </div>
           <div>
             <span className="font-mono text-[10px] tracking-[0.24em] uppercase text-[var(--accent-bright)]">
-              03 // OUTCOME
+              03 · OUTCOME
             </span>
             <p className="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
               {project.outcome}
@@ -132,22 +132,54 @@ export function DesignDetailPage() {
           </div>
         </section>
 
-        {/* Visual Plates */}
-        <section className="mt-16 space-y-12">
+        {/* Visual Plates (Cerita Tentang Hari Ini floating white editorial card over blurred backdrop) */}
+        <section className="mt-16 space-y-16">
           {project.plates.map((plate, index) => (
             <figure
               key={`${plate.src}-${index}`}
-              className="border border-[var(--border-subtle)] bg-[var(--bg-elevated)]"
+              className="relative overflow-hidden border border-[var(--border-subtle)] p-6 sm:p-14 lg:p-20"
             >
+              {/* Soft Blurred Atmospheric Backdrop */}
               <img
                 src={plate.src}
-                alt={plate.caption}
-                loading="lazy"
-                className="aspect-[16/10] w-full object-cover"
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-35 blur-2xl"
               />
-              <figcaption className="border-t border-[var(--border-subtle)] px-6 py-4 font-mono text-[11px] tracking-[0.14em] text-[var(--text-secondary)]">
-                {plate.caption}
-              </figcaption>
+              <div className="pointer-events-none absolute inset-0 bg-black/25" />
+
+              {/* Crisp Floating White Editorial Card */}
+              <div className="relative z-10 mx-auto max-w-[820px] bg-[#fafaf8] p-6 text-[#141417] shadow-[0_28px_70px_rgba(0,0,0,0.28)] sm:p-10">
+                <div className="flex items-center justify-between font-sans text-[11px] text-[#4c4a46]">
+                  <span>Design Case Study</span>
+                  <span>
+                    Page {String(index + 1).padStart(2, '0')}/{String(project.plates.length).padStart(2, '0')}
+                  </span>
+                </div>
+
+                <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-12 sm:items-start">
+                  <h3 className="font-display text-2xl font-bold uppercase leading-[1.08] tracking-tight text-[#141417] sm:col-span-5 sm:text-3xl">
+                    {project.title}
+                    <span className="block text-[var(--accent-primary)]">{project.category}</span>
+                  </h3>
+                  <p className="font-sans text-xs leading-relaxed text-[#4c4a46] sm:col-span-7 sm:text-right sm:text-sm">
+                    {plate.caption}
+                  </p>
+                </div>
+
+                <div className="mt-8 overflow-hidden bg-[#141417]">
+                  <img
+                    src={plate.src}
+                    alt={plate.caption}
+                    loading="lazy"
+                    className="aspect-[16/10] w-full object-cover"
+                  />
+                </div>
+
+                <div className="mt-6 text-center font-sans text-[11px] text-[#4c4a46]">
+                  minindu.studio
+                </div>
+              </div>
             </figure>
           ))}
         </section>
@@ -156,7 +188,7 @@ export function DesignDetailPage() {
         <div className="mt-20 flex flex-col items-start justify-between gap-6 border border-[var(--border-medium)] bg-[var(--bg-elevated)] p-8 sm:flex-row sm:items-center">
           <div>
             <span className="font-mono text-[10px] tracking-[0.24em] uppercase text-[var(--accent-bright)]">
-              NEXT CASE STUDY // {nextProject.index}
+              NEXT CASE STUDY · {nextProject.index}
             </span>
             <h2 className="mt-2 font-display text-3xl font-medium text-[var(--text-primary)]">
               {nextProject.title}

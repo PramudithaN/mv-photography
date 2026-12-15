@@ -173,15 +173,15 @@ export function ExplodedCameraStage() {
         });
 
         // BEAT 0 -> BEAT 1 (0 -> 1200ms):
-        // Camera starts centered vertically in Beat 0, then scales up and anchors on RIGHT edge
+        // Camera starts large and slightly higher beneath title in Beat 0, then anchors on RIGHT edge
         tl.add(
           pivotRoot.position,
-          { x: [0, 2.75], y: [-0.18, 0.0], z: [0, 0.35], duration: 1200 },
+          { x: [0, 2.75], y: [-0.08, 0.0], z: [0, 0.35], duration: 1200 },
           0
         );
         tl.add(
           pivotRoot.scale,
-          { x: [1, 1.55], y: [1, 1.55], z: [1, 1.55], duration: 1200 },
+          { x: [1.46, 1.55], y: [1.46, 1.55], z: [1.46, 1.55], duration: 1200 },
           0
         );
         tl.add(
@@ -478,7 +478,7 @@ export function ExplodedCameraStage() {
         {/* TOP SPACER FOR FIXED NAVBAR */}
         <div className="h-2" />
 
-        {/* BEAT 0 (0%): HERO TITLE LAYER (Empire Pictures typography + camera overlap) */}
+        {/* BEAT 0 (0%): HERO TITLE LAYER */}
         <div
           className="pointer-events-none absolute inset-x-0 top-[11%] sm:top-[10%] z-0 mx-auto flex max-w-[1200px] flex-col items-center px-4 text-center transition-transform duration-300"
           style={{
@@ -494,7 +494,7 @@ export function ExplodedCameraStage() {
               Minindu
             </span>
             <h1
-              className="mt-0.5 text-5xl font-bold tracking-[-0.03em] text-[var(--text-primary)] sm:text-7xl lg:text-[6.4rem]"
+              className="mt-0.5 text-5xl font-bold tracking-[-0.03em] text-[var(--text-primary)] sm:text-7xl lg:text-[7.2rem]"
               style={{ fontFamily: 'var(--font-editorial-bold)' }}
             >
               Vithanage
@@ -595,7 +595,11 @@ export function ExplodedCameraStage() {
               </strong>
               .
             </p>
-            <div className="pointer-events-auto mt-6 flex flex-wrap gap-3">
+            <div
+              className={`mt-6 flex flex-wrap gap-3 ${
+                story.beat2Opacity > 0.15 ? 'pointer-events-auto' : 'pointer-events-none'
+              }`}
+            >
               <Link
                 to="/photography/southframe"
                 data-cursor="STUDIO"
