@@ -1,0 +1,129 @@
+@import 'tailwindcss';
+@import './styles/theme.css';
+
+@theme inline {
+  --color-bg-primary: var(--bg-primary);
+  --color-bg-elevated: var(--bg-elevated);
+  --color-bg-surface: var(--bg-surface);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+  --color-accent: var(--accent-primary);
+  --color-accent-bright: var(--accent-bright);
+  --color-accent-dark: var(--accent-dark);
+  --font-display: var(--font-display);
+  --font-serif: var(--font-serif);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    scroll-behavior: auto; /* Lenis manages smooth scrolling */
+  }
+
+  body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    overflow-x: clip;
+    min-height: 100vh;
+  }
+
+  ::selection {
+    background-color: var(--accent-primary);
+    color: var(--text-primary);
+  }
+}
+
+/* Custom minimal dark scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-primary);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-medium);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-primary);
+}
+
+/* Studio soft paper backdrop (smooth radial studio falloff without grid lines) */
+.bg-blueprint-grid {
+  background: radial-gradient(
+    ellipse 78% 68% at 46% 42%,
+    #f2f2f0 0%,
+    #e4e4e2 52%,
+    #d0d0cd 100%
+  );
+}
+
+/* Fine darkroom grain texture (non-interactive, ultra-lightweight SVG data URI) */
+.film-grain::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 60;
+  opacity: 0.032;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Soft ambient studio vignette */
+.burgundy-radial {
+  background: radial-gradient(
+    ellipse 60% 55% at 45% 40%,
+    rgba(255, 255, 255, 0.52) 0%,
+    transparent 65%,
+    rgba(20, 20, 23, 0.06) 100%
+  );
+}
+
+/* Hide default cursor on desktop when custom viewfinder cursor is active */
+@media (pointer: fine) {
+  body.custom-cursor-enabled,
+  body.custom-cursor-enabled a,
+  body.custom-cursor-enabled button,
+  body.custom-cursor-enabled [role='button'] {
+    cursor: none !important;
+  }
+}
+
+/* Camera SVG interactive stroke glow */
+.cam-layer-group {
+  transition: filter 0.35s var(--ease-editorial);
+}
+
+.cam-layer-group.is-highlighted path,
+.cam-layer-group.is-highlighted line,
+.cam-layer-group.is-highlighted circle,
+.cam-layer-group.is-highlighted ellipse,
+.cam-layer-group.is-highlighted rect,
+.cam-layer-group.is-highlighted polygon {
+  stroke: var(--accent-bright) !important;
+}
+
+.cam-layer-group.is-highlighted {
+  filter: drop-shadow(0 0 10px var(--accent-glow));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

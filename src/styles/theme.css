@@ -1,0 +1,49 @@
+/* ==========================================================================
+   MININDU VITHANAGE PORTFOLIO — STUDIO LIGHT WHITE + CHARCOAL + BURGUNDY
+   Centralized color tokens: update here to adjust the entire site palette.
+   ========================================================================== */
+
+:root {
+  /* Clean Studio Paper-White / Soft Neutral Backdrop */
+  --bg-primary: #e4e4e2;
+  --bg-elevated: #efefed;
+  --bg-surface: #ffffff;
+  --bg-surface-hover: #f7f7f5;
+  --bg-overlay: rgba(239, 239, 237, 0.92);
+
+  /* Typography Families */
+  --font-display: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif: 'Cormorant Garamond', Georgia, serif;
+  --font-editorial-bold: 'Playfair Display', Georgia, serif;
+  --font-script: 'Alex Brush', cursive;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Hairline Borders & Architectural Grid */
+  --border-subtle: rgba(20, 20, 23, 0.1);
+  --border-medium: rgba(20, 20, 23, 0.2);
+  --border-strong: rgba(20, 20, 23, 0.36);
+  --grid-line: rgba(20, 20, 23, 0.045);
+
+  /* Crisp Charcoal Ink Typography */
+  --text-primary: #141417;
+  --text-secondary: #4c4a46;
+  --text-muted: #7a7670;
+
+  /* Blueprint / CAD Linework */
+  --line-primary: rgba(20, 20, 23, 0.82);
+  --line-secondary: rgba(20, 20, 23, 0.35);
+  --line-guide: rgba(20, 20, 23, 0.14);
+
+  /* Burgundy / Maroon Signature Accent System */
+  --accent-primary: #8b1e2d;         /* Deep Burgundy / Maroon */
+  --accent-bright: #b82438;          /* Crisp Crimson Highlight */
+  --accent-soft: #a62a3d;
+  --accent-dark: #5e111d;
+  --accent-tint: rgba(139, 30, 45, 0.1);
+  --accent-glow: rgba(184, 36, 56, 0.22);
+  --accent-line: rgba(184, 36, 56, 0.72);
+
+  /* Easing */
+  --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+}
