@@ -1,8 +1,6 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { ExplodedCameraStage } from '../components/camera/ExplodedCameraStage';
-import { DesignShowcaseSection } from '../components/home/DesignShowcaseSection';
-import { PhotographySplitPortal } from '../components/home/PhotographySplitPortal';
 import { AboutContactSection } from '../components/home/AboutContactSection';
 
 export function HomePage() {
@@ -20,8 +18,6 @@ export function HomePage() {
   return (
     <main>
       <ExplodedCameraStage />
-      <DesignShowcaseSection />
-      <PhotographySplitPortal />
       <AboutContactSection />
     </main>
   );

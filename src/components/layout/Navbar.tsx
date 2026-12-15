@@ -28,6 +28,18 @@ export function Navbar() {
       navigate(`/#${sectionId}`);
       return;
     }
+
+    if (sectionId === 'camera-blueprint' || sectionId === 'design' || sectionId === 'photography') {
+      const stage = document.getElementById('camera-blueprint');
+      if (stage) {
+        const scrollable = stage.offsetHeight - window.innerHeight;
+        const pct =
+          sectionId === 'photography' ? 0.29 : sectionId === 'design' ? 0.47 : 0.93;
+        window.scrollTo({ top: stage.offsetTop + scrollable * pct, behavior: 'smooth' });
+        return;
+      }
+    }
+
     const el = document.getElementById(sectionId);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth' });

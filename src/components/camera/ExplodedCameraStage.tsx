@@ -6,8 +6,19 @@ import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { createTimeline } from 'animejs';
 import { ArrowDown, ArrowUpRight } from 'lucide-react';
 import { CAMERA_PARTS, type CameraLayerId } from '../../data/cameraParts';
+import { DESIGN_PROJECTS } from '../../data/design';
 import { SOUTHFRAME_PHOTOS } from '../../data/southframe';
 import { MININDU_PHOTOS } from '../../data/minindu';
+
+interface StoryState {
+  progress: number;
+  heroOpacity: number;
+  beat1Opacity: number; // Camera right-cropped, Minindu bio on left
+  beat2Opacity: number; // Camera sideways left, 2 Photography Archival Cards on right
+  beat3Opacity: number; // Camera forward right, Design Polaroid Collage on left
+  beat4Opacity: number; // Solo lens center + 6 fanned Polaroids
+  calloutsVisible: boolean; // Beat 6: Full 11-part disassembly
+}
 
 const LENS_FAN_PRINTS = [
   { src: SOUTHFRAME_PHOTOS[0].src, title: SOUTHFRAME_PHOTOS[0].title, x: -245, y: -145, rot: -24, scale: 0.94 },
@@ -18,32 +29,51 @@ const LENS_FAN_PRINTS = [
   { src: MININDU_PHOTOS[3].src, title: MININDU_PHOTOS[3].title, x: 215, y: 155, rot: 20, scale: 0.88 },
 ];
 
-interface StoryState {
-  progress: number;
-  heroOpacity: number;
-  beat1Opacity: number; // Camera right, Who is Minindu on left
-  beat2Opacity: number; // Camera sideways, Photography divisions in front
-  beat3Opacity: number; // Camera forward, Design craft
-  beat4Opacity: number; // Solo lens rolls to right, statement on left
-  calloutsVisible: boolean;
+function ArchivalBarcode({ label }: { label: string }) {
+  const bars = [2, 1, 3, 1, 2, 2, 1, 3, 1, 1, 2, 3, 1, 2, 1, 3, 2, 1, 2];
+  let x = 0;
+  return (
+    <div className="flex flex-col items-center">
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 96 24"
+        className="h-5 w-20 text-[#141417]"
+        fill="currentColor"
+      >
+        {bars.map((w, idx) => {
+          const rect = <rect key={idx} x={x} y={0} width={w} height={22} />;
+          x += w + (idx % 2 === 0 ? 2 : 3);
+          return rect;
+        })}
+      </svg>
+      <span className="mt-0.5 font-mono text-[7px] tracking-[0.38em] uppercase text-[#52504c]">
+        {label}
+      </span>
+    </div>
+  );
+}
+
+function easeInOutCubic(t: number): number {
+  const c = Math.max(0, Math.min(1, t));
+  return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2;
 }
 
 function bandOpacity(p: number, start: number, peakIn: number, peakOut: number, end: number): number {
   if (p <= start || p >= end) return 0;
-  if (p < peakIn) return (p - start) / (peakIn - start);
-  if (p > peakOut) return (end - p) / (end - peakOut);
+  if (p < peakIn) return easeInOutCubic((p - start) / (peakIn - start));
+  if (p > peakOut) return easeInOutCubic((end - p) / (end - peakOut));
   return 1;
 }
 
 function computeStoryState(p: number): StoryState {
   return {
     progress: p,
-    heroOpacity: Math.max(0, 1 - Math.max(0, (p - 0.015) / 0.065)),
-    beat1Opacity: bandOpacity(p, 0.07, 0.11, 0.20, 0.24),
-    beat2Opacity: bandOpacity(p, 0.23, 0.27, 0.36, 0.40),
-    beat3Opacity: bandOpacity(p, 0.39, 0.43, 0.51, 0.55),
-    beat4Opacity: bandOpacity(p, 0.59, 0.625, 0.695, 0.73),
-    calloutsVisible: p >= 0.85 && p <= 0.985,
+    heroOpacity: easeInOutCubic(Math.max(0, 1 - Math.max(0, (p - 0.01) / 0.05))),
+    beat1Opacity: bandOpacity(p, 0.105, 0.125, 0.16, 0.18),
+    beat2Opacity: bandOpacity(p, 0.25, 0.275, 0.335, 0.36),
+    beat3Opacity: bandOpacity(p, 0.43, 0.455, 0.515, 0.54),
+    beat4Opacity: bandOpacity(p, 0.615, 0.645, 0.70, 0.725),
+    calloutsVisible: p >= 0.88 && p <= 0.995,
   };
 }
 
@@ -63,7 +93,6 @@ export function ExplodedCameraStage() {
 
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    // 1. Setup Three.js Clean Light Studio Scene
     const scene = new THREE.Scene();
     const width = host.clientWidth || window.innerWidth;
     const height = host.clientHeight || window.innerHeight;
@@ -114,7 +143,6 @@ export function ExplodedCameraStage() {
       opacity: 0.11,
     });
 
-    // 2. Load User's Real 3D Model: /models/poliphemus-mkii.glb
     const dracoLoader = new DRACOLoader();
     dracoLoader.setDecoderPath('/draco/');
     const loader = new GLTFLoader();
@@ -166,149 +194,152 @@ export function ExplodedCameraStage() {
 
         setModelLoaded(true);
 
-        // 3. Master 6-Beat Anime.js v4 Timeline (0 -> 10000ms)
+        // Master 7-Beat Unified Anime.js Timeline (0 -> 10000ms)
         tl = createTimeline({
           autoplay: false,
           defaults: { ease: 'inOutCubic' },
         });
 
-        // BEAT 0 -> BEAT 1 (0 -> 1200ms):
-        // Camera starts large and slightly higher beneath title in Beat 0, then anchors on RIGHT edge
+        // BEAT 0 -> BEAT 1 (400 -> 1100ms):
+        // Camera arrives on RIGHT before Beat 1 text fades in at 1050ms
         tl.add(
           pivotRoot.position,
-          { x: [0, 2.75], y: [-0.08, 0.0], z: [0, 0.35], duration: 1200 },
-          0
+          { x: [0, 2.75], y: [-0.08, 0.0], z: [0, 0.35], duration: 700, ease: 'inOutCubic' },
+          400
         );
         tl.add(
           pivotRoot.scale,
-          { x: [1.46, 1.55], y: [1.46, 1.55], z: [1.46, 1.55], duration: 1200 },
-          0
+          { x: [1.46, 1.55], y: [1.46, 1.55], z: [1.46, 1.55], duration: 700, ease: 'inOutCubic' },
+          400
         );
         tl.add(
           pivotRoot.rotation,
-          { x: [Math.PI / 2, 0.04], y: [0, -0.14], z: [0, 0], duration: 1200 },
-          0
+          { x: [Math.PI / 2, 0.04], y: [0, -0.14], z: [0, 0], duration: 700, ease: 'inOutCubic' },
+          400
         );
 
-        // BEAT 2 (2200 -> 3000ms):
-        // Camera scales back to full view and turns SIDEWAYS (side profile facing left toward text)
+        // TRANSITION TO BEAT 2 (1800 -> 2500ms):
+        // Beat 1 text is already gone; camera glides to LEFT before Photography cards appear at 2500ms
         tl.add(
           pivotRoot.scale,
-          { x: 1, y: 1, z: 1, duration: 900 },
-          2100
+          { x: 0.88, y: 0.88, z: 0.88, duration: 700, ease: 'inOutCubic' },
+          1800
         );
         tl.add(
           pivotRoot.position,
-          { x: 1.35, y: 0.02, z: 0, duration: 900 },
-          2100
+          { x: -2.85, y: 0.02, z: 0.0, duration: 700, ease: 'inOutCubic' },
+          1800
         );
         tl.add(
           pivotRoot.rotation,
-          { x: 0.08, y: -Math.PI / 2 + 0.12, z: 0, duration: 950 },
-          2100
+          { x: 0.08, y: Math.PI / 2 - 0.16, z: 0, duration: 700, ease: 'inOutCubic' },
+          1800
         );
 
-        // BEAT 3 (3800 -> 4600ms):
-        // Camera rotates FORWARD facing viewer on LEFT/CENTER-LEFT (Design text on RIGHT)
+        // TRANSITION TO BEAT 3 (3600 -> 4300ms):
+        // Beat 2 cards are already gone; camera glides to RIGHT before Design Polaroids appear at 4300ms
+        tl.add(
+          pivotRoot.scale,
+          { x: 0.92, y: 0.92, z: 0.92, duration: 700, ease: 'inOutCubic' },
+          3600
+        );
         tl.add(
           pivotRoot.position,
-          { x: -1.45, y: 0.02, duration: 950 },
-          3700
+          { x: 2.85, y: 0.04, z: 0.0, duration: 700, ease: 'inOutCubic' },
+          3600
         );
         tl.add(
           pivotRoot.rotation,
-          { x: 0.12, y: 0.24, z: 0, duration: 950 },
-          3700
+          { x: 0.12, y: -0.24, z: 0, duration: 700, ease: 'inOutCubic' },
+          3600
         );
 
-        // BEAT 4 (5250 -> 6950ms):
-        // 1) Center pivot, detach lens smoothly forward, and sweep camera body completely off-screen
+        // TRANSITION TO BEAT 4 (5400 -> 6150ms):
+        // Beat 3 Polaroids are already gone; camera centers, body exits, solo lens faces front before 6150ms
         tl.add(
           pivotRoot.position,
-          { x: 0, y: 0, z: 0, duration: 550, ease: 'inOutCubic' },
-          5250
+          { x: 0, y: 0, z: 0, duration: 500, ease: 'inOutCubic' },
+          5400
         );
         tl.add(
           pivotRoot.rotation,
-          { x: 0.04, y: 0, z: 0, duration: 550, ease: 'inOutCubic' },
-          5250
+          { x: 0.04, y: 0, z: 0, duration: 500, ease: 'inOutCubic' },
+          5400
         );
         tl.add(
           lensGroup.position,
-          { x: 0, y: 0.14, z: 1.05, duration: 600, ease: 'outCubic' },
-          5300
+          { x: 0, y: 0.14, z: 1.05, duration: 500, ease: 'outCubic' },
+          5450
         );
         tl.add(
           bodyGroup.position,
-          { x: -12, y: 0.2, z: -2.0, duration: 600, ease: 'inCubic' },
-          5300
+          { x: -12, y: 0.2, z: -2.0, duration: 500, ease: 'inCubic' },
+          5450
         );
         tl.add(
           bodyGroup.scale,
-          { x: 0.001, y: 0.001, z: 0.001, duration: 500, ease: 'inQuad' },
-          5350
-        );
-
-        // 2) Solo lens does a smooth roll spin and settles dead-center face-on before Polaroids bloom
-        tl.add(
-          lensGroup.rotation,
-          { y: Math.PI / 2 - 0.3, x: 0.1, z: Math.PI, duration: 450, ease: 'inOutSine' },
+          { x: 0.001, y: 0.001, z: 0.001, duration: 420, ease: 'inQuad' },
           5500
         );
         tl.add(
           lensGroup.rotation,
-          { x: 0.02, y: 0, z: Math.PI * 2, duration: 480, ease: 'outCubic' },
-          5850
-        );
-        tl.add(
-          lensGroup.position,
-          { x: 0, y: 0.16, z: 0.85, duration: 480, ease: 'outCubic' },
-          5850
-        );
-
-        // BEAT 5 (7150 -> 8100ms):
-        // Camera body glides smoothly back in & lens reattaches cleanly onto bayonet mount
-        tl.add(
-          bodyGroup.scale,
-          { x: 1, y: 1, z: 1, duration: 800, ease: 'outCubic' },
-          7150
-        );
-        tl.add(
-          bodyGroup.position,
-          { x: 0, y: 0, z: 0, duration: 850, ease: 'outCubic' },
-          7150
-        );
-        tl.add(
-          lensGroup.position,
-          { x: 0, y: 0, z: 0, duration: 850, ease: 'inOutCubic' },
-          7200
+          { y: Math.PI / 2 - 0.3, x: 0.1, z: Math.PI, duration: 380, ease: 'inOutSine' },
+          5600
         );
         tl.add(
           lensGroup.rotation,
-          { x: 0, y: 0, z: Math.PI * 2, duration: 850, ease: 'inOutCubic' },
-          7200
+          { x: 0.02, y: 0, z: Math.PI * 2, duration: 400, ease: 'outCubic' },
+          5800
+        );
+        tl.add(
+          lensGroup.position,
+          { x: 0, y: 0.16, z: 0.85, duration: 400, ease: 'outCubic' },
+          5800
         );
 
-        // BEAT 6 (8200 -> 9750ms):
-        // Camera turns to 3/4 isometric & ALL SOLID PARTS DETACH cleanly into Designer Section!
+        // BEAT 5 (7250 -> 8000ms):
+        // Body glides back & lens reattaches cleanly
+        tl.add(
+          bodyGroup.scale,
+          { x: 1, y: 1, z: 1, duration: 700, ease: 'outCubic' },
+          7250
+        );
+        tl.add(
+          bodyGroup.position,
+          { x: 0, y: 0, z: 0, duration: 750, ease: 'outCubic' },
+          7250
+        );
+        tl.add(
+          lensGroup.position,
+          { x: 0, y: 0, z: 0, duration: 750, ease: 'inOutCubic' },
+          7300
+        );
+        tl.add(
+          lensGroup.rotation,
+          { x: 0, y: 0, z: Math.PI * 2, duration: 750, ease: 'inOutCubic' },
+          7300
+        );
+
+        // BEAT 6 (8150 -> 10000ms):
+        // Full 11-Part Solid Disassembly Finale right above Contact!
         tl.add(
           pivotRoot.position,
-          { x: 0, y: 0.05, z: 0, duration: 700 },
+          { x: 0, y: 0.05, z: 0, duration: 650 },
           8150
         );
         tl.add(
           pivotRoot.rotation,
-          { x: 0.34, y: -0.72, z: 0.12, duration: 900, ease: 'outCubic' },
+          { x: 0.34, y: -0.72, z: 0.12, duration: 850, ease: 'outCubic' },
           8150
         );
         tl.add(
           camera.position,
-          { x: -1.05, y: 1.35, z: 10.1, duration: 900, ease: 'outCubic' },
+          { x: -1.05, y: 1.35, z: 10.1, duration: 850, ease: 'outCubic' },
           8150
         );
         tl.add(
           edgeMat,
-          { opacity: 0.24, duration: 800 },
+          { opacity: 0.24, duration: 700 },
           8250
         );
 
@@ -316,7 +347,7 @@ export function ExplodedCameraStage() {
           key: string,
           delta: { x?: number; y?: number; z?: number },
           startMs: number,
-          dur = 1250
+          dur = 1350
         ) => {
           const obj = parts[key];
           const orig = originPos[key];
@@ -334,7 +365,6 @@ export function ExplodedCameraStage() {
           );
         };
 
-        // Detach all solid body & lens modules
         movePart('evfModule', { y: 0.56, z: -0.1 }, 8350);
         movePart('topControls', { y: 0.32 }, 8320);
         movePart('leftModule', { x: -0.45 }, 8360);
@@ -350,14 +380,14 @@ export function ExplodedCameraStage() {
         if (parts.apertureBarrel && originRot.apertureBarrel) {
           tl.add(
             parts.apertureBarrel.rotation,
-            { z: originRot.apertureBarrel.z + 0.65, duration: 1250, ease: 'outSine' },
+            { z: originRot.apertureBarrel.z + 0.65, duration: 1350, ease: 'outSine' },
             8450
           );
         }
         if (parts.focusBarrel && originRot.focusBarrel) {
           tl.add(
             parts.focusBarrel.rotation,
-            { z: originRot.focusBarrel.z - 0.45, duration: 1250, ease: 'outSine' },
+            { z: originRot.focusBarrel.z - 0.45, duration: 1350, ease: 'outSine' },
             8500
           );
         }
@@ -405,10 +435,7 @@ export function ExplodedCameraStage() {
       }
 
       const nextStory = computeStoryState(currentProgress);
-
-      // Fixed optical lookAt (no pointer-following camera movement)
       camera.lookAt(0, 0, 0.25);
-
       renderer.render(scene, camera);
 
       setStory((prev) => {
@@ -450,32 +477,24 @@ export function ExplodedCameraStage() {
   const handleNavigate = (to: string) => {
     if (to.startsWith('/#')) {
       const id = to.slice(2);
-      const el = document.getElementById(id);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth' });
-        return;
-      }
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+      return;
     }
     navigate(to);
   };
 
-  const scrollPastStage = () => {
-    document.getElementById('design')?.scrollIntoView({ behavior: 'smooth' });
+  const scrollToNext = () => {
+    window.scrollTo({ top: window.innerHeight * 1.1, behavior: 'smooth' });
   };
 
   return (
     <section
       id="camera-blueprint"
       ref={sectionRef}
-      className="relative h-[760vh] sm:h-[840vh] bg-[var(--bg-primary)]"
+      className="relative h-[860vh] sm:h-[960vh] bg-[var(--bg-primary)]"
     >
-      <div
-        className="sticky top-0 flex h-[100svh] w-full flex-col justify-between overflow-hidden bg-blueprint-grid px-4 pb-6 pt-20 sm:px-8 lg:px-12"
-      >
-        {/* Soft Bright Studio Backdrop */}
+      <div className="sticky top-0 flex h-[100svh] w-full flex-col justify-between overflow-hidden bg-blueprint-grid px-4 pb-6 pt-20 sm:px-8 lg:px-12">
         <div className="pointer-events-none absolute inset-0 burgundy-radial" />
-
-        {/* TOP SPACER FOR FIXED NAVBAR */}
         <div className="h-2" />
 
         {/* BEAT 0 (0%): HERO TITLE LAYER */}
@@ -521,219 +540,324 @@ export function ExplodedCameraStage() {
           </div>
         )}
 
-        {/* STORY BEATS LAYER (z-0 for Beat 4 fanned prints behind lens, z-20 for foreground text) */}
+        {/* UNIFIED STORY BEATS LAYER */}
         <div
           className={`relative mx-auto flex w-full max-w-[1440px] flex-1 items-center ${
             story.beat4Opacity > 0.05 ? 'z-0' : 'z-20'
           }`}
         >
-          {/* BEAT 1: Camera tucked on RIGHT edge -> Editorial Bio Column on LEFT (matching reference Image 2) */}
-          <div
-            className="pointer-events-none absolute left-0 max-w-[540px] pr-6 transition-all duration-300"
-            style={{
-              opacity: story.beat1Opacity,
-              transform: `translateY(${(1 - story.beat1Opacity) * 24}px)`,
-            }}
-          >
-            <div className="relative">
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute -left-2 -top-7 text-6xl text-[var(--text-primary)]/12 sm:text-7xl"
-                style={{ fontFamily: 'var(--font-script)' }}
-              >
-                Minindu,
-              </span>
-              <h2 className="relative font-display text-4xl font-bold tracking-[0.06em] uppercase text-[var(--text-primary)] sm:text-5xl">
-                MININDU,
-              </h2>
-            </div>
-
-            <div className="mt-5 space-y-4 text-xs leading-relaxed text-[var(--text-secondary)] sm:text-sm">
-              <p>
-                Working at the intersection of structured visual design and optical storytelling,
-                Minindu Vithanage crafts brand identity systems, tactile packaging, and digital
-                interfaces defined by restraint and clarity.
-              </p>
-              <p>
-                Every frame obeys the same discipline: measured light, deliberate negative space,
-                and architectural tension across both screen and print.
-              </p>
-              <p>
-                From Colombo to global commissions, his practice unites commercial rigor with quiet
-                editorial observation.
-              </p>
-            </div>
-
-            <div className="mt-6 font-mono text-[11px] tracking-[0.14em] text-[var(--text-muted)]">
-              @mininduvithanage
-            </div>
-          </div>
-
-          {/* BEAT 2: Camera SIDEWAYS -> Two Photography Divisions in front of lens on LEFT */}
-          <div
-            className="pointer-events-none absolute left-0 max-w-lg transition-all duration-300"
-            style={{
-              opacity: story.beat2Opacity,
-              transform: `translateY(${(1 - story.beat2Opacity) * 24}px)`,
-            }}
-          >
-            <span className="font-mono text-[10px] tracking-[0.26em] uppercase text-[var(--accent-bright)]">
-              02 · TWO PHOTOGRAPHY DIVISIONS
-            </span>
-            <h2 className="mt-3 font-display text-3xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-5xl">
-              Southframe &amp;{' '}
-              <span className="font-serif font-light italic text-[var(--text-secondary)]">
-                Personal Studies.
-              </span>
-            </h2>
-            <p className="mt-4 text-sm leading-relaxed text-[var(--text-secondary)] sm:text-base">
-              Commercial campaigns, architecture, and flagship events live under{' '}
-              <strong className="font-medium text-[var(--text-primary)]">Southframe</strong>, while
-              intimate portraits, monochrome street frames, and fine-art prints belong to{' '}
-              <strong className="font-medium text-[var(--text-primary)]">
-                Minindu Vithanage Photography
-              </strong>
-              .
-            </p>
+          {/* BEAT 1: Camera Right-Cropped -> Editorial Bio Column on LEFT */}
+          {story.beat1Opacity > 0.01 && (
             <div
-              className={`mt-6 flex flex-wrap gap-3 ${
-                story.beat2Opacity > 0.15 ? 'pointer-events-auto' : 'pointer-events-none'
-              }`}
-            >
-              <Link
-                to="/photography/southframe"
-                data-cursor="STUDIO"
-                className="inline-flex items-center gap-2 border border-[var(--accent-primary)] bg-[var(--accent-tint)] px-4 py-2 font-mono text-[10px] tracking-[0.18em] uppercase text-[var(--text-primary)] transition-colors hover:bg-[var(--accent-primary)] hover:text-white"
-              >
-                Southframe <ArrowUpRight className="h-3.5 w-3.5" />
-              </Link>
-              <Link
-                to="/photography/minindu"
-                data-cursor="FINE ART"
-                className="inline-flex items-center gap-2 border border-[var(--border-medium)] bg-[var(--bg-surface)]/85 px-4 py-2 font-mono text-[10px] tracking-[0.18em] uppercase text-[var(--text-primary)] transition-colors hover:border-[var(--accent-bright)]"
-              >
-                Minindu Photography <ArrowUpRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-          </div>
-
-          {/* BEAT 3: Camera FACES FORWARD on LEFT -> Design Craft on RIGHT */}
-          <div
-            className="pointer-events-none absolute right-0 max-w-lg text-left sm:text-right transition-all duration-300"
-            style={{
-              opacity: story.beat3Opacity,
-              transform: `translateY(${(1 - story.beat3Opacity) * 24}px)`,
-            }}
-          >
-            <span className="font-mono text-[10px] tracking-[0.26em] uppercase text-[var(--accent-bright)]">
-              03 · DESIGN DIRECTION
-            </span>
-            <h2 className="mt-3 font-display text-3xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-5xl">
-              Systems Built with{' '}
-              <span className="font-serif font-light italic text-[var(--text-secondary)]">
-                Precision.
-              </span>
-            </h2>
-            <p className="mt-4 text-sm leading-relaxed text-[var(--text-secondary)] sm:text-base">
-              From tactile packaging and Swiss editorial monographs to dark-mode digital products,
-              every design decision balances typographic discipline with atmosphere.
-            </p>
-          </div>
-
-          {/* BEAT 4: Solo Lens Face-On Center with Fanned White-Bordered Photo Prints (matching reference Image 1) */}
-          <div
-            className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center transition-opacity duration-400"
-            style={{ opacity: story.beat4Opacity }}
-          >
-            {/* Radial fanned photo cards positioned behind the centered 3D lens */}
-            <div className="relative flex h-[450px] w-full max-w-[920px] items-center justify-center">
-              {LENS_FAN_PRINTS.map((print, idx) => (
-                <div
-                  key={idx}
-                  className="absolute w-36 sm:w-44 rounded-[2px] bg-[#f5f5f2] p-2 pb-4 shadow-[0_18px_38px_rgba(20,20,23,0.22)] transition-transform duration-500"
-                  style={{
-                    transform: `translate(${print.x * story.beat4Opacity}px, ${print.y * story.beat4Opacity}px) rotate(${print.rot * story.beat4Opacity}deg) scale(${0.7 + print.scale * 0.3 * story.beat4Opacity})`,
-                  }}
-                >
-                  <img
-                    src={print.src}
-                    alt={print.title}
-                    className="aspect-[4/3] w-full object-cover"
-                  />
-                  <div className="mt-2 truncate text-center font-display text-[10px] font-bold tracking-tight text-[#141417]">
-                    {print.title}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Clean centered tagline well below lens & fanned prints */}
-            <div
-              className="mt-8 text-center transition-all duration-300"
+              className="pointer-events-none absolute left-0 max-w-[540px] pr-6"
               style={{
-                transform: `translateY(${(1 - story.beat4Opacity) * 18}px)`,
+                opacity: story.beat1Opacity,
+                transform: `translateY(${(1 - story.beat1Opacity) * 20}px)`,
               }}
             >
-              <p className="font-sans text-xs tracking-[0.04em] text-[var(--text-secondary)] sm:text-base">
-                Capturing light, form, and legacy. One frame at a time.
-              </p>
-              <h3 className="mt-1.5 font-display text-lg font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl">
-                Southframe · Minindu Vithanage Photography
-              </h3>
-            </div>
-          </div>
+              <div className="relative">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -left-2 -top-7 text-6xl text-[var(--text-primary)]/12 sm:text-7xl"
+                  style={{ fontFamily: 'var(--font-script)' }}
+                >
+                  Minindu,
+                </span>
+                <h2 className="relative font-display text-4xl font-bold tracking-[0.06em] uppercase text-[var(--text-primary)] sm:text-5xl">
+                  MININDU,
+                </h2>
+              </div>
 
-          {/* BEAT 6: Final Disassembly Callouts (Desktop, only interactive when visible) */}
-          <div
-            className={`absolute inset-0 hidden lg:block transition-opacity duration-500 ${
-              story.calloutsVisible ? 'pointer-events-none opacity-100' : 'pointer-events-none opacity-0 invisible'
-            }`}
-          >
-            {story.calloutsVisible &&
-              [
+              <div className="mt-5 space-y-4 text-xs leading-relaxed text-[var(--text-secondary)] sm:text-sm">
+                <p>
+                  Working at the intersection of structured visual design and optical storytelling,
+                  Minindu Vithanage crafts brand identity systems, tactile packaging, and digital
+                  interfaces defined by restraint and clarity.
+                </p>
+                <p>
+                  Every frame obeys the same discipline: measured light, deliberate negative space,
+                  and architectural tension across both screen and print.
+                </p>
+                <p>
+                  From Colombo to global commissions, his practice unites commercial rigor with
+                  quiet editorial observation.
+                </p>
+              </div>
+
+              <div className="mt-6 font-mono text-[11px] tracking-[0.14em] text-[var(--text-muted)]">
+                @mininduvithanage
+              </div>
+            </div>
+          )}
+
+          {/* BEAT 2: Camera Sideways LEFT -> 2 Photography Archival Cards (Southframe & Minindu) on RIGHT */}
+          {story.beat2Opacity > 0.01 && (
+            <div
+              className={`absolute right-0 w-full max-w-[630px] ${
+                story.beat2Opacity > 0.2 ? 'pointer-events-auto' : 'pointer-events-none'
+              }`}
+              style={{
+                opacity: story.beat2Opacity,
+                transform: `translate3d(${(1 - story.beat2Opacity) * 32}px, ${(1 - story.beat2Opacity) * 16}px, 0) scale(${0.96 + story.beat2Opacity * 0.04})`,
+              }}
+            >
+              <div className="mb-4 flex items-center justify-between">
+                <span className="font-mono text-[10px] tracking-[0.24em] uppercase text-[var(--accent-bright)]">
+                  01 · TWO PHOTOGRAPHY DIVISIONS
+                </span>
+                <span className="font-mono text-[10px] tracking-[0.16em] uppercase text-[var(--text-muted)]">
+                  SELECT TO ENTER GALLERY
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                {/* Southframe Archival Card */}
+                <Link
+                  to="/photography/southframe"
+                  data-cursor="SOUTHFRAME"
+                  className="group flex flex-col justify-between border border-[var(--border-subtle)] bg-[#f8f8f6] p-5 shadow-[0_20px_48px_rgba(20,20,23,0.12)] transition-all duration-400 hover:-translate-y-1 hover:border-[var(--accent-primary)]"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[9px] tracking-[0.22em] uppercase text-[#141417]">
+                      SOUTHFRAME STUDIO
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="h-1 w-1 rounded-full bg-[#141417]" />
+                      <span className="h-1 w-1 rounded-full bg-[#141417]" />
+                      <span className="h-1 w-1 rounded-full bg-[#141417]" />
+                    </div>
+                  </div>
+
+                  <div className="mt-4 aspect-[4/3] w-full overflow-hidden bg-[#16161a]">
+                    <img
+                      src={SOUTHFRAME_PHOTOS[0].src}
+                      alt={SOUTHFRAME_PHOTOS[0].alt}
+                      className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                    />
+                  </div>
+
+                  <div className="mt-4">
+                    <h3 className="font-display text-xl font-bold leading-tight text-[#8b1e2d]">
+                      Southframe Studio.
+                    </h3>
+                    <p className="mt-1.5 text-[11px] leading-relaxed text-[#4c4a46]">
+                      Commercial campaigns, architecture, and flagship live events.
+                    </p>
+                  </div>
+
+                  <div className="mt-5 flex items-end justify-between border-t border-black/10 pt-3">
+                    <div>
+                      <div className="font-sans text-xs font-medium text-[#141417]">
+                        01 Commercial / 2026
+                      </div>
+                      <div className="font-mono text-[9px] text-[#52504c]">southframe.lk</div>
+                    </div>
+                    <ArchivalBarcode label="STUDIO" />
+                  </div>
+                </Link>
+
+                {/* Minindu Vithanage Photography Archival Card */}
+                <Link
+                  to="/photography/minindu"
+                  data-cursor="FINE ART"
+                  className="group flex flex-col justify-between border border-[var(--border-subtle)] bg-[#f8f8f6] p-5 shadow-[0_20px_48px_rgba(20,20,23,0.12)] transition-all duration-400 hover:-translate-y-1 hover:border-[var(--accent-primary)]"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[9px] tracking-[0.22em] uppercase text-[#141417]">
+                      PERSONAL ARCHIVE
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="h-1 w-1 rounded-full bg-[#141417]" />
+                      <span className="h-1 w-1 rounded-full bg-[#141417]" />
+                      <span className="h-1 w-1 rounded-full bg-[#141417]" />
+                    </div>
+                  </div>
+
+                  <div className="mt-4 aspect-[4/3] w-full overflow-hidden bg-[#16161a]">
+                    <img
+                      src={MININDU_PHOTOS[0].src}
+                      alt={MININDU_PHOTOS[0].alt}
+                      className="h-full w-full object-cover object-top transition-transform duration-700 group-hover:scale-105"
+                    />
+                  </div>
+
+                  <div className="mt-4">
+                    <h3 className="font-display text-xl font-bold leading-tight text-[#141417]">
+                      Minindu Vithanage.
+                    </h3>
+                    <p className="mt-1.5 text-[11px] leading-relaxed text-[#4c4a46]">
+                      Portraiture, silver-gelatin street monochrome &amp; fine-art studies.
+                    </p>
+                  </div>
+
+                  <div className="mt-5 flex items-end justify-between border-t border-black/10 pt-3">
+                    <div>
+                      <div className="font-sans text-xs font-medium text-[#141417]">
+                        02 Fine-Art / 2026
+                      </div>
+                      <div className="font-mono text-[9px] text-[#52504c]">minindu.studio</div>
+                    </div>
+                    <ArchivalBarcode label="ARCHIVE" />
+                  </div>
+                </Link>
+              </div>
+            </div>
+          )}
+
+          {/* BEAT 3: Camera Forward RIGHT -> Design Polaroid Collage on LEFT */}
+          {story.beat3Opacity > 0.01 && (
+            <div
+              className={`absolute left-0 w-full max-w-[590px] ${
+                story.beat3Opacity > 0.2 ? 'pointer-events-auto' : 'pointer-events-none'
+              }`}
+              style={{
+                opacity: story.beat3Opacity,
+                transform: `translate3d(${(1 - story.beat3Opacity) * -32}px, ${(1 - story.beat3Opacity) * 16}px, 0) scale(${0.96 + story.beat3Opacity * 0.04})`,
+              }}
+            >
+              <div className="relative mb-6 inline-block">
+                <h2
+                  className="text-4xl font-bold leading-[0.95] tracking-[-0.03em] text-[var(--text-primary)] sm:text-5xl"
+                  style={{ fontFamily: 'var(--font-editorial-bold)' }}
+                >
+                  Design Collection
+                </h2>
+                <span
+                  className="absolute -bottom-2 -right-5 rotate-[-7deg] px-2.5 py-0.5 font-mono text-[9px] font-semibold tracking-[0.18em] uppercase text-white shadow-sm"
+                  style={{ backgroundColor: 'var(--accent-primary)' }}
+                >
+                  CASE STUDIES
+                </span>
+              </div>
+
+              {/* Overlapping Polaroids + Remaining Pair */}
+              <div className="grid grid-cols-2 gap-5 sm:gap-6">
+                {DESIGN_PROJECTS.map((project, idx) => {
+                  const tilts = [-5, 3.5, -2.5, 4.5];
+                  return (
+                    <Link
+                      key={project.slug}
+                      to={`/design/${project.slug}`}
+                      data-cursor="CASE STUDY"
+                      className="group relative rounded-[2px] bg-[#f5f5f2] p-2.5 pb-4 shadow-[0_18px_38px_rgba(20,20,23,0.16)] transition-all duration-400 hover:z-30 hover:!rotate-0 hover:scale-[1.04]"
+                      style={{ transform: `rotate(${tilts[idx % tilts.length]}deg)` }}
+                    >
+                      <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#1a1a1f]">
+                        <img
+                          src={project.coverImage}
+                          alt={project.title}
+                          className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                        />
+                        <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center bg-black/65 text-white opacity-0 transition-opacity group-hover:opacity-100">
+                          <ArrowUpRight className="h-3 w-3" />
+                        </span>
+                      </div>
+                      <div className="mt-2.5 text-center">
+                        <h3 className="font-display text-sm font-bold tracking-tight text-[#141417]">
+                          {project.title}
+                        </h3>
+                        <p className="font-sans text-[10px] text-[#52504c]">
+                          {project.category} · {project.year}
+                        </p>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* BEAT 4: Solo Lens Face-On Center with 6 Fanned Polaroids */}
+          {story.beat4Opacity > 0.01 && (
+            <div
+              className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center"
+              style={{ opacity: story.beat4Opacity }}
+            >
+              <div className="relative flex h-[450px] w-full max-w-[920px] items-center justify-center">
+                {LENS_FAN_PRINTS.map((print, idx) => (
+                  <div
+                    key={idx}
+                    className="absolute w-36 sm:w-44 rounded-[2px] bg-[#f5f5f2] p-2 pb-4 shadow-[0_18px_38px_rgba(20,20,23,0.22)]"
+                    style={{
+                      transform: `translate(${print.x * story.beat4Opacity}px, ${print.y * story.beat4Opacity}px) rotate(${print.rot * story.beat4Opacity}deg) scale(${0.7 + print.scale * 0.3 * story.beat4Opacity})`,
+                    }}
+                  >
+                    <img
+                      src={print.src}
+                      alt={print.title}
+                      className="aspect-[4/3] w-full object-cover"
+                    />
+                    <div className="mt-2 truncate text-center font-display text-[10px] font-bold tracking-tight text-[#141417]">
+                      {print.title}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div
+                className="mt-8 text-center"
+                style={{
+                  transform: `translateY(${(1 - story.beat4Opacity) * 18}px)`,
+                }}
+              >
+                <p className="font-sans text-xs tracking-[0.04em] text-[var(--text-secondary)] sm:text-base">
+                  Capturing light, form, and legacy. One frame at a time.
+                </p>
+                <h3 className="mt-1.5 font-display text-lg font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl">
+                  Southframe · Minindu Vithanage Photography
+                </h3>
+              </div>
+            </div>
+          )}
+
+          {/* BEAT 6: Final 11-Part Disassembly Callouts (Desktop, right before Contact) */}
+          {story.calloutsVisible && (
+            <div className="pointer-events-none absolute inset-0 hidden lg:block">
+              {[
                 { part: CAMERA_PARTS[0], style: { left: '16px', bottom: '18px' } },
                 { part: CAMERA_PARTS[2], style: { right: '16px', top: '20px' } },
                 { part: CAMERA_PARTS[3], style: { right: '16px', top: '210px' } },
                 { part: CAMERA_PARTS[1], style: { right: '16px', bottom: '18px' } },
               ].map(({ part, style }) => {
-              const isActive = activeLayer === part.id;
-              return (
-                <button
-                  key={part.id}
-                  type="button"
-                  onMouseEnter={() => setActiveLayer(part.id)}
-                  onMouseLeave={() => setActiveLayer(null)}
-                  onClick={() => handleNavigate(part.craftLink.to)}
-                  data-cursor="OPEN"
-                  className="pointer-events-auto absolute w-60 border p-3.5 text-left shadow-sm transition-all duration-300"
-                  style={{
-                    ...style,
-                    backgroundColor: isActive
-                      ? 'rgba(139, 30, 45, 0.12)'
-                      : 'rgba(255, 255, 255, 0.9)',
-                    borderColor: isActive ? 'var(--accent-bright)' : 'var(--border-medium)',
-                    backdropFilter: 'blur(10px)',
-                  }}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-[9px] tracking-[0.22em] uppercase text-[var(--accent-bright)]">
-                      {part.code}
-                    </span>
-                    <ArrowUpRight className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
-                  </div>
-                  <div className="mt-1 font-display text-sm font-medium text-[var(--text-primary)]">
-                    {part.name}
-                  </div>
-                  <div className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
-                    {part.subtitle}
-                  </div>
-                  <div className="mt-2 border-t border-[var(--border-subtle)] pt-2 font-mono text-[10px] tracking-[0.14em] uppercase text-[var(--text-primary)]">
-                    {part.craftLink.label}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+                const isActive = activeLayer === part.id;
+                return (
+                  <button
+                    key={part.id}
+                    type="button"
+                    onMouseEnter={() => setActiveLayer(part.id)}
+                    onMouseLeave={() => setActiveLayer(null)}
+                    onClick={() => handleNavigate(part.craftLink.to)}
+                    data-cursor="OPEN"
+                    className="pointer-events-auto absolute w-60 border p-3.5 text-left shadow-sm transition-all duration-300"
+                    style={{
+                      ...style,
+                      backgroundColor: isActive
+                        ? 'rgba(139, 30, 45, 0.12)'
+                        : 'rgba(255, 255, 255, 0.9)',
+                      borderColor: isActive ? 'var(--accent-bright)' : 'var(--border-medium)',
+                      backdropFilter: 'blur(10px)',
+                    }}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-[9px] tracking-[0.22em] uppercase text-[var(--accent-bright)]">
+                        {part.code}
+                      </span>
+                      <ArrowUpRight className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                    </div>
+                    <div className="mt-1 font-display text-sm font-medium text-[var(--text-primary)]">
+                      {part.name}
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+                      {part.subtitle}
+                    </div>
+                    <div className="mt-2 border-t border-[var(--border-subtle)] pt-2 font-mono text-[10px] tracking-[0.14em] uppercase text-[var(--text-primary)]">
+                      {part.craftLink.label}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* BOTTOM SCROLL PROMPT & PROGRESS RAIL */}
@@ -743,17 +867,17 @@ export function ExplodedCameraStage() {
               {story.progress < 0.05 ? (
                 <button
                   type="button"
-                  onClick={scrollPastStage}
+                  onClick={scrollToNext}
                   className="inline-flex items-center gap-2 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
                 >
                   <ArrowDown className="h-3.5 w-3.5 text-[var(--accent-bright)] animate-bounce" />
-                  <span>Scroll to explore the story &amp; disassemble camera</span>
+                  <span>Scroll to explore Photography, Design &amp; Disassembly</span>
                 </button>
               ) : (
                 <span className="text-[var(--text-muted)]">
-                  {story.progress < 0.84
-                    ? 'Keep scrolling to follow the lens'
-                    : 'Full assembly detached · Entering Design Showcase'}
+                  {story.progress < 0.85
+                    ? 'Keep scrolling to follow the story'
+                    : 'Full assembly detached · Scroll down to Contact'}
                 </span>
               )}
             </div>
