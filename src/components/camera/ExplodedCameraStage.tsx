@@ -456,12 +456,12 @@ export function ExplodedCameraStage() {
         // Beat 2 cards are already gone; camera glides to RIGHT before Design Polaroids appear at 4300ms
         tl.add(
           pivotRoot.scale,
-          { x: 0.92, y: 0.92, z: 0.92, duration: 700, ease: 'inOutCubic' },
+          { x: 1.12, y: 1.12, z: 1.12, duration: 700, ease: 'inOutCubic' },
           3600
         );
         tl.add(
           pivotRoot.position,
-          { x: 2.85, y: 0.04, z: 0.0, duration: 700, ease: 'inOutCubic' },
+          { x: 1.25, y: 0.04, z: 0.0, duration: 700, ease: 'inOutCubic' },
           3600
         );
         tl.add(
@@ -472,6 +472,11 @@ export function ExplodedCameraStage() {
 
         // TRANSITION TO BEAT 4 (5400 -> 6150ms):
         // Beat 3 text is already gone; camera centers, body exits, solo lens faces front before 6150ms
+        tl.add(
+          pivotRoot.scale,
+          { x: 0.92, y: 0.92, z: 0.92, duration: 500, ease: 'inOutCubic' },
+          5400
+        );
         tl.add(
           pivotRoot.position,
           { x: 0, y: 0.04, z: 0, duration: 500, ease: 'inOutCubic' },
@@ -1373,19 +1378,44 @@ export function ExplodedCameraStage() {
           </div>
 
           <div
-            className="relative h-[2px] w-full overflow-hidden"
-            style={{
-              backgroundColor:
-                story.redBlend > 0.45 ? 'rgba(255, 255, 255, 0.22)' : 'var(--border-subtle)',
-            }}
+            className="relative flex h-4 w-full items-end"
+            aria-label="Story scroll progress"
+            role="progressbar"
+            aria-valuenow={Math.round(story.progress * 100)}
+            aria-valuemin={0}
+            aria-valuemax={100}
           >
+            {/* Inactive focus-ring tick stripes */}
             <div
-              className="h-full transition-none"
+              className="h-[8px] w-full"
               style={{
-                width: `${Math.round(story.progress * 100)}%`,
+                backgroundImage:
+                  story.redBlend > 0.45
+                    ? 'repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.25) 0px, rgba(255, 255, 255, 0.25) 1.5px, transparent 1.5px, transparent 8px)'
+                    : 'repeating-linear-gradient(90deg, rgba(20, 20, 23, 0.22) 0px, rgba(20, 20, 23, 0.22) 1.5px, transparent 1.5px, transparent 8px)',
+              }}
+            />
+            {/* Active focus-ring tick stripes up to current scroll position */}
+            <div
+              className="pointer-events-none absolute bottom-0 left-0 h-[8px] overflow-hidden"
+              style={{
+                width: `${(story.progress * 100).toFixed(2)}%`,
+                backgroundImage:
+                  story.redBlend > 0.45
+                    ? 'repeating-linear-gradient(90deg, #ffffff 0px, #ffffff 1.5px, transparent 1.5px, transparent 8px)'
+                    : 'repeating-linear-gradient(90deg, var(--accent-bright) 0px, var(--accent-bright) 1.5px, transparent 1.5px, transparent 8px)',
+              }}
+            />
+            {/* Long indicator needle at the current scroll position */}
+            <div
+              className="pointer-events-none absolute bottom-0 h-4 w-[2px]"
+              style={{
+                left: `clamp(0px, calc(${(story.progress * 100).toFixed(2)}% - 1px), calc(100% - 2px))`,
                 backgroundColor: story.redBlend > 0.45 ? '#ffffff' : 'var(--accent-bright)',
                 boxShadow:
-                  story.redBlend > 0.45 ? '0 0 12px rgba(255,255,255,0.45)' : '0 0 12px var(--accent-glow)',
+                  story.redBlend > 0.45
+                    ? '0 0 10px rgba(255,255,255,0.55)'
+                    : '0 0 10px var(--accent-glow)',
               }}
             />
           </div>
