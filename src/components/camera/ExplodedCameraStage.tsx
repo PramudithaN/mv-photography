@@ -340,6 +340,7 @@ export function ExplodedCameraStage() {
     });
     const darkEdgeColor = new THREE.Color(0x141417);
     const whiteEdgeColor = new THREE.Color(0xffffff);
+    const wireGeometries: Array<{ geo: THREE.BufferGeometry; maxCount: number }> = [];
     const trackedMaterials: Array<{
       mat: THREE.Material;
       origOpacity: number;
@@ -379,10 +380,15 @@ export function ExplodedCameraStage() {
             });
             const edges = new THREE.EdgesGeometry(obj.geometry, 28);
             const lines = new THREE.LineSegments(edges, edgeMat);
+            lines.renderOrder = 1;
             obj.add(lines);
 
             const fullWire = new THREE.WireframeGeometry(obj.geometry);
+            const maxCount = fullWire.attributes.position?.count ?? 0;
+            fullWire.setDrawRange(0, 0);
+            wireGeometries.push({ geo: fullWire, maxCount });
             const wireLines = new THREE.LineSegments(fullWire, wireframeMat);
+            wireLines.renderOrder = 2;
             obj.add(wireLines);
           }
         });
@@ -453,12 +459,12 @@ export function ExplodedCameraStage() {
         // Beat 1 text is already gone; camera glides to LEFT before Photography cards appear at 2500ms
         tl.add(
           pivotRoot.scale,
-          { x: 0.88, y: 0.88, z: 0.88, duration: 700, ease: 'inOutCubic' },
+          { x: 1.18, y: 1.18, z: 1.18, duration: 700, ease: 'inOutCubic' },
           1800
         );
         tl.add(
           pivotRoot.position,
-          { x: -2.85, y: 0.02, z: 0.0, duration: 700, ease: 'inOutCubic' },
+          { x: -2.25, y: 0.02, z: 0.0, duration: 700, ease: 'inOutCubic' },
           1800
         );
         tl.add(
@@ -759,14 +765,17 @@ export function ExplodedCameraStage() {
       if (currentProgress < 0.80) {
         edgeMat.color.copy(darkEdgeColor).lerp(whiteEdgeColor, wireEase);
         edgeMat.opacity = 0.11 + wireEase * (0.85 - 0.11);
-        edgeMat.depthTest = wireEase <= 0.002;
       } else {
         edgeMat.color.copy(darkEdgeColor);
-        edgeMat.depthTest = true;
       }
 
       wireframeMat.visible = wireEase > 0.002;
       wireframeMat.opacity = wireEase * 0.42;
+      for (let i = 0; i < wireGeometries.length; i++) {
+        const wg = wireGeometries[i];
+        const segCount = Math.floor((wg.maxCount / 2) * wireEase) * 2;
+        wg.geo.setDrawRange(0, segCount);
+      }
 
       const meshAlpha = 1 - solidDissolve;
       const hideSolid = solidDissolve >= 0.995;
