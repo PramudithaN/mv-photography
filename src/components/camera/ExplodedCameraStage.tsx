@@ -1031,30 +1031,57 @@ export function ExplodedCameraStage() {
                 transform: `translate3d(${isMobile ? 0 : (1 - story.beat3Opacity) * -32}px, ${(1 - story.beat3Opacity) * 16}px, 0) scale(${0.96 + story.beat3Opacity * 0.04})`,
               }}
             >
-              <div className="mb-4 flex items-center gap-3 font-mono text-[9px] tracking-[0.26em] uppercase text-white/60 sm:mb-5 sm:text-[10px]">
+              <div className="mb-14 flex items-center gap-3 font-mono text-[9px] tracking-[0.26em] uppercase text-white/60 sm:mb-16 sm:text-[10px]">
                 <span>DESIGN PRACTICE</span>
                 <span className="h-1 w-1 rounded-full bg-[#f5d0a9]/70" />
                 <span>VISUAL DIRECTION</span>
               </div>
 
-              <h2 className="font-sans text-4xl font-extrabold uppercase leading-[0.94] tracking-[-0.02em] text-white sm:text-6xl lg:text-[4.25rem]">
-                CREATIVITY
-                <span className="mt-1 block text-2xl font-bold tracking-[-0.01em] sm:text-4xl lg:text-[2.6rem]">
-                  ISN&apos;T{' '}
-                  <em
-                    className="italic font-normal text-[#f5d0a9]"
-                    style={{ fontFamily: 'var(--font-editorial-bold)' }}
-                  >
-                    IMMORTAL.
-                  </em>
-                </span>
-              </h2>
+              <div className="relative">
+                <h2 className="font-sans text-4xl leading-[0.98] tracking-[-0.03em] text-white sm:text-6xl lg:text-[3.85rem]">
+                  <span className="relative inline-block font-extrabold">
+                    {/* Floating Copy | Paste popover above "No one" */}
+                    <span
+                      aria-hidden="true"
+                      className="absolute -top-11 left-1/2 -translate-x-1/2 flex items-center rounded-lg border border-white/15 bg-[#1b1b1e]/95 text-[11px] font-normal tracking-normal text-white shadow-[0_10px_28px_rgba(0,0,0,0.45)] sm:-top-12 sm:text-xs"
+                    >
+                      <span className="px-3.5 py-1.5">Copy</span>
+                      <span className="h-4 w-[1px] bg-white/15" />
+                      <span className="px-3.5 py-1.5">Paste</span>
+                      <span className="absolute -bottom-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 border-b border-r border-white/15 bg-[#1b1b1e]/95" />
+                    </span>
 
-              <p className="mt-4 max-w-[490px] font-sans text-sm leading-relaxed text-white/90 sm:mt-5 sm:text-base">
-                Every great idea needs a mind that isn&apos;t running on{' '}
-                <em className="italic text-[#f5d0a9]">empty</em>. Crafting brand identities,
-                editorial systems, UI/UX interfaces, and motion direction with clarity and
-                precision.
+                    {/* Selection highlight & iOS handles around "Great design" */}
+                    <span className="relative inline-block bg-[#60a5fa]/30 px-1.5 py-0.5">
+                      <span
+                        aria-hidden="true"
+                        className="absolute bottom-0 left-0 top-0 w-[2px] bg-[#60a5fa]"
+                      >
+                        <span className="absolute -bottom-1.5 -left-[4px] h-2.5 w-2.5 rounded-full bg-[#60a5fa]" />
+                      </span>
+                      Great design
+                      <span
+                        aria-hidden="true"
+                        className="absolute bottom-0 right-0 top-0 w-[2px] bg-[#60a5fa]"
+                      >
+                        <span className="absolute -left-[4px] -top-1.5 h-2.5 w-2.5 rounded-full bg-[#60a5fa]" />
+                      </span>
+                    </span>
+                  </span>{' '}
+                  <span className="font-light text-white/95">speaks</span>
+                  <span className="mt-1 block font-light text-white/95">
+                    before you read it.
+                  </span>
+                </h2>
+
+                <p className="mt-3 font-sans text-base font-light tracking-[-0.01em] text-white/90 sm:text-xl lg:text-2xl">
+                  every detail is <strong className="font-bold text-white">crafted with intent.</strong>
+                </p>
+              </div>
+
+              <p className="mt-5 max-w-[490px] font-sans text-xs leading-relaxed text-white/75 sm:mt-6 sm:text-sm">
+                Crafting brand identities, editorial systems, UI/UX interfaces, and motion
+                direction with clarity and precision.
               </p>
 
               {/* Software Stack Icons: Photoshop, Illustrator, After Effects, Premiere Pro */}
