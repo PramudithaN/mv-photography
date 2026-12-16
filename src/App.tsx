@@ -8,6 +8,7 @@ import { HomePage } from './pages/HomePage';
 import { SouthframePage } from './pages/SouthframePage';
 import { MininduPhotoPage } from './pages/MininduPhotoPage';
 import { DesignDetailPage } from './pages/DesignDetailPage';
+import { DesignWorksPage } from './pages/DesignWorksPage';
 
 function ScrollReset() {
   const { pathname, hash } = useLocation();
@@ -29,6 +30,7 @@ function AppShell() {
       <Navbar />
       <Routes>
         <Route path="/" element={<HomePage />} />
+        <Route path="/design" element={<DesignWorksPage />} />
         <Route path="/design/:slug" element={<DesignDetailPage />} />
         <Route path="/photography/southframe" element={<SouthframePage />} />
         <Route path="/photography/minindu" element={<MininduPhotoPage />} />

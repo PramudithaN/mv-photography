@@ -3,7 +3,7 @@ import { ArrowUpRight, Check, Copy, Send } from 'lucide-react';
 import { SITE_INFO } from '../../data/site';
 import { SOUTHFRAME_PHOTOS } from '../../data/southframe';
 import { MININDU_PHOTOS } from '../../data/minindu';
-import { assetUrl } from '../../utils/assetPath';
+import { SocialIcon } from '../ui/SocialIcon';
 
 function CircularStamp() {
   return (
@@ -78,11 +78,14 @@ export function AboutContactSection() {
                   <span className="block">CHARCOAL</span>
                   <span className="block text-[var(--accent-primary)]">&amp; LIGHT.</span>
                 </h2>
-                <img
-                  src={assetUrl('images/minindu/minindu-logo.avif')}
-                  alt="Minindu Vithanage Photography"
-                  className="mt-6 h-9 w-auto mix-blend-multiply sm:h-10"
-                />
+                <div className="mt-6 inline-flex flex-col text-[var(--text-primary)]">
+                  <span className="font-serif text-lg tracking-[0.06em] uppercase sm:text-xl">
+                    Minindu Vithanage
+                  </span>
+                  <span className="font-serif text-[9px] tracking-[0.46em] uppercase text-[var(--text-secondary)] sm:text-[10px]">
+                    Photography
+                  </span>
+                </div>
               </div>
 
               <div className="space-y-4 text-xs leading-relaxed text-[#4c4a46] sm:col-span-7 sm:text-right sm:text-sm">
@@ -230,9 +233,10 @@ export function AboutContactSection() {
                       href={social.href}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 border border-[var(--border-medium)] bg-[#fafaf8] px-3 py-1.5 font-mono text-[10px] tracking-[0.14em] uppercase text-[var(--text-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white"
+                      className="inline-flex items-center gap-2 border border-[var(--border-medium)] bg-[#fafaf8] px-3 py-1.5 font-mono text-[10px] tracking-[0.14em] uppercase text-[var(--text-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white"
                     >
-                      {social.label}
+                      <SocialIcon id={social.id} className="h-3.5 w-3.5 shrink-0" />
+                      <span>{social.label}</span>
                       <ArrowUpRight className="h-3 w-3 opacity-70" />
                     </a>
                   ))}

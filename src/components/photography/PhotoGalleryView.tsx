@@ -4,7 +4,6 @@ import { animate, stagger } from 'animejs';
 import { ArrowLeft, ArrowUpRight, Maximize2 } from 'lucide-react';
 import type { PhotoItem, PhotographyDivision } from '../../types/portfolio';
 import { ExifLightbox } from './ExifLightbox';
-import { assetUrl } from '../../utils/assetPath';
 
 interface PhotoGalleryViewProps {
   division: PhotographyDivision;
@@ -146,11 +145,14 @@ export function PhotoGalleryView({
           <div className="mx-auto mt-12 max-w-[920px]">
             <div className="flex items-start justify-between gap-6">
               <div>
-                <img
-                  src={assetUrl('images/minindu/minindu-logo.avif')}
-                  alt="Minindu Vithanage Photography"
-                  className="mb-4 h-9 w-auto mix-blend-multiply sm:h-11"
-                />
+                <div className="mb-4 inline-flex flex-col text-[var(--text-primary)]">
+                  <span className="font-serif text-lg tracking-[0.06em] uppercase sm:text-xl">
+                    Minindu Vithanage
+                  </span>
+                  <span className="font-serif text-[9px] tracking-[0.46em] uppercase text-[var(--text-secondary)] sm:text-[10px]">
+                    Photography
+                  </span>
+                </div>
                 {/* Overlapping Charcoal Block behind first letters (matching "Today Minimalist.") */}
                 <h1 className="font-display text-4xl font-bold leading-[1.06] tracking-tight text-[#141417] sm:text-6xl">
                   <span className="inline-flex items-baseline">

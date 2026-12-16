@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
 import { SITE_INFO } from '../../data/site';
+import { SocialIcon } from '../ui/SocialIcon';
 
 export function Footer() {
   const year = new Date().getFullYear();
@@ -70,7 +71,10 @@ export function Footer() {
                     rel="noreferrer"
                     className="group flex items-center justify-between border-b border-[var(--border-subtle)] pb-2 text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]"
                   >
-                    <span>{social.label}</span>
+                    <span className="inline-flex items-center gap-2.5">
+                      <SocialIcon id={social.id} className="h-3.5 w-3.5 shrink-0 opacity-80 group-hover:text-[var(--accent-bright)] group-hover:opacity-100" />
+                      <span>{social.label}</span>
+                    </span>
                     <span className="font-mono text-[11px] text-[var(--text-muted)] group-hover:text-[var(--accent-bright)]">
                       {social.handle}
                     </span>

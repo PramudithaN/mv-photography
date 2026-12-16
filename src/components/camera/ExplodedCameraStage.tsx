@@ -18,6 +18,7 @@ interface StoryState {
   beat3Opacity: number; // Camera forward right (white wireframe), Design manifesto + software stack on left
   redBlend: number; // Seamless 0 -> 1 -> 0 white-to-red background & solid-to-wireframe camera blend
   beat4Opacity: number; // Solo lens center + 6 fanned Polaroids
+  beat6Opacity: number; // Smooth Beat 6 callouts entrance/exit
   calloutsVisible: boolean; // Beat 6: Full 11-part disassembly
 }
 
@@ -244,13 +245,19 @@ function computeStoryState(p: number): StoryState {
     beat3Opacity: bandOpacity(p, 0.43, 0.455, 0.515, 0.54, easeInOutCubic),
     redBlend: bandOpacity(p, 0.33, 0.455, 0.515, 0.64, easeInOutSmoother),
     beat4Opacity: bandOpacity(p, 0.61, 0.655, 0.705, 0.745, easeInOutSmoother),
-    calloutsVisible: p >= 0.88 && p <= 0.995,
+    beat6Opacity: bandOpacity(p, 0.845, 0.895, 0.99, 1.02, easeInOutSmoother),
+    calloutsVisible: p >= 0.845 && p <= 1.0,
   };
 }
 
 export function ExplodedCameraStage() {
   const sectionRef = useRef<HTMLElement | null>(null);
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
+  const calloutSvgRef = useRef<SVGSVGElement | null>(null);
+  const calloutBoxRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const calloutPathRefs = useRef<Record<string, SVGPathElement | null>>({});
+  const calloutFlowRefs = useRef<Record<string, SVGPathElement | null>>({});
+  const calloutDotRefs = useRef<Record<string, SVGCircleElement | null>>({});
   const isMobileRef = useRef(typeof window !== 'undefined' ? window.innerWidth < 768 : false);
   const navigate = useNavigate();
 
@@ -426,32 +433,32 @@ export function ExplodedCameraStage() {
         });
 
         // BEAT 0 -> BEAT 1 (50 -> 1050ms):
-        // Camera starts gliding immediately on first scroll, arriving on RIGHT before Beat 1 text fades in at 1050ms
+        // Camera starts gliding immediately on first scroll, arriving in upper-right before Beat 1 text & portrait appear
         tl.add(
           pivotRoot.position,
-          { x: [0, 1.48], y: [-0.08, 0.0], z: [0, 0.25], duration: 1000, ease: 'inOutCubic' },
+          { x: [0, 2.05], y: [-0.08, 0.46], z: [0, 0.25], duration: 1000, ease: 'inOutCubic' },
           50
         );
         tl.add(
           pivotRoot.scale,
-          { x: [1.46, 1.32], y: [1.46, 1.32], z: [1.46, 1.32], duration: 1000, ease: 'inOutCubic' },
+          { x: [1.46, 1.10], y: [1.46, 1.10], z: [1.46, 1.10], duration: 1000, ease: 'inOutCubic' },
           50
         );
         tl.add(
           pivotRoot.rotation,
-          { x: [Math.PI / 2, 0.04], y: [0, -0.14], z: [0, 0], duration: 1000, ease: 'inOutCubic' },
+          { x: [Math.PI / 2, 0.06], y: [0, -0.22], z: [0, 0], duration: 1000, ease: 'inOutCubic' },
           50
         );
 
         // BEAT 1 HOLD DRIFT (1050 -> 1800ms): keep camera subtly alive while reading
         tl.add(
           pivotRoot.rotation,
-          { y: -0.24, duration: 750, ease: 'linear' },
+          { y: -0.32, duration: 750, ease: 'linear' },
           1050
         );
         tl.add(
           pivotRoot.position,
-          { y: 0.05, duration: 750, ease: 'linear' },
+          { y: 0.50, duration: 750, ease: 'linear' },
           1050
         );
 
@@ -549,19 +556,19 @@ export function ExplodedCameraStage() {
         );
         tl.add(
           lensGroup.rotation,
-          { x: 0.02, y: 0, z: Math.PI * 2, duration: 400, ease: 'outCubic' },
+          { x: 0.0, y: 0, z: Math.PI * 2, duration: 400, ease: 'outCubic' },
           5800
         );
         tl.add(
           lensGroup.position,
-          { x: 0, y: 0.16, z: 0.85, duration: 400, ease: 'outCubic' },
+          { x: -0.05, y: 0.04, z: 0.85, duration: 400, ease: 'outCubic' },
           5800
         );
 
-        // BEAT 4 HOLD DRIFT (6200 -> 7250ms)
+        // BEAT 4 HOLD DRIFT (6200 -> 7250ms): coaxial Z spin keeps lens concentric with circular photo ring
         tl.add(
           lensGroup.rotation,
-          { y: 0.18, z: Math.PI * 2 + 0.45, duration: 1050, ease: 'linear' },
+          { z: Math.PI * 2 + 0.55, duration: 1050, ease: 'linear' },
           6200
         );
 
@@ -804,6 +811,62 @@ export function ExplodedCameraStage() {
       camera.lookAt(0, 0, 0.25);
       renderer.render(scene, camera);
 
+      // Update Beat 6 3D-to-2D leader arrows connecting each corner card to its exploded 3D part
+      const svgEl = calloutSvgRef.current;
+      if (nextStory.beat6Opacity > 0.01 && !isMobileRef.current && svgEl) {
+        const hostRect = host.getBoundingClientRect();
+        const svgRect = svgEl.getBoundingClientRect();
+        const partMap: Array<{ id: string; obj: THREE.Object3D | undefined; isLeft: boolean; isTop: boolean; idx: number }> = [
+          { id: 'cam-front-lens', obj: parts.frontGlass, isLeft: true, isTop: false, idx: 0 },
+          { id: 'cam-aperture', obj: parts.apertureBarrel, isLeft: true, isTop: true, idx: 1 },
+          { id: 'cam-topdeck', obj: parts.evfModule, isLeft: false, isTop: true, idx: 2 },
+          { id: 'cam-backplate', obj: parts.chassis, isLeft: false, isTop: false, idx: 3 },
+        ];
+        const worldCenter = new THREE.Vector3();
+
+        for (let i = 0; i < partMap.length; i++) {
+          const item = partMap[i];
+          const boxEl = calloutBoxRefs.current[item.id];
+          const pathEl = calloutPathRefs.current[item.id];
+          const flowEl = calloutFlowRefs.current[item.id];
+          const dotEl = calloutDotRefs.current[item.id];
+          if (!boxEl || !pathEl || !flowEl || !dotEl || !item.obj) continue;
+
+          if (item.obj instanceof THREE.Mesh && item.obj.geometry) {
+            if (!item.obj.geometry.boundingBox) item.obj.geometry.computeBoundingBox();
+            item.obj.geometry.boundingBox!.getCenter(worldCenter);
+            worldCenter.applyMatrix4(item.obj.matrixWorld);
+          } else {
+            item.obj.getWorldPosition(worldCenter);
+          }
+          worldCenter.project(camera);
+
+          const hx = (worldCenter.x * 0.5 + 0.5) * hostRect.width;
+          const hy = (-worldCenter.y * 0.5 + 0.5) * hostRect.height;
+          const tx = Math.max(16, Math.min(svgRect.width - 16, hostRect.left + hx - svgRect.left));
+          const ty = Math.max(16, Math.min(svgRect.height - 16, hostRect.top + hy - svgRect.top));
+
+          const br = boxEl.getBoundingClientRect();
+          const bx = (item.isLeft ? br.right : br.left) - svgRect.left;
+          const by = (item.isTop ? br.bottom - 28 : br.top + 28) - svgRect.top;
+          const elbowX = bx + (item.isLeft ? 38 : -38);
+
+          const d = `M ${bx.toFixed(1)} ${by.toFixed(1)} L ${elbowX.toFixed(1)} ${by.toFixed(1)} L ${tx.toFixed(1)} ${ty.toFixed(1)}`;
+          pathEl.setAttribute('d', d);
+          flowEl.setAttribute('d', d);
+          dotEl.setAttribute('cx', tx.toFixed(1));
+          dotEl.setAttribute('cy', ty.toFixed(1));
+
+          const lineP = Math.max(0, Math.min(1, (nextStory.beat6Opacity - item.idx * 0.08) / 0.72));
+          const totalLen = pathEl.getTotalLength();
+          pathEl.style.strokeDasharray = `${totalLen}`;
+          pathEl.style.strokeDashoffset = `${totalLen * (1 - lineP)}`;
+          pathEl.style.opacity = `${lineP}`;
+          flowEl.style.opacity = `${Math.max(0, (lineP - 0.35) / 0.65) * 0.85}`;
+          dotEl.style.opacity = `${Math.max(0, (lineP - 0.55) / 0.45)}`;
+        }
+      }
+
       setStory((prev) => {
         if (Math.abs(prev.progress - currentProgress) < 0.0008) return prev;
         return nextStory;
@@ -874,6 +937,84 @@ export function ExplodedCameraStage() {
         <DesignGridOverlay opacity={story.redBlend} />
         <div className="h-2" />
 
+        {/* BEAT 1 EDITORIAL PORTRAIT + CONCENTRIC BURGUNDY RINGS (Positioned cleanly in center-right lower space, zero overlap with text or camera) */}
+        {story.beat1Opacity > 0.01 && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-[74px] top-20 z-[5] hidden overflow-hidden md:block"
+            style={{
+              opacity: story.beat1Opacity,
+              transform: `translate3d(0, ${(1 - story.beat1Opacity) * 24}px, 0) scale(${0.96 + story.beat1Opacity * 0.04})`,
+            }}
+          >
+            <div className="relative mx-auto h-full w-full max-w-[1440px]">
+              <div className="absolute bottom-0 left-[52%] -translate-x-1/2 flex items-end justify-center w-[340px] lg:w-[400px] xl:w-[430px]">
+                {/* Concentric burgundy circle + orbital rings + curved arrow */}
+                <svg
+                  viewBox="0 0 520 520"
+                  className="pointer-events-none absolute bottom-[-30px] left-1/2 w-[420px] -translate-x-1/2 overflow-visible lg:w-[470px]"
+                >
+                  <defs>
+                    <marker
+                      id="beat1-curve-arrow"
+                      viewBox="0 0 10 10"
+                      refX="7"
+                      refY="5"
+                      markerWidth="6"
+                      markerHeight="6"
+                      orient="auto"
+                    >
+                      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--accent-primary)" />
+                    </marker>
+                  </defs>
+                  {/* Solid burgundy disc behind upper torso */}
+                  <circle cx="260" cy="336" r="142" fill="var(--accent-primary)" />
+                  {/* Concentric orbital rings */}
+                  <circle
+                    cx="260"
+                    cy="336"
+                    r="168"
+                    fill="none"
+                    stroke="rgba(139, 30, 45, 0.72)"
+                    strokeWidth="1.4"
+                  />
+                  <circle
+                    cx="260"
+                    cy="336"
+                    r="194"
+                    fill="none"
+                    stroke="rgba(139, 30, 45, 0.42)"
+                    strokeWidth="1"
+                  />
+                  <circle
+                    cx="260"
+                    cy="336"
+                    r="222"
+                    fill="none"
+                    stroke="rgba(139, 30, 45, 0.2)"
+                    strokeWidth="0.9"
+                  />
+                  {/* Curved burgundy arrow in open gap pointing toward "MININDU," bio */}
+                  <path
+                    d="M 118 206 Q 62 184 58 106"
+                    fill="none"
+                    stroke="var(--accent-primary)"
+                    strokeWidth="1.25"
+                    markerEnd="url(#beat1-curve-arrow)"
+                  />
+                </svg>
+
+                {/* B&W cutout portrait */}
+                <img
+                  src={assetUrl('images/minindu-cutout.png')}
+                  alt="Minindu Vithanage portrait"
+                  className="relative z-10 h-auto w-[290px] object-contain object-bottom drop-shadow-[0_14px_30px_rgba(20,20,23,0.18)] lg:w-[340px] xl:w-[365px]"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* BEAT 0 (0%): HERO TITLE LAYER */}
         <div
           className="pointer-events-none absolute inset-x-0 top-[11%] sm:top-[10%] z-0 mx-auto flex max-w-[1200px] flex-col items-center px-4 text-center transition-transform duration-300"
@@ -923,10 +1064,10 @@ export function ExplodedCameraStage() {
             story.beat4Opacity > 0.05 ? 'z-0' : 'z-20'
           }`}
         >
-          {/* BEAT 1: Camera Right-Cropped -> Editorial Bio Column (Bottom-docked on mobile, left on desktop) */}
+          {/* BEAT 1: Camera Upper-Right, Portrait Center, Bio Left */}
           {story.beat1Opacity > 0.01 && (
             <div
-              className="pointer-events-none absolute inset-x-0 bottom-10 mx-auto max-w-[540px] border border-[var(--border-subtle)] bg-[#e4e4e2]/88 p-4 backdrop-blur-md md:inset-x-auto md:bottom-auto md:left-0 md:border-0 md:bg-transparent md:p-0 md:pr-6 md:backdrop-blur-none"
+              className="pointer-events-none absolute inset-x-0 bottom-10 mx-auto max-w-[440px] border border-[var(--border-subtle)] bg-[#e4e4e2]/88 p-4 backdrop-blur-md md:inset-x-auto md:bottom-auto md:left-0 md:-mt-6 md:max-w-[430px] md:border-0 md:bg-transparent md:p-0 md:pr-6 md:backdrop-blur-none lg:max-w-[460px]"
               style={{
                 opacity: story.beat1Opacity,
                 transform: `translateY(${(1 - story.beat1Opacity) * 20}px)`,
@@ -1180,6 +1321,17 @@ export function ExplodedCameraStage() {
                   ))}
                 </div>
               </div>
+
+              <div className="mt-7 sm:mt-8">
+                <Link
+                  to="/design"
+                  data-cursor="OPEN"
+                  className="group inline-flex items-center gap-3 border border-white/40 bg-white/10 px-5 py-3 font-mono text-[11px] tracking-[0.2em] uppercase text-white backdrop-blur-sm transition-all duration-300 hover:border-white hover:bg-white hover:text-[#68040b]"
+                >
+                  <span>Explore Design Moodboards</span>
+                  <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                </Link>
+              </div>
             </div>
           )}
 
@@ -1191,10 +1343,10 @@ export function ExplodedCameraStage() {
             const cy = 320;
             return (
               <div
-                className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center"
+                className="pointer-events-none fixed inset-0 z-0 flex items-center justify-center"
                 style={{ opacity: story.beat4Opacity }}
               >
-                <div className="relative flex h-[340px] w-[340px] items-center justify-center sm:h-[520px] sm:w-[520px]">
+                <div className="relative flex h-[370px] w-[370px] items-center justify-center sm:h-[580px] sm:w-[580px]">
                   <svg
                     aria-hidden="true"
                     viewBox="0 0 640 640"
@@ -1205,13 +1357,13 @@ export function ExplodedCameraStage() {
                   >
                     <defs>
                       <clipPath id="beat4-sector-outer">
-                        <path d={describeAnnularSector(cx, cy, 110, 268, 42, 270)} />
+                        <path d={describeAnnularSector(cx, cy, 134, 278, 42, 270)} />
                       </clipPath>
                       <clipPath id="beat4-sector-upper">
-                        <path d={describeAnnularSector(cx, cy, 128, 224, -85, 30)} />
+                        <path d={describeAnnularSector(cx, cy, 140, 236, -85, 30)} />
                       </clipPath>
                       <clipPath id="beat4-sector-cutout">
-                        <path d={describeAnnularSector(cx, cy, 198, 256, 38, 132)} />
+                        <path d={describeAnnularSector(cx, cy, 206, 266, 38, 132)} />
                       </clipPath>
                     </defs>
 
@@ -1219,7 +1371,7 @@ export function ExplodedCameraStage() {
                     <circle
                       cx={cx}
                       cy={cy}
-                      r={268}
+                      r={278}
                       fill="none"
                       stroke="rgba(20,20,23,0.08)"
                       strokeWidth="1"
@@ -1227,7 +1379,7 @@ export function ExplodedCameraStage() {
                     <circle
                       cx={cx}
                       cy={cy}
-                      r={190}
+                      r={198}
                       fill="none"
                       stroke="rgba(20,20,23,0.08)"
                       strokeWidth="1"
@@ -1243,16 +1395,16 @@ export function ExplodedCameraStage() {
                       <g clipPath="url(#beat4-sector-outer)">
                         <image
                           href={LENS_FAN_PRINTS[0].src}
-                          x={40}
-                          y={40}
-                          width={560}
-                          height={560}
+                          x={30}
+                          y={30}
+                          width={580}
+                          height={580}
                           preserveAspectRatio="xMidYMid slice"
                         />
                       </g>
-                      {/* Clean ivory arc cutout matching reference */}
+                      {/* Clean ivory arc cutout */}
                       <path
-                        d={describeAnnularSector(cx, cy, 168, 192, 40, 134)}
+                        d={describeAnnularSector(cx, cy, 178, 202, 40, 134)}
                         fill="var(--bg-primary)"
                       />
                     </g>
@@ -1267,10 +1419,10 @@ export function ExplodedCameraStage() {
                       <g clipPath="url(#beat4-sector-upper)">
                         <image
                           href={LENS_FAN_PRINTS[1].src}
-                          x={80}
-                          y={70}
-                          width={480}
-                          height={480}
+                          x={70}
+                          y={60}
+                          width={500}
+                          height={500}
                           preserveAspectRatio="xMidYMid slice"
                         />
                       </g>
@@ -1286,10 +1438,10 @@ export function ExplodedCameraStage() {
                       <g clipPath="url(#beat4-sector-cutout)">
                         <image
                           href={LENS_FAN_PRINTS[2].src}
-                          x={60}
-                          y={60}
-                          width={520}
-                          height={520}
+                          x={50}
+                          y={50}
+                          width={540}
+                          height={540}
                           preserveAspectRatio="xMidYMid slice"
                         />
                       </g>
@@ -1303,28 +1455,15 @@ export function ExplodedCameraStage() {
                       }}
                     >
                       <path
-                        d={describeAnnularSector(cx, cy, 110, 152, -90, -34)}
+                        d={describeAnnularSector(cx, cy, 134, 162, -90, -34)}
                         fill="#a5282c"
-                      />
-                    </g>
-
-                    {/* Arm 5 (Clockwise): Deep Charcoal Inner Sector */}
-                    <g
-                      style={{
-                        transform: `rotate(${clockAngle * 1.1}deg)`,
-                        transformOrigin: `${cx}px ${cy}px`,
-                      }}
-                    >
-                      <path
-                        d={describeAnnularSector(cx, cy, 88, 128, -90, 44)}
-                        fill="#1f1f23"
                       />
                     </g>
                   </svg>
                 </div>
 
                 <div
-                  className="-mt-2 px-4 text-center sm:mt-2"
+                  className="absolute inset-x-0 bottom-20 px-4 text-center sm:bottom-24"
                   style={{
                     transform: `translateY(${(1 - story.beat4Opacity) * 18}px)`,
                   }}
@@ -1340,31 +1479,107 @@ export function ExplodedCameraStage() {
             );
           })()}
 
-          {/* BEAT 6: Final 11-Part Disassembly Callouts (Responsive: 2x2 bar on mobile, 4 corners on desktop) */}
-          {story.calloutsVisible && (
+          {/* BEAT 6: Final 11-Part Disassembly Callouts (Responsive: 2x2 bar on mobile, 4 corners + 3D-projected arrows on desktop) */}
+          {story.beat6Opacity > 0.01 && (
             <>
               <div className="pointer-events-none absolute inset-0 hidden lg:block">
+                {/* SVG Leader Arrows in exact same coordinate container as the 4 corner cards */}
+                <svg
+                  ref={calloutSvgRef}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 h-full w-full"
+                >
+                  <defs>
+                    <marker
+                      id="callout-arrow"
+                      viewBox="0 0 10 10"
+                      refX="8"
+                      refY="5"
+                      markerWidth="5.5"
+                      markerHeight="5.5"
+                      orient="auto-start-reverse"
+                    >
+                      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="rgba(20, 20, 23, 0.65)" />
+                    </marker>
+                    <marker
+                      id="callout-arrow-active"
+                      viewBox="0 0 10 10"
+                      refX="8"
+                      refY="5"
+                      markerWidth="6.5"
+                      markerHeight="6.5"
+                      orient="auto-start-reverse"
+                    >
+                      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--accent-bright)" />
+                    </marker>
+                  </defs>
+                  {CAMERA_PARTS.map((part) => {
+                    const isActive = activeLayer === part.id;
+                    return (
+                      <g key={part.id}>
+                        {/* Base solid draw-in line */}
+                        <path
+                          ref={(el) => {
+                            calloutPathRefs.current[part.id] = el;
+                          }}
+                          fill="none"
+                          stroke={isActive ? 'var(--accent-bright)' : 'rgba(20, 20, 23, 0.25)'}
+                          strokeWidth={isActive ? '1.6' : '1.1'}
+                          markerEnd={isActive ? 'url(#callout-arrow-active)' : 'url(#callout-arrow)'}
+                        />
+                        {/* Animated flowing pulse dash overlay */}
+                        <path
+                          ref={(el) => {
+                            calloutFlowRefs.current[part.id] = el;
+                          }}
+                          className="callout-flow-line"
+                          fill="none"
+                          stroke={isActive ? 'var(--accent-bright)' : 'rgba(139, 30, 45, 0.55)'}
+                          strokeWidth={isActive ? '1.8' : '1.25'}
+                          strokeDasharray="6 10"
+                        />
+                        <circle
+                          ref={(el) => {
+                            calloutDotRefs.current[part.id] = el;
+                          }}
+                          r={isActive ? 4.5 : 3}
+                          fill={isActive ? 'var(--accent-bright)' : 'rgba(20, 20, 23, 0.75)'}
+                        />
+                      </g>
+                    );
+                  })}
+                </svg>
                 {[
-                  { part: CAMERA_PARTS[0], style: { left: '16px', bottom: '18px' } },
-                  { part: CAMERA_PARTS[2], style: { right: '16px', top: '20px' } },
-                  { part: CAMERA_PARTS[3], style: { right: '16px', top: '210px' } },
-                  { part: CAMERA_PARTS[1], style: { right: '16px', bottom: '18px' } },
-                ].map(({ part, style }) => {
+                  { part: CAMERA_PARTS[0], style: { left: '16px', bottom: '20px' }, isLeft: true, isTop: false, idx: 0 },
+                  { part: CAMERA_PARTS[1], style: { left: '16px', top: '20px' }, isLeft: true, isTop: true, idx: 1 },
+                  { part: CAMERA_PARTS[2], style: { right: '16px', top: '20px' }, isLeft: false, isTop: true, idx: 2 },
+                  { part: CAMERA_PARTS[3], style: { right: '16px', bottom: '20px' }, isLeft: false, isTop: false, idx: 3 },
+                ].map(({ part, style, isLeft, isTop, idx }) => {
                   const isActive = activeLayer === part.id;
+                  const boxP = Math.max(0, Math.min(1, (story.beat6Opacity - idx * 0.08) / 0.72));
+                  const slideX = isLeft ? (1 - boxP) * -22 : (1 - boxP) * 22;
+                  const slideY = isTop ? (1 - boxP) * -12 : (1 - boxP) * 12;
                   return (
                     <button
                       key={part.id}
+                      ref={(el) => {
+                        calloutBoxRefs.current[part.id] = el;
+                      }}
                       type="button"
                       onMouseEnter={() => setActiveLayer(part.id)}
                       onMouseLeave={() => setActiveLayer(null)}
                       onClick={() => handleNavigate(part.craftLink.to)}
                       data-cursor="OPEN"
-                      className="pointer-events-auto absolute w-60 border p-3.5 text-left shadow-sm transition-all duration-300"
+                      className={`pointer-events-auto absolute w-60 border p-3.5 text-left shadow-sm transition-colors duration-300 ${
+                        boxP > 0.25 ? 'pointer-events-auto' : 'pointer-events-none'
+                      }`}
                       style={{
                         ...style,
+                        opacity: boxP,
+                        transform: `translate3d(${slideX}px, ${slideY}px, 0) scale(${0.95 + boxP * 0.05})`,
                         backgroundColor: isActive
                           ? 'rgba(139, 30, 45, 0.12)'
-                          : 'rgba(255, 255, 255, 0.9)',
+                          : 'rgba(255, 255, 255, 0.92)',
                         borderColor: isActive ? 'var(--accent-bright)' : 'var(--border-medium)',
                         backdropFilter: 'blur(10px)',
                       }}
@@ -1390,7 +1605,13 @@ export function ExplodedCameraStage() {
               </div>
 
               {/* Mobile Compact 2x2 Discipline Links */}
-              <div className="pointer-events-auto absolute inset-x-0 bottom-4 grid grid-cols-2 gap-2 lg:hidden">
+              <div
+                className="pointer-events-auto absolute inset-x-0 bottom-4 grid grid-cols-2 gap-2 lg:hidden"
+                style={{
+                  opacity: story.beat6Opacity,
+                  transform: `translateY(${(1 - story.beat6Opacity) * 14}px)`,
+                }}
+              >
                 {CAMERA_PARTS.map((part) => (
                   <button
                     key={part.id}

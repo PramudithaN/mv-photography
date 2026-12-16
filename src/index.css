@@ -118,6 +118,16 @@
   filter: drop-shadow(0 0 10px var(--accent-glow));
 }
 
+@keyframes callout-dash-flow {
+  to {
+    stroke-dashoffset: -32;
+  }
+}
+
+.callout-flow-line {
+  animation: callout-dash-flow 1.4s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

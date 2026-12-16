@@ -64,24 +64,24 @@ export function ExifLightbox({
       className="fixed inset-0 z-[80] flex flex-col justify-between bg-[#08080a]/96 text-[#f2efe9] backdrop-blur-xl"
     >
       {/* Top Bar */}
-      <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-4 sm:px-8">
+      <div className="flex items-center justify-between border-b border-white/15 px-5 py-4 sm:px-8">
         <div className="flex items-center gap-3 font-mono text-[10px] tracking-[0.22em] uppercase">
           <span className="h-2 w-2 rounded-full bg-[var(--accent-bright)]" />
           <span className="text-[var(--accent-bright)]">{divisionLabel}</span>
-          <span className="text-[var(--border-strong)]">//</span>
-          <span className="text-[var(--text-primary)]">{current.frameNumber}</span>
-          <span className="hidden sm:inline text-[var(--text-muted)]">
+          <span className="text-white/35">·</span>
+          <span className="text-[#f2efe9]">{current.frameNumber}</span>
+          <span className="hidden sm:inline text-white/60">
             ({String(currentIndex + 1).padStart(2, '0')} / {String(photos.length).padStart(2, '0')})
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={() => setZoomed((z) => !z)}
             data-cursor="ZOOM"
             aria-label={zoomed ? 'Zoom out' : 'Zoom in'}
-            className="flex h-9 items-center gap-1.5 border border-[var(--border-medium)] px-3 font-mono text-[10px] tracking-[0.18em] uppercase text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-bright)] hover:text-[var(--text-primary)]"
+            className="flex h-9 items-center gap-1.5 border border-white/25 bg-white/5 px-3 font-mono text-[10px] tracking-[0.18em] uppercase text-white/85 transition-colors hover:border-[var(--accent-bright)] hover:text-white"
           >
             {zoomed ? <ZoomOut className="h-3.5 w-3.5" /> : <ZoomIn className="h-3.5 w-3.5" />}
             <span className="hidden sm:inline">{zoomed ? 'Fit' : '1.5×'}</span>
@@ -92,9 +92,10 @@ export function ExifLightbox({
             onClick={onClose}
             data-cursor="CLOSE"
             aria-label="Close lightbox"
-            className="flex h-9 w-9 items-center justify-center border border-[var(--border-medium)] text-[var(--text-primary)] transition-colors hover:border-[var(--accent-bright)] hover:bg-[var(--accent-primary)] hover:text-white"
+            className="flex h-9 items-center gap-1.5 border border-white/30 bg-white/10 px-3 font-mono text-[10px] tracking-[0.18em] uppercase text-white transition-colors hover:border-[var(--accent-bright)] hover:bg-[var(--accent-primary)] hover:text-white"
           >
             <X className="h-4 w-4" />
+            <span className="hidden sm:inline">Close</span>
           </button>
         </div>
       </div>
