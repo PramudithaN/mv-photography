@@ -92,7 +92,7 @@ export function ExifLightbox({
             onClick={onClose}
             data-cursor="CLOSE"
             aria-label="Close lightbox"
-            className="flex h-9 w-9 items-center justify-center border border-[var(--border-medium)] text-[var(--text-primary)] transition-colors hover:border-[var(--accent-bright)] hover:bg-[var(--accent-primary)]"
+            className="flex h-9 w-9 items-center justify-center border border-[var(--border-medium)] text-[var(--text-primary)] transition-colors hover:border-[var(--accent-bright)] hover:bg-[var(--accent-primary)] hover:text-white"
           >
             <X className="h-4 w-4" />
           </button>
@@ -107,7 +107,7 @@ export function ExifLightbox({
           onClick={goPrev}
           data-cursor="PREV"
           aria-label="Previous photograph"
-          className="absolute left-3 z-20 flex h-11 w-11 items-center justify-center border border-[var(--border-medium)] bg-[var(--bg-primary)]/80 text-[var(--text-primary)] backdrop-blur-md transition-colors hover:border-[var(--accent-bright)] hover:bg-[var(--accent-primary)] sm:left-6"
+          className="absolute left-3 z-20 flex h-11 w-11 items-center justify-center border border-[var(--border-medium)] bg-[var(--bg-primary)]/80 text-[var(--text-primary)] backdrop-blur-md transition-colors hover:border-[var(--accent-bright)] hover:bg-[var(--accent-primary)] hover:text-white sm:left-6"
         >
           <ChevronLeft className="h-5 w-5" />
         </button>
@@ -132,7 +132,7 @@ export function ExifLightbox({
           onClick={goNext}
           data-cursor="NEXT"
           aria-label="Next photograph"
-          className="absolute right-3 z-20 flex h-11 w-11 items-center justify-center border border-[var(--border-medium)] bg-[var(--bg-primary)]/80 text-[var(--text-primary)] backdrop-blur-md transition-colors hover:border-[var(--accent-bright)] hover:bg-[var(--accent-primary)] sm:right-6"
+          className="absolute right-3 z-20 flex h-11 w-11 items-center justify-center border border-[var(--border-medium)] bg-[var(--bg-primary)]/80 text-[var(--text-primary)] backdrop-blur-md transition-colors hover:border-[var(--accent-bright)] hover:bg-[var(--accent-primary)] hover:text-white sm:right-6"
         >
           <ChevronRight className="h-5 w-5" />
         </button>

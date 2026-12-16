@@ -170,10 +170,9 @@ export function Navbar() {
             <button
               type="button"
               onClick={() => scrollToSection('contact')}
-              className="border px-4 py-2 font-mono text-[11px] tracking-[0.18em] uppercase transition-all duration-300 hover:bg-[var(--accent-primary)] hover:border-[var(--accent-bright)]"
+              className="border px-4 py-2 font-mono text-[11px] tracking-[0.18em] uppercase text-[var(--text-primary)] transition-all duration-300 hover:border-[var(--accent-bright)] hover:bg-[var(--accent-primary)] hover:text-white"
               style={{
                 borderColor: 'var(--accent-primary)',
-                color: 'var(--text-primary)',
               }}
               data-cursor="INQUIRE"
             >

@@ -100,7 +100,7 @@ export function HeroSection() {
               type="button"
               onClick={scrollToCamera}
               data-cursor="EXPLORE"
-              className="group inline-flex items-center gap-3 border px-6 py-3.5 font-mono text-xs tracking-[0.2em] uppercase text-[var(--text-primary)] transition-all duration-300 hover:bg-[var(--accent-primary)] hover:border-[var(--accent-bright)]"
+              className="group inline-flex items-center gap-3 border px-6 py-3.5 font-mono text-xs tracking-[0.2em] uppercase text-[var(--text-primary)] transition-all duration-300 hover:border-[var(--accent-bright)] hover:bg-[var(--accent-primary)] hover:text-white"
               style={{ borderColor: 'var(--accent-primary)' }}
             >
               Disassemble the Lens

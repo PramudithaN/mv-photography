@@ -242,7 +242,7 @@ function computeStoryState(p: number): StoryState {
     beat1Opacity: bandOpacity(p, 0.105, 0.125, 0.16, 0.18),
     beat2Opacity: bandOpacity(p, 0.25, 0.275, 0.335, 0.36),
     beat3Opacity: bandOpacity(p, 0.43, 0.455, 0.515, 0.54, easeInOutCubic),
-    redBlend: bandOpacity(p, 0.34, 0.445, 0.525, 0.62, easeInOutCubic),
+    redBlend: bandOpacity(p, 0.33, 0.455, 0.515, 0.64, easeInOutSmoother),
     beat4Opacity: bandOpacity(p, 0.61, 0.655, 0.705, 0.745, easeInOutSmoother),
     calloutsVisible: p >= 0.88 && p <= 0.995,
   };
@@ -328,12 +328,15 @@ export function ExplodedCameraStage() {
       color: 0x141417,
       transparent: true,
       opacity: 0.11,
+      depthWrite: false,
     });
     const wireframeMat = new THREE.LineBasicMaterial({
       color: 0xffffff,
       transparent: true,
       opacity: 0,
       visible: false,
+      depthTest: false,
+      depthWrite: false,
     });
     const darkEdgeColor = new THREE.Color(0x141417);
     const whiteEdgeColor = new THREE.Color(0xffffff);
@@ -416,22 +419,34 @@ export function ExplodedCameraStage() {
           defaults: { ease: 'inOutCubic' },
         });
 
-        // BEAT 0 -> BEAT 1 (400 -> 1100ms):
-        // Camera arrives on RIGHT before Beat 1 text fades in at 1050ms
+        // BEAT 0 -> BEAT 1 (50 -> 1050ms):
+        // Camera starts gliding immediately on first scroll, arriving on RIGHT before Beat 1 text fades in at 1050ms
         tl.add(
           pivotRoot.position,
-          { x: [0, 1.48], y: [-0.08, 0.0], z: [0, 0.25], duration: 700, ease: 'inOutCubic' },
-          400
+          { x: [0, 1.48], y: [-0.08, 0.0], z: [0, 0.25], duration: 1000, ease: 'inOutCubic' },
+          50
         );
         tl.add(
           pivotRoot.scale,
-          { x: [1.46, 1.32], y: [1.46, 1.32], z: [1.46, 1.32], duration: 700, ease: 'inOutCubic' },
-          400
+          { x: [1.46, 1.32], y: [1.46, 1.32], z: [1.46, 1.32], duration: 1000, ease: 'inOutCubic' },
+          50
         );
         tl.add(
           pivotRoot.rotation,
-          { x: [Math.PI / 2, 0.04], y: [0, -0.14], z: [0, 0], duration: 700, ease: 'inOutCubic' },
-          400
+          { x: [Math.PI / 2, 0.04], y: [0, -0.14], z: [0, 0], duration: 1000, ease: 'inOutCubic' },
+          50
+        );
+
+        // BEAT 1 HOLD DRIFT (1050 -> 1800ms): keep camera subtly alive while reading
+        tl.add(
+          pivotRoot.rotation,
+          { y: -0.24, duration: 750, ease: 'linear' },
+          1050
+        );
+        tl.add(
+          pivotRoot.position,
+          { y: 0.05, duration: 750, ease: 'linear' },
+          1050
         );
 
         // TRANSITION TO BEAT 2 (1800 -> 2500ms):
@@ -452,6 +467,18 @@ export function ExplodedCameraStage() {
           1800
         );
 
+        // BEAT 2 HOLD DRIFT (2500 -> 3600ms)
+        tl.add(
+          pivotRoot.rotation,
+          { y: Math.PI / 2 - 0.04, duration: 1100, ease: 'linear' },
+          2500
+        );
+        tl.add(
+          pivotRoot.position,
+          { y: -0.04, duration: 1100, ease: 'linear' },
+          2500
+        );
+
         // TRANSITION TO BEAT 3 (3600 -> 4300ms):
         // Beat 2 cards are already gone; camera glides to RIGHT before Design Polaroids appear at 4300ms
         tl.add(
@@ -468,6 +495,13 @@ export function ExplodedCameraStage() {
           pivotRoot.rotation,
           { x: 0.12, y: -0.24, z: 0, duration: 700, ease: 'inOutCubic' },
           3600
+        );
+
+        // BEAT 3 HOLD DRIFT (4300 -> 5400ms)
+        tl.add(
+          pivotRoot.rotation,
+          { x: 0.06, y: -0.10, duration: 1100, ease: 'linear' },
+          4300
         );
 
         // TRANSITION TO BEAT 4 (5400 -> 6150ms):
@@ -518,6 +552,13 @@ export function ExplodedCameraStage() {
           5800
         );
 
+        // BEAT 4 HOLD DRIFT (6200 -> 7250ms)
+        tl.add(
+          lensGroup.rotation,
+          { y: 0.18, z: Math.PI * 2 + 0.45, duration: 1050, ease: 'linear' },
+          6200
+        );
+
         // BEAT 5 (7250 -> 8000ms):
         // Body glides back & lens reattaches cleanly
         tl.add(
@@ -562,6 +603,18 @@ export function ExplodedCameraStage() {
           edgeMat,
           { opacity: 0.24, duration: 600 },
           8100
+        );
+
+        // BEAT 6 HOLD DRIFT (8800 -> 10000ms)
+        tl.add(
+          pivotRoot.rotation,
+          { y: -0.58, duration: 1200, ease: 'linear' },
+          8800
+        );
+        tl.add(
+          camera.position,
+          { x: -0.85, duration: 1200, ease: 'linear' },
+          8800
         );
 
         const movePart = (
@@ -640,32 +693,32 @@ export function ExplodedCameraStage() {
     };
 
     const tick = () => {
-      currentProgress += (targetProgress - currentProgress) * 0.032;
+      currentProgress += (targetProgress - currentProgress) * 0.065;
 
       if (tl && !prefersReduced) {
         tl.seek(currentProgress * tl.duration);
       }
 
-      // Calm low-frequency float on driftGroup + individual mechanical part micro-motion on scroll
+      // Continuous scroll-driven orbital float + mechanical lens ring motion so every scroll animates the camera
       if (!prefersReduced) {
         const p = currentProgress;
         driftGroup.rotation.set(
-          Math.sin(p * 3.5) * 0.02,
-          Math.sin(p * 4.5) * 0.035,
-          Math.sin(p * 3) * 0.012
+          Math.sin(p * Math.PI * 8) * 0.055,
+          Math.sin(p * Math.PI * 10) * 0.09,
+          Math.sin(p * Math.PI * 6) * 0.025
         );
-        driftGroup.position.set(0, Math.sin(p * 4) * 0.022, 0);
+        driftGroup.position.set(0, Math.sin(p * Math.PI * 8) * 0.045, 0);
 
         // Coaxial mechanical breathing (pure Z/Y translation so off-center barrel pivots never skew)
         if (p < 0.80) {
           if (parts.frontGlass && originPos.frontGlass) {
-            parts.frontGlass.position.z = originPos.frontGlass.z + Math.sin(p * 8) * 0.03;
+            parts.frontGlass.position.z = originPos.frontGlass.z + Math.sin(p * 12) * 0.04;
           }
           if (parts.focusBarrel && originPos.focusBarrel) {
-            parts.focusBarrel.position.z = originPos.focusBarrel.z + Math.sin(p * 8 + 0.6) * 0.02;
+            parts.focusBarrel.position.z = originPos.focusBarrel.z + Math.sin(p * 12 + 0.6) * 0.028;
           }
           if (parts.evfModule && originPos.evfModule) {
-            parts.evfModule.position.y = originPos.evfModule.y + Math.sin(p * 7) * 0.02;
+            parts.evfModule.position.y = originPos.evfModule.y + Math.sin(p * 10) * 0.025;
           }
         }
       }
@@ -698,16 +751,18 @@ export function ExplodedCameraStage() {
 
       const nextStory = computeStoryState(currentProgress);
       const redBlend = nextStory.redBlend;
-      // Single-eased gradual crossfade: wireframe fades in gently as solid dissolves
-      const wireEase = Math.pow(redBlend, 0.85);
-      const solidDissolve = redBlend;
+      // Smooth S-curve crossfade: wireframe traces in gently while solid dissolves without depthWrite popping
+      const wireEase = easeInOutSmoother(Math.min(1, redBlend * 1.15));
+      const solidDissolve = easeInOutSmoother(redBlend);
 
       // Seamless Solid <-> Connected White Wireframe transition for Beat 3 (Design section)
       if (currentProgress < 0.80) {
         edgeMat.color.copy(darkEdgeColor).lerp(whiteEdgeColor, wireEase);
         edgeMat.opacity = 0.11 + wireEase * (0.85 - 0.11);
+        edgeMat.depthTest = wireEase <= 0.002;
       } else {
         edgeMat.color.copy(darkEdgeColor);
+        edgeMat.depthTest = true;
       }
 
       wireframeMat.visible = wireEase > 0.002;
@@ -728,7 +783,7 @@ export function ExplodedCameraStage() {
           entry.mat.visible = entry.origVisible;
           entry.mat.transparent = true;
           entry.mat.opacity = entry.origOpacity * meshAlpha;
-          entry.mat.depthWrite = meshAlpha > 0.25 ? entry.origDepthWrite : false;
+          entry.mat.depthWrite = entry.origDepthWrite;
         } else {
           entry.mat.visible = false;
           entry.mat.opacity = 0;
