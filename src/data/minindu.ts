@@ -1,4 +1,5 @@
 import type { PhotoItem } from '../types/portfolio';
+import { assetUrl } from '../utils/assetPath';
 
 export const MININDU_PHOTO_META = {
   name: 'Minindu Vithanage Photography',
@@ -14,7 +15,7 @@ export const MININDU_PHOTOS: PhotoItem[] = [
     title: 'Study in Oxblood & Wool',
     category: 'Portraits',
     clientOrSeries: 'Quiet Presence — Series IV',
-    src: '/images/minindu/mv-portrait.avif',
+    src: assetUrl('images/minindu/mv-portrait.avif'),
     alt: 'Low-key fine-art editorial portrait in dark wool overcoat against deep burgundy shadow backdrop',
     aspect: 'portrait',
     description:
@@ -37,7 +38,7 @@ export const MININDU_PHOTOS: PhotoItem[] = [
     title: 'Colonnade Geometry',
     category: 'Monochrome',
     clientOrSeries: 'Morning Silence Archive',
-    src: '/images/minindu/mv-monochrome.avif',
+    src: assetUrl('images/minindu/mv-monochrome.avif'),
     alt: 'High-contrast monochrome architectural street photograph with lone figure beneath brutalist arches',
     aspect: 'landscape',
     description:
@@ -60,7 +61,7 @@ export const MININDU_PHOTOS: PhotoItem[] = [
     title: 'Nocturne Stillness',
     category: 'Fine Art',
     clientOrSeries: 'Chiaroscuro Botanicals',
-    src: '/images/minindu/mv-stilllife.avif',
+    src: assetUrl('images/minindu/mv-stilllife.avif'),
     alt: 'Minimalist fine-art still life of deep burgundy florals and smoked glass carafe on weathered dark stone',
     aspect: 'portrait',
     description:
@@ -83,7 +84,7 @@ export const MININDU_PHOTOS: PhotoItem[] = [
     title: 'Southern Tide, Blue Hour',
     category: 'Editorial',
     clientOrSeries: 'Monsoon Coastlines',
-    src: '/images/minindu/mv-coastal.avif',
+    src: assetUrl('images/minindu/mv-coastal.avif'),
     alt: 'Moody long-exposure twilight coastal landscape over dark volcanic rocks with crimson horizon glow',
     aspect: 'wide',
     description:

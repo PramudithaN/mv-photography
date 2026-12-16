@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import type { CameraLayerId } from '../../data/cameraParts';
 import type { Poliphemus3DHandles } from './PoliphemusCamera3D';
+import { assetUrl } from '../../utils/assetPath';
 
 type LayerKey = keyof Poliphemus3DHandles['layers'];
 
@@ -24,12 +25,12 @@ const LAYER_CALLOUT_MAP: Partial<Record<LayerKey, CameraLayerId>> = {
 
 export async function loadPoliphemusGLB(): Promise<Poliphemus3DHandles> {
   const dracoLoader = new DRACOLoader();
-  dracoLoader.setDecoderPath('/draco/');
+  dracoLoader.setDecoderPath(assetUrl('draco/'));
 
   const loader = new GLTFLoader();
   loader.setDRACOLoader(dracoLoader);
 
-  const gltf = await loader.loadAsync('/models/poliphemus-mkii.glb');
+  const gltf = await loader.loadAsync(assetUrl('models/poliphemus-mkii.glb'));
   dracoLoader.dispose();
 
   const root = new THREE.Group();

@@ -1,4 +1,5 @@
 import type { DesignProject } from '../types/portfolio';
+import { assetUrl } from '../utils/assetPath';
 
 export const DESIGN_PROJECTS: DesignProject[] = [
   {
@@ -11,7 +12,7 @@ export const DESIGN_PROJECTS: DesignProject[] = [
     client: 'KORA Fine Fragrance House',
     role: 'Lead Brand Designer & Art Director',
     deliverables: ['Visual Identity', 'Structural Packaging', 'Typography System', 'Editorial Lookbook'],
-    coverImage: '/images/design/design-kora.avif',
+    coverImage: assetUrl('images/design/design-kora.avif'),
     summary:
       'A tactile charcoal-and-oxblood identity system for a botanical fragrance atelier rooted in restraint, shadow, and architectural form.',
     challenge:
@@ -27,12 +28,12 @@ export const DESIGN_PROJECTS: DesignProject[] = [
     ],
     plates: [
       {
-        src: '/images/design/design-kora.avif',
+        src: assetUrl('images/design/design-kora.avif'),
         caption: 'FIG 01 — Matte charcoal rigid packaging with blind debossing and oxblood seal.',
         aspect: 'wide',
       },
       {
-        src: '/images/design/design-monolith.avif',
+        src: assetUrl('images/design/design-monolith.avif'),
         caption: 'FIG 02 — Tactile monograph lookbook printed on uncoated charcoal cotton stock.',
         aspect: 'wide',
       },
@@ -48,7 +49,7 @@ export const DESIGN_PROJECTS: DesignProject[] = [
     client: 'Velour Cultural Archive',
     role: 'Product Designer & Design Systems Lead',
     deliverables: ['Design System', 'Web Interface', 'Motion Choreography', 'Interactive Prototype'],
-    coverImage: '/images/design/design-velour.avif',
+    coverImage: assetUrl('images/design/design-velour.avif'),
     summary:
       'A precision Swiss-grid digital platform designed for curating contemporary architecture, film, and photographic archives without visual clutter.',
     challenge:
@@ -64,12 +65,12 @@ export const DESIGN_PROJECTS: DesignProject[] = [
     ],
     plates: [
       {
-        src: '/images/design/design-velour.avif',
+        src: assetUrl('images/design/design-velour.avif'),
         caption: 'FIG 01 — Desktop archival interface with calibrated charcoal contrast and Swiss grid telemetry.',
         aspect: 'wide',
       },
       {
-        src: '/images/design/design-atelier.avif',
+        src: assetUrl('images/design/design-atelier.avif'),
         caption: 'FIG 02 — Physical-to-digital brand continuity across gallery signage.',
         aspect: 'wide',
       },
@@ -85,7 +86,7 @@ export const DESIGN_PROJECTS: DesignProject[] = [
     client: 'Colombo Architecture Biennial',
     role: 'Editorial & Graphic Designer',
     deliverables: ['Monograph Book Design', 'Exhibition Posters', 'Typographic Grid', 'Print Production'],
-    coverImage: '/images/design/design-monolith.avif',
+    coverImage: assetUrl('images/design/design-monolith.avif'),
     summary:
       'A 240-page architectural monograph and poster series translating brutalist shadow play into geometric print typography.',
     challenge:
@@ -101,12 +102,12 @@ export const DESIGN_PROJECTS: DesignProject[] = [
     ],
     plates: [
       {
-        src: '/images/design/design-monolith.avif',
+        src: assetUrl('images/design/design-monolith.avif'),
         caption: 'FIG 01 — Hardcover monograph spread and spot-burgundy exhibition poster.',
         aspect: 'wide',
       },
       {
-        src: '/images/design/design-kora.avif',
+        src: assetUrl('images/design/design-kora.avif'),
         caption: 'FIG 02 — Tactile material palette and blind-impression print tests.',
         aspect: 'wide',
       },
@@ -122,7 +123,7 @@ export const DESIGN_PROJECTS: DesignProject[] = [
     client: 'Nocturne Contemporary Space',
     role: 'Environmental Brand Designer',
     deliverables: ['Spatial Wayfinding', 'Anodized Signage', 'Identity Guidelines', 'Lighting Direction'],
-    coverImage: '/images/design/design-atelier.avif',
+    coverImage: assetUrl('images/design/design-atelier.avif'),
     summary:
       'Minimal anodized aluminum wayfinding and atmospheric lighting cues crafted for a private darkroom photography gallery.',
     challenge:
@@ -138,12 +139,12 @@ export const DESIGN_PROJECTS: DesignProject[] = [
     ],
     plates: [
       {
-        src: '/images/design/design-atelier.avif',
+        src: assetUrl('images/design/design-atelier.avif'),
         caption: 'FIG 01 — Anodized black aluminum plaque with hairline engraving against raw concrete.',
         aspect: 'wide',
       },
       {
-        src: '/images/design/design-velour.avif',
+        src: assetUrl('images/design/design-velour.avif'),
         caption: 'FIG 02 — Companion digital archive built for gallery collectors.',
         aspect: 'wide',
       },

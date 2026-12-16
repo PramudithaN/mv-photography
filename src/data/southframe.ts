@@ -1,4 +1,5 @@
 import type { PhotoItem } from '../types/portfolio';
+import { assetUrl } from '../utils/assetPath';
 
 export const SOUTHFRAME_META = {
   name: 'Southframe',
@@ -14,7 +15,7 @@ export const SOUTHFRAME_PHOTOS: PhotoItem[] = [
     title: 'Chronograph No. 04',
     category: 'Commercial',
     clientOrSeries: 'Vespera Horology Campaign',
-    src: '/images/southframe/sf-watch.avif',
+    src: assetUrl('images/southframe/sf-watch.avif'),
     alt: 'Luxury mechanical chronograph watch resting on dark volcanic stone with dramatic studio lighting',
     aspect: 'landscape',
     description:
@@ -37,7 +38,7 @@ export const SOUTHFRAME_PHOTOS: PhotoItem[] = [
     title: 'Mainstage Light Field',
     category: 'Events',
     clientOrSeries: 'Design Summit Gala',
-    src: '/images/southframe/sf-gala.avif',
+    src: assetUrl('images/southframe/sf-gala.avif'),
     alt: 'Architectural gala event hall illuminated by dramatic crimson and warm volumetric light beams',
     aspect: 'wide',
     description:
@@ -60,7 +61,7 @@ export const SOUTHFRAME_PHOTOS: PhotoItem[] = [
     title: 'Monolith Lounge — Dusk',
     category: 'Architecture',
     clientOrSeries: 'The Obsidian House Hotel',
-    src: '/images/southframe/sf-architecture.avif',
+    src: assetUrl('images/southframe/sf-architecture.avif'),
     alt: 'Modern luxury dark concrete hotel lounge at twilight with recessed lighting and burgundy velvet chair',
     aspect: 'landscape',
     description:
@@ -83,7 +84,7 @@ export const SOUTHFRAME_PHOTOS: PhotoItem[] = [
     title: 'Grand Tourer — Line Study',
     category: 'Campaigns',
     clientOrSeries: 'Apex Motorworks Lookbook',
-    src: '/images/southframe/sf-automotive.avif',
+    src: assetUrl('images/southframe/sf-automotive.avif'),
     alt: 'Dark charcoal sports coupe in studio with razor-sharp overhead light strip reflection and crimson taillight glow',
     aspect: 'wide',
     description:

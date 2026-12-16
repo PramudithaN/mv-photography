@@ -4,6 +4,7 @@ import { animate, stagger } from 'animejs';
 import { ArrowLeft, ArrowUpRight, Maximize2 } from 'lucide-react';
 import type { PhotoItem, PhotographyDivision } from '../../types/portfolio';
 import { ExifLightbox } from './ExifLightbox';
+import { assetUrl } from '../../utils/assetPath';
 
 interface PhotoGalleryViewProps {
   division: PhotographyDivision;
@@ -146,7 +147,7 @@ export function PhotoGalleryView({
             <div className="flex items-start justify-between gap-6">
               <div>
                 <img
-                  src="/images/minindu/minindu-logo.avif"
+                  src={assetUrl('images/minindu/minindu-logo.avif')}
                   alt="Minindu Vithanage Photography"
                   className="mb-4 h-9 w-auto mix-blend-multiply sm:h-11"
                 />

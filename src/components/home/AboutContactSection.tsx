@@ -3,6 +3,7 @@ import { ArrowUpRight, Check, Copy, Send } from 'lucide-react';
 import { SITE_INFO } from '../../data/site';
 import { SOUTHFRAME_PHOTOS } from '../../data/southframe';
 import { MININDU_PHOTOS } from '../../data/minindu';
+import { assetUrl } from '../../utils/assetPath';
 
 function CircularStamp() {
   return (
@@ -78,7 +79,7 @@ export function AboutContactSection() {
                   <span className="block text-[var(--accent-primary)]">&amp; LIGHT.</span>
                 </h2>
                 <img
-                  src="/images/minindu/minindu-logo.avif"
+                  src={assetUrl('images/minindu/minindu-logo.avif')}
                   alt="Minindu Vithanage Photography"
                   className="mt-6 h-9 w-auto mix-blend-multiply sm:h-10"
                 />

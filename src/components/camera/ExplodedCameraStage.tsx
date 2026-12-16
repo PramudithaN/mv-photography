@@ -9,6 +9,7 @@ import { CAMERA_PARTS, type CameraLayerId } from '../../data/cameraParts';
 import { DESIGN_PROJECTS } from '../../data/design';
 import { SOUTHFRAME_PHOTOS } from '../../data/southframe';
 import { MININDU_PHOTOS } from '../../data/minindu';
+import { assetUrl } from '../../utils/assetPath';
 
 interface StoryState {
   progress: number;
@@ -160,12 +161,12 @@ export function ExplodedCameraStage() {
     });
 
     const dracoLoader = new DRACOLoader();
-    dracoLoader.setDecoderPath('/draco/');
+    dracoLoader.setDecoderPath(assetUrl('draco/'));
     const loader = new GLTFLoader();
     loader.setDRACOLoader(dracoLoader);
 
     loader.load(
-      '/models/poliphemus-mkii.glb',
+      assetUrl('models/poliphemus-mkii.glb'),
       (gltf) => {
         if (disposed) return;
 
