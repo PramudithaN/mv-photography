@@ -6,7 +6,6 @@ import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { createTimeline } from 'animejs';
 import { ArrowDown, ArrowUpRight } from 'lucide-react';
 import { CAMERA_PARTS, type CameraLayerId } from '../../data/cameraParts';
-import { DESIGN_PROJECTS } from '../../data/design';
 import { SOUTHFRAME_PHOTOS } from '../../data/southframe';
 import { MININDU_PHOTOS } from '../../data/minindu';
 import { assetUrl } from '../../utils/assetPath';
@@ -16,19 +15,177 @@ interface StoryState {
   heroOpacity: number;
   beat1Opacity: number; // Camera right-cropped, Minindu bio on left
   beat2Opacity: number; // Camera sideways left, 2 Photography Archival Cards on right
-  beat3Opacity: number; // Camera forward right, Design Polaroid Collage on left
+  beat3Opacity: number; // Camera forward right (white wireframe), Design manifesto + software stack on left
+  redBlend: number; // Seamless 0 -> 1 -> 0 white-to-red background & solid-to-wireframe camera blend
   beat4Opacity: number; // Solo lens center + 6 fanned Polaroids
   calloutsVisible: boolean; // Beat 6: Full 11-part disassembly
 }
 
 const LENS_FAN_PRINTS = [
-  { src: SOUTHFRAME_PHOTOS[0].src, title: SOUTHFRAME_PHOTOS[0].title, x: -245, y: -145, rot: -24, scale: 0.94 },
-  { src: MININDU_PHOTOS[0].src, title: MININDU_PHOTOS[0].title, x: -315, y: 12, rot: -12, scale: 0.9 },
-  { src: SOUTHFRAME_PHOTOS[2].src, title: SOUTHFRAME_PHOTOS[2].title, x: -215, y: 155, rot: -22, scale: 0.88 },
-  { src: MININDU_PHOTOS[1].src, title: MININDU_PHOTOS[1].title, x: 245, y: -140, rot: 22, scale: 0.94 },
-  { src: SOUTHFRAME_PHOTOS[3].src, title: SOUTHFRAME_PHOTOS[3].title, x: 315, y: 16, rot: 12, scale: 0.92 },
-  { src: MININDU_PHOTOS[3].src, title: MININDU_PHOTOS[3].title, x: 215, y: 155, rot: 20, scale: 0.88 },
+  { src: SOUTHFRAME_PHOTOS[3].src, title: SOUTHFRAME_PHOTOS[3].title },
+  { src: MININDU_PHOTOS[0].src, title: MININDU_PHOTOS[0].title },
+  { src: SOUTHFRAME_PHOTOS[0].src, title: SOUTHFRAME_PHOTOS[0].title },
 ];
+
+function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
+  const rad = ((angleDeg - 90) * Math.PI) / 180;
+  return {
+    x: cx + r * Math.cos(rad),
+    y: cy + r * Math.sin(rad),
+  };
+}
+
+function describeAnnularSector(
+  cx: number,
+  cy: number,
+  rInner: number,
+  rOuter: number,
+  startDeg: number,
+  endDeg: number
+): string {
+  const outerStart = polarToCartesian(cx, cy, rOuter, startDeg);
+  const outerEnd = polarToCartesian(cx, cy, rOuter, endDeg);
+  const innerEnd = polarToCartesian(cx, cy, rInner, endDeg);
+  const innerStart = polarToCartesian(cx, cy, rInner, startDeg);
+  const largeArc = Math.abs(endDeg - startDeg) > 180 ? 1 : 0;
+
+  return [
+    `M ${outerStart.x.toFixed(2)} ${outerStart.y.toFixed(2)}`,
+    `A ${rOuter} ${rOuter} 0 ${largeArc} 1 ${outerEnd.x.toFixed(2)} ${outerEnd.y.toFixed(2)}`,
+    `L ${innerEnd.x.toFixed(2)} ${innerEnd.y.toFixed(2)}`,
+    `A ${rInner} ${rInner} 0 ${largeArc} 0 ${innerStart.x.toFixed(2)} ${innerStart.y.toFixed(2)}`,
+    'Z',
+  ].join(' ');
+}
+
+function DesignGridOverlay({ opacity }: { opacity: number }) {
+  if (opacity <= 0.005) return null;
+
+  const nodes = [
+    { cx: 1120, cy: 140, r: 95, dotX: 1120, dotY: 140, label: '7 -> 1023 - 250' },
+    { cx: 1010, cy: 240, r: 120, dotX: 955, dotY: 195, label: '5 -> 912 - 328' },
+    { cx: 990, cy: 430, r: 140, dotX: 1075, dotY: 420, label: '4 -> 974 - 629' },
+    { cx: 830, cy: 360, r: 85, dotX: 845, dotY: 280, label: '3 -> 792, 488' },
+    { cx: 1080, cy: 560, r: 125, dotX: 1150, dotY: 620, label: '1064, 1064' },
+    { cx: 290, cy: 330, r: 105, dotX: 245, dotY: 270, label: '248, 616' },
+    { cx: 240, cy: 590, r: 115, dotX: 215, dotY: 535, label: '12 -> 226 - 971' },
+    { cx: 345, cy: 685, r: 130, dotX: 410, dotY: 730, label: '11 -> 429 - 1174' },
+  ];
+
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 1440 900"
+      preserveAspectRatio="xMidYMid slice"
+      className="pointer-events-none absolute inset-0 z-0 h-full w-full"
+      style={{ opacity: opacity * 0.45 }}
+    >
+      {/* Full-bleed dashed crosshair axes */}
+      <line
+        x1="720"
+        y1="0"
+        x2="720"
+        y2="900"
+        stroke="rgba(255,255,255,0.20)"
+        strokeWidth="1"
+        strokeDasharray="4 4"
+      />
+      <line
+        x1="0"
+        y1="450"
+        x2="1440"
+        y2="450"
+        stroke="rgba(255,255,255,0.20)"
+        strokeWidth="1"
+        strokeDasharray="4 4"
+      />
+
+      {/* Dashed framing square */}
+      <rect
+        x="430"
+        y="195"
+        width="580"
+        height="510"
+        fill="none"
+        stroke="rgba(255,255,255,0.16)"
+        strokeWidth="1"
+        strokeDasharray="4 4"
+      />
+
+      {/* Fine technical circles, anchor dots, target squares & coordinate labels */}
+      {nodes.map((n, i) => (
+        <g key={i}>
+          <circle
+            cx={n.cx}
+            cy={n.cy}
+            r={n.r}
+            fill="none"
+            stroke="rgba(255,255,255,0.14)"
+            strokeWidth="0.75"
+          />
+          <rect
+            x={n.dotX - 10}
+            y={n.dotY - 10}
+            width="20"
+            height="20"
+            fill="none"
+            stroke="rgba(255,255,255,0.14)"
+            strokeWidth="0.65"
+          />
+          <circle cx={n.dotX} cy={n.dotY} r="2.2" fill="rgba(255,255,255,0.65)" />
+          <text
+            x={n.dotX + 8}
+            y={n.dotY + 3}
+            fill="rgba(255,255,255,0.38)"
+            fontSize="8.5"
+            fontFamily="var(--font-mono), monospace"
+            letterSpacing="0.04em"
+          >
+            {n.label}
+          </text>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+function AdobeToolLogo({ code }: { code: 'Ps' | 'Ai' | 'Ae' | 'Pr' }) {
+  const maskId = `adobe-logo-mask-${code}`;
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 36 36"
+      className="h-9 w-9 text-white transition-transform duration-300 group-hover:scale-110"
+    >
+      <defs>
+        <mask id={maskId}>
+          <rect x="0" y="0" width="36" height="36" rx="7" fill="white" />
+          <text
+            x="18"
+            y="24"
+            textAnchor="middle"
+            fill="black"
+            fontSize="16.5"
+            fontWeight="700"
+            fontFamily="var(--font-sans), system-ui, -apple-system, sans-serif"
+            letterSpacing="-0.5"
+          >
+            {code}
+          </text>
+        </mask>
+      </defs>
+      <rect
+        x="1"
+        y="1"
+        width="34"
+        height="34"
+        rx="6.5"
+        fill="currentColor"
+        mask={`url(#${maskId})`}
+      />
+    </svg>
+  );
+}
 
 function ArchivalBarcode({ label }: { label: string }) {
   const bars = [2, 1, 3, 1, 2, 2, 1, 3, 1, 1, 2, 3, 1, 2, 1, 3, 2, 1, 2];
@@ -59,10 +216,22 @@ function easeInOutCubic(t: number): number {
   return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2;
 }
 
-function bandOpacity(p: number, start: number, peakIn: number, peakOut: number, end: number): number {
+function easeInOutSmoother(t: number): number {
+  const c = Math.max(0, Math.min(1, t));
+  return c * c * c * (c * (c * 6 - 15) + 10);
+}
+
+function bandOpacity(
+  p: number,
+  start: number,
+  peakIn: number,
+  peakOut: number,
+  end: number,
+  easeFn: (t: number) => number = easeInOutCubic
+): number {
   if (p <= start || p >= end) return 0;
-  if (p < peakIn) return easeInOutCubic((p - start) / (peakIn - start));
-  if (p > peakOut) return easeInOutCubic((end - p) / (end - peakOut));
+  if (p < peakIn) return easeFn((p - start) / (peakIn - start));
+  if (p > peakOut) return easeFn((end - p) / (end - peakOut));
   return 1;
 }
 
@@ -72,8 +241,9 @@ function computeStoryState(p: number): StoryState {
     heroOpacity: easeInOutCubic(Math.max(0, 1 - Math.max(0, (p - 0.01) / 0.05))),
     beat1Opacity: bandOpacity(p, 0.105, 0.125, 0.16, 0.18),
     beat2Opacity: bandOpacity(p, 0.25, 0.275, 0.335, 0.36),
-    beat3Opacity: bandOpacity(p, 0.43, 0.455, 0.515, 0.54),
-    beat4Opacity: bandOpacity(p, 0.615, 0.645, 0.70, 0.725),
+    beat3Opacity: bandOpacity(p, 0.43, 0.455, 0.515, 0.54, easeInOutCubic),
+    redBlend: bandOpacity(p, 0.34, 0.445, 0.525, 0.62, easeInOutCubic),
+    beat4Opacity: bandOpacity(p, 0.61, 0.655, 0.705, 0.745, easeInOutSmoother),
     calloutsVisible: p >= 0.88 && p <= 0.995,
   };
 }
@@ -159,6 +329,22 @@ export function ExplodedCameraStage() {
       transparent: true,
       opacity: 0.11,
     });
+    const wireframeMat = new THREE.LineBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0,
+      visible: false,
+    });
+    const darkEdgeColor = new THREE.Color(0x141417);
+    const whiteEdgeColor = new THREE.Color(0xffffff);
+    const trackedMaterials: Array<{
+      mat: THREE.Material;
+      origOpacity: number;
+      origTransparent: boolean;
+      origDepthWrite: boolean;
+      origVisible: boolean;
+    }> = [];
+    const seenMaterials = new Set<THREE.Material>();
 
     const dracoLoader = new DRACOLoader();
     dracoLoader.setDecoderPath(assetUrl('draco/'));
@@ -175,9 +361,26 @@ export function ExplodedCameraStage() {
 
         model.traverse((obj) => {
           if (obj instanceof THREE.Mesh) {
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            mats.forEach((m) => {
+              if (m && !seenMaterials.has(m)) {
+                seenMaterials.add(m);
+                trackedMaterials.push({
+                  mat: m,
+                  origOpacity: m.opacity,
+                  origTransparent: m.transparent,
+                  origDepthWrite: m.depthWrite,
+                  origVisible: m.visible,
+                });
+              }
+            });
             const edges = new THREE.EdgesGeometry(obj.geometry, 28);
             const lines = new THREE.LineSegments(edges, edgeMat);
             obj.add(lines);
+
+            const fullWire = new THREE.WireframeGeometry(obj.geometry);
+            const wireLines = new THREE.LineSegments(fullWire, wireframeMat);
+            obj.add(wireLines);
           }
         });
 
@@ -217,12 +420,12 @@ export function ExplodedCameraStage() {
         // Camera arrives on RIGHT before Beat 1 text fades in at 1050ms
         tl.add(
           pivotRoot.position,
-          { x: [0, 2.75], y: [-0.08, 0.0], z: [0, 0.35], duration: 700, ease: 'inOutCubic' },
+          { x: [0, 1.48], y: [-0.08, 0.0], z: [0, 0.25], duration: 700, ease: 'inOutCubic' },
           400
         );
         tl.add(
           pivotRoot.scale,
-          { x: [1.46, 1.55], y: [1.46, 1.55], z: [1.46, 1.55], duration: 700, ease: 'inOutCubic' },
+          { x: [1.46, 1.32], y: [1.46, 1.32], z: [1.46, 1.32], duration: 700, ease: 'inOutCubic' },
           400
         );
         tl.add(
@@ -268,10 +471,10 @@ export function ExplodedCameraStage() {
         );
 
         // TRANSITION TO BEAT 4 (5400 -> 6150ms):
-        // Beat 3 Polaroids are already gone; camera centers, body exits, solo lens faces front before 6150ms
+        // Beat 3 text is already gone; camera centers, body exits, solo lens faces front before 6150ms
         tl.add(
           pivotRoot.position,
-          { x: 0, y: 0, z: 0, duration: 500, ease: 'inOutCubic' },
+          { x: 0, y: 0.04, z: 0, duration: 500, ease: 'inOutCubic' },
           5400
         );
         tl.add(
@@ -432,7 +635,7 @@ export function ExplodedCameraStage() {
     };
 
     const tick = () => {
-      currentProgress += (targetProgress - currentProgress) * 0.068;
+      currentProgress += (targetProgress - currentProgress) * 0.032;
 
       if (tl && !prefersReduced) {
         tl.seek(currentProgress * tl.duration);
@@ -442,22 +645,22 @@ export function ExplodedCameraStage() {
       if (!prefersReduced) {
         const p = currentProgress;
         driftGroup.rotation.set(
-          Math.sin(p * 7) * 0.025,
-          Math.sin(p * 9) * 0.045,
-          Math.sin(p * 6) * 0.015
+          Math.sin(p * 3.5) * 0.02,
+          Math.sin(p * 4.5) * 0.035,
+          Math.sin(p * 3) * 0.012
         );
-        driftGroup.position.set(0, Math.sin(p * 8) * 0.028, 0);
+        driftGroup.position.set(0, Math.sin(p * 4) * 0.022, 0);
 
         // Coaxial mechanical breathing (pure Z/Y translation so off-center barrel pivots never skew)
         if (p < 0.80) {
           if (parts.frontGlass && originPos.frontGlass) {
-            parts.frontGlass.position.z = originPos.frontGlass.z + Math.sin(p * 18) * 0.035;
+            parts.frontGlass.position.z = originPos.frontGlass.z + Math.sin(p * 8) * 0.03;
           }
           if (parts.focusBarrel && originPos.focusBarrel) {
-            parts.focusBarrel.position.z = originPos.focusBarrel.z + Math.sin(p * 18 + 0.6) * 0.022;
+            parts.focusBarrel.position.z = originPos.focusBarrel.z + Math.sin(p * 8 + 0.6) * 0.02;
           }
           if (parts.evfModule && originPos.evfModule) {
-            parts.evfModule.position.y = originPos.evfModule.y + Math.sin(p * 16) * 0.024;
+            parts.evfModule.position.y = originPos.evfModule.y + Math.sin(p * 7) * 0.02;
           }
         }
       }
@@ -466,7 +669,7 @@ export function ExplodedCameraStage() {
       if (isMobileRef.current) {
         const w1 = bandOpacity(currentProgress, 0.04, 0.10, 0.17, 0.23); // Beat 1: Minindu bio
         const w2 = bandOpacity(currentProgress, 0.18, 0.24, 0.35, 0.41); // Beat 2: Photography divisions
-        const w3 = bandOpacity(currentProgress, 0.36, 0.42, 0.52, 0.58); // Beat 3: Design polaroids
+        const w3 = bandOpacity(currentProgress, 0.36, 0.42, 0.52, 0.58); // Beat 3: Design section
         const w6 = bandOpacity(currentProgress, 0.80, 0.87, 1.0, 1.01);  // Beat 6: Exploded assembly
 
         const w6Explode = bandOpacity(currentProgress, 0.81, 0.89, 1.0, 1.01);
@@ -489,11 +692,51 @@ export function ExplodedCameraStage() {
       }
 
       const nextStory = computeStoryState(currentProgress);
+      const redBlend = nextStory.redBlend;
+      // Single-eased gradual crossfade: wireframe fades in gently as solid dissolves
+      const wireEase = Math.pow(redBlend, 0.85);
+      const solidDissolve = redBlend;
+
+      // Seamless Solid <-> Connected White Wireframe transition for Beat 3 (Design section)
+      if (currentProgress < 0.80) {
+        edgeMat.color.copy(darkEdgeColor).lerp(whiteEdgeColor, wireEase);
+        edgeMat.opacity = 0.11 + wireEase * (0.85 - 0.11);
+      } else {
+        edgeMat.color.copy(darkEdgeColor);
+      }
+
+      wireframeMat.visible = wireEase > 0.002;
+      wireframeMat.opacity = wireEase * 0.42;
+
+      const meshAlpha = 1 - solidDissolve;
+      const hideSolid = solidDissolve >= 0.995;
+      const isBlending = solidDissolve > 0.002 && !hideSolid;
+
+      for (let i = 0; i < trackedMaterials.length; i++) {
+        const entry = trackedMaterials[i];
+        if (solidDissolve <= 0.002) {
+          entry.mat.visible = entry.origVisible;
+          entry.mat.opacity = entry.origOpacity;
+          entry.mat.transparent = entry.origTransparent;
+          entry.mat.depthWrite = entry.origDepthWrite;
+        } else if (isBlending) {
+          entry.mat.visible = entry.origVisible;
+          entry.mat.transparent = true;
+          entry.mat.opacity = entry.origOpacity * meshAlpha;
+          entry.mat.depthWrite = meshAlpha > 0.25 ? entry.origDepthWrite : false;
+        } else {
+          entry.mat.visible = false;
+          entry.mat.opacity = 0;
+          entry.mat.transparent = true;
+          entry.mat.depthWrite = false;
+        }
+      }
+
       camera.lookAt(0, 0, 0.25);
       renderer.render(scene, camera);
 
       setStory((prev) => {
-        if (Math.abs(prev.progress - currentProgress) < 0.002) return prev;
+        if (Math.abs(prev.progress - currentProgress) < 0.0008) return prev;
         return nextStory;
       });
 
@@ -516,6 +759,7 @@ export function ExplodedCameraStage() {
       tl?.pause();
       dracoLoader.dispose();
       edgeMat.dispose();
+      wireframeMat.dispose();
       pivotRoot.traverse((obj) => {
         if (obj instanceof THREE.Mesh || obj instanceof THREE.LineSegments) {
           obj.geometry.dispose();
@@ -545,10 +789,20 @@ export function ExplodedCameraStage() {
     <section
       id="camera-blueprint"
       ref={sectionRef}
-      className="relative h-[1080vh] sm:h-[1200vh] bg-[var(--bg-primary)]"
+      className="relative h-[1500vh] sm:h-[1800vh] bg-[var(--bg-primary)]"
     >
       <div className="sticky top-0 flex h-[100svh] w-full flex-col justify-between overflow-hidden bg-blueprint-grid px-4 pb-6 pt-20 sm:px-8 lg:px-12">
         <div className="pointer-events-none absolute inset-0 burgundy-radial" />
+        {/* Seamless Crimson Studio Overlay for Design Section (Beat 3) */}
+        <div
+          className="pointer-events-none absolute inset-0 z-0"
+          style={{
+            opacity: story.redBlend,
+            background:
+              'radial-gradient(circle at 52% 45%, #8d0b14 0%, #68040b 48%, #2e0004 100%)',
+          }}
+        />
+        <DesignGridOverlay opacity={story.redBlend} />
         <div className="h-2" />
 
         {/* BEAT 0 (0%): HERO TITLE LAYER */}
@@ -766,10 +1020,10 @@ export function ExplodedCameraStage() {
             </div>
           )}
 
-          {/* BEAT 3: Camera Forward RIGHT -> Design Polaroid Collage (Bottom-docked on mobile, left on desktop) */}
+          {/* BEAT 3: Camera Forward RIGHT (White Wireframe) -> Design Manifesto + Software Stack (Bottom-docked on mobile, left on desktop) */}
           {story.beat3Opacity > 0.01 && (
             <div
-              className={`absolute inset-x-0 bottom-8 mx-auto w-full max-w-[590px] md:inset-x-auto md:bottom-auto md:left-0 ${
+              className={`absolute inset-x-0 bottom-10 mx-auto w-full max-w-[580px] md:inset-x-auto md:bottom-auto md:left-0 ${
                 story.beat3Opacity > 0.2 ? 'pointer-events-auto' : 'pointer-events-none'
               }`}
               style={{
@@ -777,105 +1031,218 @@ export function ExplodedCameraStage() {
                 transform: `translate3d(${isMobile ? 0 : (1 - story.beat3Opacity) * -32}px, ${(1 - story.beat3Opacity) * 16}px, 0) scale(${0.96 + story.beat3Opacity * 0.04})`,
               }}
             >
-              <div className="relative mb-4 flex flex-wrap items-center gap-2.5 sm:mb-6 sm:inline-block">
-                <h2
-                  className="text-3xl font-bold leading-[0.95] tracking-[-0.03em] text-[var(--text-primary)] sm:text-5xl"
-                  style={{ fontFamily: 'var(--font-editorial-bold)' }}
-                >
-                  Design Collection
-                </h2>
-                <span
-                  className="inline-block rotate-[-4deg] px-2 py-0.5 font-mono text-[8px] font-semibold tracking-[0.16em] uppercase text-white shadow-sm sm:absolute sm:-bottom-2 sm:-right-5 sm:rotate-[-7deg] sm:px-2.5 sm:text-[9px]"
-                  style={{ backgroundColor: 'var(--accent-primary)' }}
-                >
-                  CASE STUDIES
-                </span>
+              <div className="mb-4 flex items-center gap-3 font-mono text-[9px] tracking-[0.26em] uppercase text-white/60 sm:mb-5 sm:text-[10px]">
+                <span>DESIGN PRACTICE</span>
+                <span className="h-1 w-1 rounded-full bg-[#f5d0a9]/70" />
+                <span>VISUAL DIRECTION</span>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 sm:gap-6">
-                {DESIGN_PROJECTS.map((project, idx) => {
-                  const tilts = [-4, 3, -2.5, 4];
-                  return (
-                    <Link
-                      key={project.slug}
-                      to={`/design/${project.slug}`}
-                      data-cursor="CASE STUDY"
-                      className="group relative rounded-[2px] bg-[#f5f5f2] p-2 pb-3 shadow-[0_18px_38px_rgba(20,20,23,0.16)] transition-all duration-400 hover:z-30 hover:!rotate-0 hover:scale-[1.04] sm:p-2.5 sm:pb-4"
-                      style={{ transform: `rotate(${tilts[idx % tilts.length]}deg)` }}
+              <h2 className="font-sans text-4xl font-extrabold uppercase leading-[0.94] tracking-[-0.02em] text-white sm:text-6xl lg:text-[4.25rem]">
+                CREATIVITY
+                <span className="mt-1 block text-2xl font-bold tracking-[-0.01em] sm:text-4xl lg:text-[2.6rem]">
+                  ISN&apos;T{' '}
+                  <em
+                    className="italic font-normal text-[#f5d0a9]"
+                    style={{ fontFamily: 'var(--font-editorial-bold)' }}
+                  >
+                    IMMORTAL.
+                  </em>
+                </span>
+              </h2>
+
+              <p className="mt-4 max-w-[490px] font-sans text-sm leading-relaxed text-white/90 sm:mt-5 sm:text-base">
+                Every great idea needs a mind that isn&apos;t running on{' '}
+                <em className="italic text-[#f5d0a9]">empty</em>. Crafting brand identities,
+                editorial systems, UI/UX interfaces, and motion direction with clarity and
+                precision.
+              </p>
+
+              {/* Software Stack Icons: Photoshop, Illustrator, After Effects, Premiere Pro */}
+              <div className="mt-6 sm:mt-8">
+                <div className="mb-3 font-mono text-[9px] tracking-[0.24em] uppercase text-white/55">
+                  TOOLS OF THE CRAFT
+                </div>
+                <div className="flex flex-wrap items-center gap-6 sm:gap-7">
+                  {(
+                    [
+                      { code: 'Ps', name: 'Photoshop' },
+                      { code: 'Ai', name: 'Illustrator' },
+                      { code: 'Ae', name: 'After Effects' },
+                      { code: 'Pr', name: 'Premiere Pro' },
+                    ] as const
+                  ).map((tool) => (
+                    <div
+                      key={tool.code}
+                      className="group flex flex-col items-center gap-1.5"
+                      title={tool.name}
                     >
-                      <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#1a1a1f]">
-                        <img
-                          src={project.coverImage}
-                          alt={project.title}
-                          className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                        />
-                        <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center bg-black/65 text-white opacity-0 transition-opacity group-hover:opacity-100">
-                          <ArrowUpRight className="h-3 w-3" />
-                        </span>
-                      </div>
-                      <div className="mt-2 text-center sm:mt-2.5">
-                        <h3 className="truncate font-display text-xs font-bold tracking-tight text-[#141417] sm:text-sm">
-                          {project.title}
-                        </h3>
-                        <p className="truncate font-sans text-[9px] text-[#52504c] sm:text-[10px]">
-                          {project.category} · {project.year}
-                        </p>
-                      </div>
-                    </Link>
-                  );
-                })}
+                      <AdobeToolLogo code={tool.code} />
+                      <span className="font-mono text-[9px] tracking-[0.12em] uppercase text-white/80">
+                        {tool.name}
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           )}
 
-          {/* BEAT 4: Solo Lens Face-On Center with 6 Fanned Polaroids (Scaled cleanly on mobile) */}
-          {story.beat4Opacity > 0.01 && (
-            <div
-              className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center"
-              style={{ opacity: story.beat4Opacity }}
-            >
-              <div className="-mt-4 relative flex h-[380px] w-full max-w-[920px] items-center justify-center sm:mt-0 sm:h-[450px]">
-                {LENS_FAN_PRINTS.map((print, idx) => {
-                  const spreadX = isMobile ? 0.36 : 1;
-                  const spreadY = isMobile ? 0.62 : 1;
-                  const scrollTwist = (story.progress - 0.67) * 36;
-                  const scrollFloatY = Math.sin(story.progress * 18 + idx) * 4;
-                  return (
-                    <div
-                      key={idx}
-                      className="absolute w-24 rounded-[2px] bg-[#f5f5f2] p-1.5 pb-2.5 shadow-[0_18px_38px_rgba(20,20,23,0.22)] sm:w-44 sm:p-2 sm:pb-4"
+          {/* BEAT 4: Centered Solo Lens with Clock-Arm Circular Photo Sectors */}
+          {story.beat4Opacity > 0.01 && (() => {
+            const clockAngle = (story.progress - 0.68) * 190;
+            const popScale = 0.34 + Math.pow(story.beat4Opacity, 1.55) * 0.66;
+            const cx = 320;
+            const cy = 320;
+            return (
+              <div
+                className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center"
+                style={{ opacity: story.beat4Opacity }}
+              >
+                <div className="relative flex h-[340px] w-[340px] items-center justify-center sm:h-[520px] sm:w-[520px]">
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 640 640"
+                    className="h-full w-full overflow-visible"
+                    style={{
+                      transform: `scale(${popScale})`,
+                    }}
+                  >
+                    <defs>
+                      <clipPath id="beat4-sector-outer">
+                        <path d={describeAnnularSector(cx, cy, 110, 268, 42, 270)} />
+                      </clipPath>
+                      <clipPath id="beat4-sector-upper">
+                        <path d={describeAnnularSector(cx, cy, 128, 224, -85, 30)} />
+                      </clipPath>
+                      <clipPath id="beat4-sector-cutout">
+                        <path d={describeAnnularSector(cx, cy, 198, 256, 38, 132)} />
+                      </clipPath>
+                    </defs>
+
+                    {/* Subtle architectural dial rings */}
+                    <circle
+                      cx={cx}
+                      cy={cy}
+                      r={268}
+                      fill="none"
+                      stroke="rgba(20,20,23,0.08)"
+                      strokeWidth="1"
+                    />
+                    <circle
+                      cx={cx}
+                      cy={cy}
+                      r={190}
+                      fill="none"
+                      stroke="rgba(20,20,23,0.08)"
+                      strokeWidth="1"
+                    />
+
+                    {/* Arm 1 (Clockwise): Large Lower Photo Sweep */}
+                    <g
                       style={{
-                        transform: `translate(${print.x * spreadX * story.beat4Opacity}px, ${print.y * spreadY * story.beat4Opacity + scrollFloatY}px) rotate(${print.rot * story.beat4Opacity + scrollTwist * (idx % 2 === 0 ? 0.35 : -0.35)}deg) scale(${0.7 + print.scale * 0.3 * story.beat4Opacity})`,
+                        transform: `rotate(${clockAngle}deg)`,
+                        transformOrigin: `${cx}px ${cy}px`,
                       }}
                     >
-                      <img
-                        src={print.src}
-                        alt={print.title}
-                        className="aspect-[4/3] w-full object-cover"
+                      <g clipPath="url(#beat4-sector-outer)">
+                        <image
+                          href={LENS_FAN_PRINTS[0].src}
+                          x={40}
+                          y={40}
+                          width={560}
+                          height={560}
+                          preserveAspectRatio="xMidYMid slice"
+                        />
+                      </g>
+                      {/* Clean ivory arc cutout matching reference */}
+                      <path
+                        d={describeAnnularSector(cx, cy, 168, 192, 40, 134)}
+                        fill="var(--bg-primary)"
                       />
-                      <div className="mt-1.5 truncate text-center font-display text-[8px] font-bold tracking-tight text-[#141417] sm:mt-2 sm:text-[10px]">
-                        {print.title}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+                    </g>
 
-              <div
-                className="mt-4 px-4 text-center sm:mt-8"
-                style={{
-                  transform: `translateY(${(1 - story.beat4Opacity) * 18}px)`,
-                }}
-              >
-                <p className="font-sans text-xs tracking-[0.04em] text-[var(--text-secondary)] sm:text-base">
-                  Capturing light, form, and legacy. One frame at a time.
-                </p>
-                <h3 className="mt-1 font-display text-base font-bold tracking-tight text-[var(--text-primary)] sm:mt-1.5 sm:text-2xl">
-                  Southframe · Minindu Vithanage Photography
-                </h3>
+                    {/* Arm 2 (Counter-Clockwise): Upper Photo Sector */}
+                    <g
+                      style={{
+                        transform: `rotate(${-clockAngle * 0.9}deg)`,
+                        transformOrigin: `${cx}px ${cy}px`,
+                      }}
+                    >
+                      <g clipPath="url(#beat4-sector-upper)">
+                        <image
+                          href={LENS_FAN_PRINTS[1].src}
+                          x={80}
+                          y={70}
+                          width={480}
+                          height={480}
+                          preserveAspectRatio="xMidYMid slice"
+                        />
+                      </g>
+                    </g>
+
+                    {/* Arm 3 (Clockwise faster): Outer Right Accent Photo Slice */}
+                    <g
+                      style={{
+                        transform: `rotate(${clockAngle * 1.25}deg)`,
+                        transformOrigin: `${cx}px ${cy}px`,
+                      }}
+                    >
+                      <g clipPath="url(#beat4-sector-cutout)">
+                        <image
+                          href={LENS_FAN_PRINTS[2].src}
+                          x={60}
+                          y={60}
+                          width={520}
+                          height={520}
+                          preserveAspectRatio="xMidYMid slice"
+                        />
+                      </g>
+                    </g>
+
+                    {/* Arm 4 (Counter-Clockwise): Signature Burgundy Arc */}
+                    <g
+                      style={{
+                        transform: `rotate(${-clockAngle * 1.35}deg)`,
+                        transformOrigin: `${cx}px ${cy}px`,
+                      }}
+                    >
+                      <path
+                        d={describeAnnularSector(cx, cy, 110, 152, -90, -34)}
+                        fill="#a5282c"
+                      />
+                    </g>
+
+                    {/* Arm 5 (Clockwise): Deep Charcoal Inner Sector */}
+                    <g
+                      style={{
+                        transform: `rotate(${clockAngle * 1.1}deg)`,
+                        transformOrigin: `${cx}px ${cy}px`,
+                      }}
+                    >
+                      <path
+                        d={describeAnnularSector(cx, cy, 88, 128, -90, 44)}
+                        fill="#1f1f23"
+                      />
+                    </g>
+                  </svg>
+                </div>
+
+                <div
+                  className="-mt-2 px-4 text-center sm:mt-2"
+                  style={{
+                    transform: `translateY(${(1 - story.beat4Opacity) * 18}px)`,
+                  }}
+                >
+                  <p className="font-sans text-xs tracking-[0.04em] text-[var(--text-secondary)] sm:text-base">
+                    Capturing light, form, and legacy. One frame at a time.
+                  </p>
+                  <h3 className="mt-1 font-display text-base font-bold tracking-tight text-[var(--text-primary)] sm:mt-1.5 sm:text-2xl">
+                    Southframe · Minindu Vithanage Photography
+                  </h3>
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* BEAT 6: Final 11-Part Disassembly Callouts (Responsive: 2x2 bar on mobile, 4 corners on desktop) */}
           {story.calloutsVisible && (
@@ -967,7 +1334,9 @@ export function ExplodedCameraStage() {
                   <span>Scroll to explore Photography, Design &amp; Disassembly</span>
                 </button>
               ) : (
-                <span className="text-[var(--text-muted)]">
+                <span
+                  className={story.redBlend > 0.45 ? 'text-white/75' : 'text-[var(--text-muted)]'}
+                >
                   {story.progress < 0.85
                     ? 'Keep scrolling to follow the story'
                     : 'Full assembly detached · Scroll down to Contact'}
@@ -976,13 +1345,20 @@ export function ExplodedCameraStage() {
             </div>
           </div>
 
-          <div className="relative h-[2px] w-full overflow-hidden bg-[var(--border-subtle)]">
+          <div
+            className="relative h-[2px] w-full overflow-hidden"
+            style={{
+              backgroundColor:
+                story.redBlend > 0.45 ? 'rgba(255, 255, 255, 0.22)' : 'var(--border-subtle)',
+            }}
+          >
             <div
               className="h-full transition-none"
               style={{
                 width: `${Math.round(story.progress * 100)}%`,
-                backgroundColor: 'var(--accent-bright)',
-                boxShadow: '0 0 12px var(--accent-glow)',
+                backgroundColor: story.redBlend > 0.45 ? '#ffffff' : 'var(--accent-bright)',
+                boxShadow:
+                  story.redBlend > 0.45 ? '0 0 12px rgba(255,255,255,0.45)' : '0 0 12px var(--accent-glow)',
               }}
             />
           </div>
