@@ -13,11 +13,11 @@ export function DesignDetailPage() {
     <main className="min-h-screen bg-[var(--bg-primary)] pt-24 pb-24">
       <article className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
         {/* Top Back Navigation */}
-        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-6 pt-4">
+        <div className="flex flex-col items-start gap-2 border-b border-[var(--border-subtle)] pb-5 pt-4 sm:flex-row sm:items-center sm:justify-between sm:pb-6">
           <Link
             to="/#design"
             data-cursor="BACK"
-            className="inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.2em] uppercase text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+            className="inline-flex min-h-[44px] items-center gap-2 font-mono text-[11px] tracking-[0.2em] uppercase text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             All Design Case Studies
@@ -137,7 +137,7 @@ export function DesignDetailPage() {
           {project.plates.map((plate, index) => (
             <figure
               key={`${plate.src}-${index}`}
-              className="relative overflow-hidden border border-[var(--border-subtle)] p-6 sm:p-14 lg:p-20"
+              className="relative overflow-hidden border border-[var(--border-subtle)] p-3 sm:p-14 lg:p-20"
             >
               {/* Soft Blurred Atmospheric Backdrop */}
               <img
@@ -149,7 +149,7 @@ export function DesignDetailPage() {
               <div className="pointer-events-none absolute inset-0 bg-black/25" />
 
               {/* Crisp Floating White Editorial Card */}
-              <div className="relative z-10 mx-auto max-w-[820px] bg-[#fafaf8] p-6 text-[#141417] shadow-[0_28px_70px_rgba(0,0,0,0.28)] sm:p-10">
+              <div className="relative z-10 mx-auto max-w-[820px] bg-[#fafaf8] p-4 text-[#141417] shadow-[0_28px_70px_rgba(0,0,0,0.28)] sm:p-10">
                 <div className="flex items-center justify-between font-sans text-[11px] text-[#4c4a46]">
                   <span>Design Case Study</span>
                   <span>

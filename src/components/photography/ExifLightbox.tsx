@@ -1,5 +1,15 @@
-import { useEffect, useState } from 'react';
-import { X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Camera, Aperture, MapPin } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  X,
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
+  ZoomIn,
+  ZoomOut,
+  Camera,
+  Aperture,
+  MapPin,
+} from 'lucide-react';
 import type { PhotoItem } from '../../types/portfolio';
 
 interface ExifLightboxProps {
@@ -18,19 +28,24 @@ export function ExifLightbox({
   divisionLabel,
 }: ExifLightboxProps) {
   const [zoomed, setZoomed] = useState(false);
+  const [exifExpanded, setExifExpanded] = useState(false);
+  const touchStartXRef = useRef<number | null>(null);
 
   const isOpen = currentIndex !== null && currentIndex >= 0 && currentIndex < photos.length;
   const current = isOpen ? photos[currentIndex] : null;
 
   useEffect(() => {
     setZoomed(false);
+    setExifExpanded(false);
   }, [currentIndex]);
 
   useEffect(() => {
     if (!isOpen || currentIndex === null) return;
 
-    const prevOverflow = document.body.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -46,7 +61,8 @@ export function ExifLightbox({
 
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      document.body.style.overflow = prevOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [isOpen, currentIndex, photos.length, onClose, onNavigate]);
@@ -61,29 +77,30 @@ export function ExifLightbox({
       role="dialog"
       aria-modal="true"
       aria-label={`${current.title} full screen inspection`}
-      className="fixed inset-0 z-[80] flex flex-col justify-between bg-[#08080a]/96 text-[#f2efe9] backdrop-blur-xl"
+      data-lenis-prevent
+      className="fixed inset-0 z-[80] flex flex-col justify-between overscroll-contain bg-[#08080a]/96 text-[#f2efe9] backdrop-blur-xl"
     >
       {/* Top Bar */}
-      <div className="flex items-center justify-between border-b border-white/15 px-5 py-4 sm:px-8">
-        <div className="flex items-center gap-3 font-mono text-[10px] tracking-[0.22em] uppercase">
-          <span className="h-2 w-2 rounded-full bg-[var(--accent-bright)]" />
-          <span className="text-[var(--accent-bright)]">{divisionLabel}</span>
-          <span className="text-white/35">·</span>
-          <span className="text-[#f2efe9]">{current.frameNumber}</span>
-          <span className="hidden sm:inline text-white/60">
+      <div className="flex items-center justify-between gap-3 border-b border-white/15 px-4 py-3 sm:px-8 sm:py-4">
+        <div className="flex min-w-0 items-center gap-2.5 font-mono text-[10px] tracking-[0.18em] uppercase sm:gap-3 sm:tracking-[0.22em]">
+          <span className="h-2 w-2 shrink-0 rounded-full bg-[#ff6b7d]" />
+          <span className="truncate text-[#ff6b7d]">{divisionLabel}</span>
+          <span className="shrink-0 text-white/35">·</span>
+          <span className="shrink-0 whitespace-nowrap text-[#f2efe9]">{current.frameNumber}</span>
+          <span className="hidden shrink-0 text-white/60 sm:inline">
             ({String(currentIndex + 1).padStart(2, '0')} / {String(photos.length).padStart(2, '0')})
           </span>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
             onClick={() => setZoomed((z) => !z)}
             data-cursor="ZOOM"
             aria-label={zoomed ? 'Zoom out' : 'Zoom in'}
-            className="flex h-9 items-center gap-1.5 border border-white/25 bg-white/5 px-3 font-mono text-[10px] tracking-[0.18em] uppercase text-white/85 transition-colors hover:border-[var(--accent-bright)] hover:text-white"
+            className="flex h-11 min-w-[44px] items-center justify-center gap-1.5 border border-white/25 bg-white/5 px-3 font-mono text-[10px] tracking-[0.18em] uppercase text-white/85 transition-colors hover:border-[var(--accent-bright)] hover:text-white"
           >
-            {zoomed ? <ZoomOut className="h-3.5 w-3.5" /> : <ZoomIn className="h-3.5 w-3.5" />}
+            {zoomed ? <ZoomOut className="h-4 w-4" /> : <ZoomIn className="h-4 w-4" />}
             <span className="hidden sm:inline">{zoomed ? 'Fit' : '1.5×'}</span>
           </button>
 
@@ -92,7 +109,7 @@ export function ExifLightbox({
             onClick={onClose}
             data-cursor="CLOSE"
             aria-label="Close lightbox"
-            className="flex h-9 items-center gap-1.5 border border-white/30 bg-white/10 px-3 font-mono text-[10px] tracking-[0.18em] uppercase text-white transition-colors hover:border-[var(--accent-bright)] hover:bg-[var(--accent-primary)] hover:text-white"
+            className="flex h-11 min-w-[44px] items-center justify-center gap-1.5 border border-white/30 bg-white/10 px-3 font-mono text-[10px] tracking-[0.18em] uppercase text-white transition-colors hover:border-[var(--accent-bright)] hover:bg-[var(--accent-primary)] hover:text-white"
           >
             <X className="h-4 w-4" />
             <span className="hidden sm:inline">Close</span>
@@ -101,14 +118,34 @@ export function ExifLightbox({
       </div>
 
       {/* Main Image Stage */}
-      <div className="relative flex flex-1 items-center justify-center overflow-hidden px-4 py-4 sm:px-16">
-        {/* Prev Arrow */}
+      <div
+        className={`relative flex flex-1 items-center justify-center px-4 py-4 sm:px-16 ${
+          zoomed ? 'overflow-auto' : 'overflow-hidden'
+        }`}
+        onTouchStart={(e) => {
+          if (zoomed) return;
+          touchStartXRef.current = e.touches[0]?.clientX ?? null;
+        }}
+        onTouchEnd={(e) => {
+          if (zoomed || touchStartXRef.current === null) return;
+          const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current;
+          const dx = endX - touchStartXRef.current;
+          touchStartXRef.current = null;
+          if (Math.abs(dx) < 45) return;
+          if (dx < 0) {
+            goNext();
+          } else {
+            goPrev();
+          }
+        }}
+      >
+        {/* Prev Arrow (Desktop) */}
         <button
           type="button"
           onClick={goPrev}
           data-cursor="PREV"
           aria-label="Previous photograph"
-          className="absolute left-3 z-20 flex h-11 w-11 items-center justify-center border border-[var(--border-medium)] bg-[var(--bg-primary)]/80 text-[var(--text-primary)] backdrop-blur-md transition-colors hover:border-[var(--accent-bright)] hover:bg-[var(--accent-primary)] hover:text-white sm:left-6"
+          className="absolute left-6 z-20 hidden h-11 w-11 items-center justify-center border border-[var(--border-medium)] bg-[var(--bg-primary)]/80 text-[var(--text-primary)] backdrop-blur-md transition-colors hover:border-[var(--accent-bright)] hover:bg-[var(--accent-primary)] hover:text-white sm:flex"
         >
           <ChevronLeft className="h-5 w-5" />
         </button>
@@ -116,48 +153,99 @@ export function ExifLightbox({
         {/* Photo Canvas */}
         <div
           onClick={() => setZoomed((z) => !z)}
-          className={`relative flex max-h-full max-w-full items-center justify-center transition-transform duration-500 ease-out ${
-            zoomed ? 'scale-[1.45] cursor-zoom-out' : 'scale-100 cursor-zoom-in'
+          className={`relative flex items-center justify-center transition-all duration-300 ease-out ${
+            zoomed ? 'cursor-zoom-out' : 'max-h-full max-w-full cursor-zoom-in'
           }`}
         >
           <img
             src={current.src}
             alt={current.alt}
-            className="max-h-[66vh] max-w-[86vw] border border-[var(--border-subtle)] object-contain shadow-2xl"
+            className={
+              zoomed
+                ? 'h-auto w-[145vw] max-w-none border border-[var(--border-subtle)] object-contain shadow-2xl sm:w-auto sm:max-h-[92vh]'
+                : 'max-h-[66vh] max-w-full border border-[var(--border-subtle)] object-contain shadow-2xl sm:max-w-[82vw]'
+            }
           />
         </div>
 
-        {/* Next Arrow */}
+        {/* Next Arrow (Desktop) */}
         <button
           type="button"
           onClick={goNext}
           data-cursor="NEXT"
           aria-label="Next photograph"
-          className="absolute right-3 z-20 flex h-11 w-11 items-center justify-center border border-[var(--border-medium)] bg-[var(--bg-primary)]/80 text-[var(--text-primary)] backdrop-blur-md transition-colors hover:border-[var(--accent-bright)] hover:bg-[var(--accent-primary)] hover:text-white sm:right-6"
+          className="absolute right-6 z-20 hidden h-11 w-11 items-center justify-center border border-[var(--border-medium)] bg-[var(--bg-primary)]/80 text-[var(--text-primary)] backdrop-blur-md transition-colors hover:border-[var(--accent-bright)] hover:bg-[var(--accent-primary)] hover:text-white sm:flex"
         >
           <ChevronRight className="h-5 w-5" />
         </button>
       </div>
 
       {/* Bottom EXIF Telemetry Strip */}
-      <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)]/95 px-5 py-4 sm:px-8">
-        <div className="mx-auto flex max-w-[1440px] flex-col justify-between gap-4 lg:flex-row lg:items-center">
-          <div className="max-w-xl">
-            <div className="flex flex-wrap items-baseline gap-3">
-              <h3 className="font-display text-lg font-medium text-[var(--text-primary)]">
-                {current.title}
-              </h3>
-              <span className="font-mono text-[10px] tracking-[0.18em] uppercase text-[var(--accent-bright)]">
-                {current.clientOrSeries}
-              </span>
+      <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)]/95 px-4 py-3 sm:px-8 sm:py-4">
+        <div className="mx-auto flex max-w-[1440px] flex-col justify-between gap-3 lg:flex-row lg:items-center lg:gap-4">
+          <div className="flex items-start justify-between gap-3 lg:max-w-xl">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                <h3 className="font-display text-base font-medium text-[var(--text-primary)] sm:text-lg">
+                  {current.title}
+                </h3>
+                <span className="font-mono text-[10px] tracking-[0.16em] uppercase text-[var(--accent-primary)]">
+                  {current.clientOrSeries}
+                </span>
+              </div>
+              <p className="mt-1 hidden text-xs leading-relaxed text-[var(--text-secondary)] sm:block">
+                {current.description}
+              </p>
             </div>
-            <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
-              {current.description}
-            </p>
+          </div>
+
+          {/* Mobile Compact Controls + EXIF Drawer Toggle */}
+          <div className="flex items-center justify-between gap-2 lg:hidden">
+            <div className="flex items-center gap-1.5 sm:hidden">
+              <button
+                type="button"
+                onClick={goPrev}
+                aria-label="Previous photograph"
+                className="flex h-11 w-11 items-center justify-center border border-[var(--border-medium)] bg-white text-[var(--text-primary)]"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+              <span className="px-1.5 font-mono text-[10px] tracking-[0.16em] text-[var(--text-secondary)]">
+                {String(currentIndex + 1).padStart(2, '0')} / {String(photos.length).padStart(2, '0')}
+              </span>
+              <button
+                type="button"
+                onClick={goNext}
+                aria-label="Next photograph"
+                className="flex h-11 w-11 items-center justify-center border border-[var(--border-medium)] bg-white text-[var(--text-primary)]"
+              >
+                <ChevronRight className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="hidden font-mono text-[10px] text-[var(--text-secondary)] sm:block">
+              {current.exif.focalLength} · {current.exif.aperture} · {current.exif.shutter} · {current.exif.iso}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setExifExpanded((v) => !v)}
+              aria-expanded={exifExpanded}
+              className="inline-flex min-h-[44px] items-center gap-1.5 border border-[var(--border-medium)] bg-white px-3 py-2 font-mono text-[10px] tracking-[0.16em] uppercase text-[var(--text-primary)]"
+            >
+              <span>{exifExpanded ? 'Hide EXIF' : 'EXIF Info'}</span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform ${exifExpanded ? 'rotate-180' : ''}`}
+              />
+            </button>
           </div>
 
           {/* Technical EXIF Bar */}
-          <div className="grid grid-cols-2 gap-x-6 gap-y-2 border-t border-[var(--border-subtle)] pt-3 font-mono text-[10px] sm:grid-cols-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+          <div
+            className={`${
+              exifExpanded ? 'grid' : 'hidden'
+            } grid-cols-2 gap-x-5 gap-y-2.5 border-t border-[var(--border-subtle)] pt-3 font-mono text-[10px] sm:grid-cols-4 lg:grid lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0`}
+          >
             <div>
               <div className="flex items-center gap-1 text-[9px] uppercase tracking-[0.18em] text-[var(--text-muted)]">
                 <Camera className="h-3 w-3 text-[var(--accent-bright)]" /> Body
@@ -169,9 +257,14 @@ export function ExifLightbox({
               <div className="flex items-center gap-1 text-[9px] uppercase tracking-[0.18em] text-[var(--text-muted)]">
                 <Aperture className="h-3 w-3 text-[var(--accent-bright)]" /> Exposure
               </div>
-              <div className="mt-0.5 text-[var(--text-primary)]">
-                {current.exif.focalLength} · {current.exif.aperture} · {current.exif.shutter} ·{' '}
-                {current.exif.iso}
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[var(--text-primary)]">
+                <span className="whitespace-nowrap">{current.exif.focalLength}</span>
+                <span className="text-[var(--text-muted)]">·</span>
+                <span className="whitespace-nowrap">{current.exif.aperture}</span>
+                <span className="text-[var(--text-muted)]">·</span>
+                <span className="whitespace-nowrap">{current.exif.shutter}</span>
+                <span className="text-[var(--text-muted)]">·</span>
+                <span className="whitespace-nowrap">{current.exif.iso}</span>
               </div>
             </div>
 
@@ -179,7 +272,7 @@ export function ExifLightbox({
               <div className="text-[9px] uppercase tracking-[0.18em] text-[var(--text-muted)]">
                 Lens / Profile
               </div>
-              <div className="mt-0.5 truncate text-[var(--text-primary)]" title={current.exif.lens}>
+              <div className="mt-0.5 text-[var(--text-primary)] lg:truncate" title={current.exif.lens}>
                 {current.exif.lens}
               </div>
             </div>

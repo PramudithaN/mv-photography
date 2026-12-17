@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Menu, X, ChevronDown, ArrowUpRight } from 'lucide-react';
 import { SITE_INFO } from '../../data/site';
+import { scrollToHomeSection } from '../../utils/scrollToSection';
 
 export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
@@ -22,6 +23,27 @@ export function Navbar() {
     setPhotoDropdown(false);
   }, [location.pathname, location.hash]);
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMobileOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [mobileOpen]);
+
   const scrollToSection = (sectionId: string) => {
     setMobileOpen(false);
     if (location.pathname !== '/') {
@@ -29,21 +51,7 @@ export function Navbar() {
       return;
     }
 
-    if (sectionId === 'camera-blueprint' || sectionId === 'design' || sectionId === 'photography') {
-      const stage = document.getElementById('camera-blueprint');
-      if (stage) {
-        const scrollable = stage.offsetHeight - window.innerHeight;
-        const pct =
-          sectionId === 'photography' ? 0.29 : sectionId === 'design' ? 0.47 : 0.93;
-        window.scrollTo({ top: stage.offsetTop + scrollable * pct, behavior: 'smooth' });
-        return;
-      }
-    }
-
-    const el = document.getElementById(sectionId);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
-    }
+    scrollToHomeSection(sectionId, 'smooth');
   };
 
   return (
@@ -185,7 +193,9 @@ export function Navbar() {
             type="button"
             onClick={() => setMobileOpen((v) => !v)}
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            className="flex h-10 w-10 items-center justify-center border border-[var(--border-medium)] text-[var(--text-primary)] md:hidden"
+            aria-expanded={mobileOpen}
+            aria-controls="mobile-nav-drawer"
+            className="flex h-11 w-11 items-center justify-center border border-[var(--border-medium)] text-[var(--text-primary)] md:hidden"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -195,36 +205,74 @@ export function Navbar() {
       {/* Mobile Fullscreen Architectural Overlay */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-40 flex flex-col justify-between px-6 pb-10 pt-24 md:hidden"
+          id="mobile-nav-drawer"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mobile navigation"
+          data-lenis-prevent
+          className="fixed inset-0 z-40 flex flex-col justify-between gap-8 overflow-y-auto overscroll-contain px-6 pt-24 pb-[max(2.5rem,env(safe-area-inset-bottom))] md:hidden"
           style={{ backgroundColor: 'var(--bg-primary)' }}
         >
-          <div className="flex flex-col gap-6">
+          <div className="flex flex-col gap-5">
             <span className="font-mono text-[10px] tracking-[0.26em] uppercase text-[var(--accent-bright)]">
               Navigation // Index
             </span>
 
             <button
               type="button"
-              onClick={() => scrollToSection('design')}
-              className="flex items-baseline justify-between border-b border-[var(--border-subtle)] pb-4 text-left"
+              onClick={() => scrollToSection('camera-blueprint')}
+              className="flex min-h-[44px] items-baseline justify-between border-b border-[var(--border-subtle)] pb-3.5 text-left"
             >
-              <span className="font-display text-3xl font-medium tracking-tight text-[var(--text-primary)]">
-                Design
+              <span className="font-display text-2xl font-medium tracking-tight text-[var(--text-primary)]">
+                Optics &amp; 3D Story
               </span>
               <span className="font-mono text-xs text-[var(--text-muted)]">01</span>
             </button>
 
-            <div className="flex flex-col gap-3 border-b border-[var(--border-subtle)] pb-5">
-              <div className="flex items-baseline justify-between">
-                <span className="font-display text-3xl font-medium tracking-tight text-[var(--text-primary)]">
-                  Photography
+            <div className="flex flex-col gap-2.5 border-b border-[var(--border-subtle)] pb-4">
+              <button
+                type="button"
+                onClick={() => scrollToSection('design')}
+                className="flex min-h-[44px] items-baseline justify-between text-left"
+              >
+                <span className="font-display text-2xl font-medium tracking-tight text-[var(--text-primary)]">
+                  Design
                 </span>
                 <span className="font-mono text-xs text-[var(--text-muted)]">02</span>
+              </button>
+              <div className="pl-3">
+                <Link
+                  to="/design"
+                  className="flex min-h-[44px] items-center justify-between border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2.5"
+                >
+                  <div>
+                    <div className="font-display text-sm font-semibold uppercase tracking-[0.14em]">
+                      Design Moodboards
+                    </div>
+                    <div className="font-mono text-[10px] text-[var(--text-secondary)]">
+                      Manipulations · Flyers · Logos &amp; Case Studies
+                    </div>
+                  </div>
+                  <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--accent-bright)]" />
+                </Link>
               </div>
-              <div className="mt-1 grid grid-cols-1 gap-2.5 pl-3">
+            </div>
+
+            <div className="flex flex-col gap-3 border-b border-[var(--border-subtle)] pb-4">
+              <button
+                type="button"
+                onClick={() => scrollToSection('photography')}
+                className="flex min-h-[44px] items-baseline justify-between text-left"
+              >
+                <span className="font-display text-2xl font-medium tracking-tight text-[var(--text-primary)]">
+                  Photography
+                </span>
+                <span className="font-mono text-xs text-[var(--text-muted)]">03</span>
+              </button>
+              <div className="grid grid-cols-1 gap-2.5 pl-3">
                 <Link
                   to="/photography/southframe"
-                  className="flex items-center justify-between border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3"
+                  className="flex min-h-[44px] items-center justify-between border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3"
                 >
                   <div>
                     <div className="font-display text-sm font-semibold uppercase tracking-[0.14em]">
@@ -234,11 +282,11 @@ export function Navbar() {
                       Commercial · Brand · Events
                     </div>
                   </div>
-                  <ArrowUpRight className="h-4 w-4 text-[var(--accent-bright)]" />
+                  <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--accent-bright)]" />
                 </Link>
                 <Link
                   to="/photography/minindu"
-                  className="flex items-center justify-between border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3"
+                  className="flex min-h-[44px] items-center justify-between border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3"
                 >
                   <div>
                     <div className="font-serif text-lg italic">Minindu Vithanage Photography</div>
@@ -246,7 +294,7 @@ export function Navbar() {
                       Personal · Editorial · Fine-Art
                     </div>
                   </div>
-                  <ArrowUpRight className="h-4 w-4 text-[var(--accent-bright)]" />
+                  <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--accent-bright)]" />
                 </Link>
               </div>
             </div>
@@ -254,12 +302,12 @@ export function Navbar() {
             <button
               type="button"
               onClick={() => scrollToSection('contact')}
-              className="flex items-baseline justify-between border-b border-[var(--border-subtle)] pb-4 text-left"
+              className="flex min-h-[44px] items-baseline justify-between border-b border-[var(--border-subtle)] pb-3.5 text-left"
             >
-              <span className="font-display text-3xl font-medium tracking-tight text-[var(--text-primary)]">
-                About & Contact
+              <span className="font-display text-2xl font-medium tracking-tight text-[var(--text-primary)]">
+                About &amp; Contact
               </span>
-              <span className="font-mono text-xs text-[var(--text-muted)]">03</span>
+              <span className="font-mono text-xs text-[var(--text-muted)]">04</span>
             </button>
           </div>
 

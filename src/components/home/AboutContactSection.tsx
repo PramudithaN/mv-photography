@@ -145,7 +145,7 @@ export function AboutContactSection() {
               </div>
 
               {/* Staggered Mini Studio Mosaic with Circular Stamp */}
-              <div className="relative mt-10 grid grid-cols-12 gap-3">
+              <div className="relative mt-10 grid grid-cols-12 items-start gap-3">
                 <div className="relative col-span-7 overflow-hidden bg-[#16161a]">
                   <img
                     src={MININDU_PHOTOS[3].src}
@@ -195,10 +195,10 @@ export function AboutContactSection() {
                 <div className="font-mono text-[9px] tracking-[0.2em] uppercase text-[var(--text-muted)]">
                   Direct Email
                 </div>
-                <div className="mt-1.5 flex items-center justify-between gap-3">
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-3">
                   <a
                     href={`mailto:${SITE_INFO.email}`}
-                    className="font-mono text-xs text-[var(--text-primary)] transition-colors hover:text-[var(--accent-bright)] sm:text-sm"
+                    className="min-w-0 break-all font-mono text-xs text-[var(--text-primary)] transition-colors hover:text-[var(--accent-bright)] sm:text-sm"
                   >
                     {SITE_INFO.email}
                   </a>
@@ -206,7 +206,7 @@ export function AboutContactSection() {
                     type="button"
                     onClick={handleCopyEmail}
                     data-cursor="COPY"
-                    className="inline-flex items-center gap-1.5 border border-[var(--border-subtle)] bg-white px-2.5 py-1.5 font-mono text-[10px] tracking-[0.16em] uppercase text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-bright)] hover:text-[var(--text-primary)]"
+                    className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 border border-[var(--border-subtle)] bg-white px-3.5 py-2 font-mono text-[10px] tracking-[0.16em] uppercase text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-bright)] hover:text-[var(--text-primary)]"
                   >
                     {copied ? (
                       <>
@@ -233,7 +233,7 @@ export function AboutContactSection() {
                       href={social.href}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-2 border border-[var(--border-medium)] bg-[#fafaf8] px-3 py-1.5 font-mono text-[10px] tracking-[0.14em] uppercase text-[var(--text-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white"
+                      className="inline-flex min-h-[44px] items-center gap-2 border border-[var(--border-medium)] bg-[#fafaf8] px-3.5 py-2 font-mono text-[10px] tracking-[0.14em] uppercase text-[var(--text-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white"
                     >
                       <SocialIcon id={social.id} className="h-3.5 w-3.5 shrink-0" />
                       <span>{social.label}</span>
@@ -300,7 +300,7 @@ export function AboutContactSection() {
                         value={formState.name}
                         onChange={(e) => setFormState((s) => ({ ...s, name: e.target.value }))}
                         placeholder="Your name or studio"
-                        className="mt-2 w-full border border-[var(--border-subtle)] bg-white px-4 py-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-bright)] focus:outline-none"
+                        className="mt-2 w-full border border-[var(--border-subtle)] bg-white px-4 py-3 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-bright)] focus:outline-none sm:text-sm"
                       />
                     </div>
                     <div>
@@ -317,7 +317,7 @@ export function AboutContactSection() {
                         value={formState.email}
                         onChange={(e) => setFormState((s) => ({ ...s, email: e.target.value }))}
                         placeholder="you@domain.com"
-                        className="mt-2 w-full border border-[var(--border-subtle)] bg-white px-4 py-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-bright)] focus:outline-none"
+                        className="mt-2 w-full border border-[var(--border-subtle)] bg-white px-4 py-3 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-bright)] focus:outline-none sm:text-sm"
                       />
                     </div>
                   </div>
@@ -333,7 +333,7 @@ export function AboutContactSection() {
                       id="contact-discipline"
                       value={formState.discipline}
                       onChange={(e) => setFormState((s) => ({ ...s, discipline: e.target.value }))}
-                      className="mt-2 w-full border border-[var(--border-subtle)] bg-white px-4 py-3 text-sm text-[var(--text-primary)] focus:border-[var(--accent-bright)] focus:outline-none"
+                      className="mt-2 w-full border border-[var(--border-subtle)] bg-white px-4 py-3 text-base text-[var(--text-primary)] focus:border-[var(--accent-bright)] focus:outline-none sm:text-sm"
                     >
                       <option value="Design System & Identity">Design: Brand Identity &amp; UI/UX</option>
                       <option value="Southframe Commercial Shoot">
@@ -362,14 +362,14 @@ export function AboutContactSection() {
                       value={formState.message}
                       onChange={(e) => setFormState((s) => ({ ...s, message: e.target.value }))}
                       placeholder="Tell us about your timeline, goals, or location..."
-                      className="mt-2 w-full resize-none border border-[var(--border-subtle)] bg-white px-4 py-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-bright)] focus:outline-none"
+                      className="mt-2 w-full resize-none border border-[var(--border-subtle)] bg-white px-4 py-3 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-bright)] focus:outline-none sm:text-sm"
                     />
                   </div>
 
                   <button
                     type="submit"
                     data-cursor="SEND"
-                    className="inline-flex items-center gap-3 border border-[var(--accent-bright)] bg-[var(--accent-primary)] px-6 py-3.5 font-mono text-xs tracking-[0.2em] uppercase text-white transition-all duration-300 hover:bg-[var(--accent-bright)]"
+                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-3 border border-[var(--accent-bright)] bg-[var(--accent-primary)] px-6 py-3.5 font-mono text-xs tracking-[0.2em] uppercase text-white transition-all duration-300 hover:bg-[var(--accent-bright)] sm:w-auto"
                   >
                     Dispatch Brief
                     <Send className="h-3.5 w-3.5" />

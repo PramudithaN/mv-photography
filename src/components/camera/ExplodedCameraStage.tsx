@@ -9,6 +9,7 @@ import { CAMERA_PARTS, type CameraLayerId } from '../../data/cameraParts';
 import { SOUTHFRAME_PHOTOS } from '../../data/southframe';
 import { MININDU_PHOTOS } from '../../data/minindu';
 import { assetUrl } from '../../utils/assetPath';
+import { scrollToHomeSection } from '../../utils/scrollToSection';
 
 interface StoryState {
   progress: number;
@@ -156,7 +157,7 @@ function AdobeToolLogo({ code }: { code: 'Ps' | 'Ai' | 'Ae' | 'Pr' }) {
     <svg
       aria-hidden="true"
       viewBox="0 0 36 36"
-      className="h-9 w-9 text-white transition-transform duration-300 group-hover:scale-110"
+      className="h-8 w-8 text-white transition-transform duration-300 group-hover:scale-110 sm:h-9 sm:w-9"
     >
       <defs>
         <mask id={maskId}>
@@ -678,11 +679,17 @@ export function ExplodedCameraStage() {
       }
     );
 
-    const handleResize = () => {
+    let lastViewportWidth = window.innerWidth;
+    const handleResize = (force = false) => {
       if (!host) return;
       const w = host.clientWidth || window.innerWidth;
       const h = host.clientHeight || window.innerHeight;
       const mobile = w < 768;
+      // Ignore minor height-only resizes on mobile caused by browser URL bar show/hide
+      if (!force && mobile && w === lastViewportWidth) {
+        return;
+      }
+      lastViewportWidth = w;
       isMobileRef.current = mobile;
       setIsMobile(mobile);
       camera.aspect = w / h;
@@ -691,7 +698,7 @@ export function ExplodedCameraStage() {
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
     };
-    handleResize();
+    handleResize(true);
 
     let currentProgress = 0;
     let targetProgress = 0;
@@ -706,7 +713,8 @@ export function ExplodedCameraStage() {
     };
 
     const tick = () => {
-      currentProgress += (targetProgress - currentProgress) * 0.065;
+      const lerpFactor = isMobileRef.current ? 0.12 : 0.065;
+      currentProgress += (targetProgress - currentProgress) * lerpFactor;
 
       if (tl && !prefersReduced) {
         tl.seek(currentProgress * tl.duration);
@@ -744,12 +752,12 @@ export function ExplodedCameraStage() {
         const w6 = bandOpacity(currentProgress, 0.80, 0.87, 1.0, 1.01);  // Beat 6: Exploded assembly
 
         const w6Explode = bandOpacity(currentProgress, 0.81, 0.89, 1.0, 1.01);
-        const mobileScale = 1 - 0.10 * w1 + 0.42 * w2 + 0.06 * w3 - 0.08 * w6;
-        const mobileY = 1.02 * w1 + 1.18 * w2 + 1.56 * w3 + 0.55 * w6;
+        const mobileScale = 1 - 0.10 * w1 + 0.42 * w2 - 0.16 * w3 - 0.18 * w6;
+        const mobileY = 1.02 * w1 + 1.18 * w2 + 1.85 * w3 + 0.62 * w6;
         // Keep pivotRoot horizontally centered all the way until Beat 4 finishes centering pivotRoot.position.x at 0.59
         const centerWeight = bandOpacity(currentProgress, 0.03, 0.05, 0.60, 0.64);
         // Side-profile lens in Beat 2 extends in +X; exploded assembly in Beat 6 leans left in -X as parts separate
-        const visualOffsetX = -0.58 * w2 + 0.46 * w6Explode;
+        const visualOffsetX = -0.58 * w2 + 0.62 * w6Explode;
 
         mobileStageGroup.scale.setScalar(mobileScale);
         mobileStageGroup.position.set(
@@ -777,7 +785,7 @@ export function ExplodedCameraStage() {
       }
 
       wireframeMat.visible = wireEase > 0.002;
-      wireframeMat.opacity = wireEase * 0.42;
+      wireframeMat.opacity = wireEase * (isMobileRef.current ? 0.28 : 0.42);
       for (let i = 0; i < wireGeometries.length; i++) {
         const wg = wireGeometries[i];
         const segCount = Math.floor((wg.maxCount / 2) * wireEase) * 2;
@@ -875,11 +883,12 @@ export function ExplodedCameraStage() {
       rafId = requestAnimationFrame(tick);
     };
 
-    window.addEventListener('scroll', updateTargetFromScroll, { passive: true });
-    window.addEventListener('resize', () => {
+    const onResize = () => {
       handleResize();
       updateTargetFromScroll();
-    });
+    };
+    window.addEventListener('scroll', updateTargetFromScroll, { passive: true });
+    window.addEventListener('resize', onResize);
     updateTargetFromScroll();
     rafId = requestAnimationFrame(tick);
 
@@ -887,7 +896,7 @@ export function ExplodedCameraStage() {
       disposed = true;
       cancelAnimationFrame(rafId);
       window.removeEventListener('scroll', updateTargetFromScroll);
-      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('resize', onResize);
       tl?.pause();
       dracoLoader.dispose();
       edgeMat.dispose();
@@ -907,21 +916,25 @@ export function ExplodedCameraStage() {
   const handleNavigate = (to: string) => {
     if (to.startsWith('/#')) {
       const id = to.slice(2);
-      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+      scrollToHomeSection(id, 'smooth');
       return;
     }
     navigate(to);
   };
 
+  const scrollToContact = () => {
+    scrollToHomeSection('contact', 'smooth');
+  };
+
   const scrollToNext = () => {
-    window.scrollTo({ top: window.innerHeight * 1.1, behavior: 'smooth' });
+    window.scrollTo({ top: window.innerHeight * 0.9, behavior: 'smooth' });
   };
 
   return (
     <section
       id="camera-blueprint"
       ref={sectionRef}
-      className="relative h-[1500vh] sm:h-[1800vh] bg-[var(--bg-primary)]"
+      className="relative h-[950vh] sm:h-[1800vh] bg-[var(--bg-primary)]"
     >
       <div className="sticky top-0 flex h-[100svh] w-full flex-col justify-between overflow-hidden bg-blueprint-grid px-4 pb-6 pt-20 sm:px-8 lg:px-12">
         <div className="pointer-events-none absolute inset-0 burgundy-radial" />
@@ -1233,7 +1246,7 @@ export function ExplodedCameraStage() {
           {/* BEAT 3: Camera Forward RIGHT (White Wireframe) -> Design Manifesto + Software Stack (Bottom-docked on mobile, left on desktop) */}
           {story.beat3Opacity > 0.01 && (
             <div
-              className={`absolute inset-x-0 bottom-10 mx-auto w-full max-w-[580px] md:inset-x-auto md:bottom-auto md:left-0 ${
+              className={`absolute inset-x-0 bottom-2 mx-auto w-full max-w-[580px] rounded-sm bg-gradient-to-t from-[#2e0004]/95 via-[#58040a]/85 to-transparent px-3 pb-2 pt-8 md:inset-x-auto md:bottom-auto md:left-0 md:bg-none md:p-0 ${
                 story.beat3Opacity > 0.2 ? 'pointer-events-auto' : 'pointer-events-none'
               }`}
               style={{
@@ -1241,23 +1254,23 @@ export function ExplodedCameraStage() {
                 transform: `translate3d(${isMobile ? 0 : (1 - story.beat3Opacity) * -32}px, ${(1 - story.beat3Opacity) * 16}px, 0) scale(${0.96 + story.beat3Opacity * 0.04})`,
               }}
             >
-              <div className="mb-14 flex items-center gap-3 font-mono text-[9px] tracking-[0.26em] uppercase text-white/60 sm:mb-16 sm:text-[10px]">
+              <div className="mb-8 flex items-center gap-3 font-mono text-[9px] tracking-[0.26em] uppercase text-white/75 sm:mb-16 sm:text-[10px] sm:text-white/60">
                 <span>DESIGN PRACTICE</span>
                 <span className="h-1 w-1 rounded-full bg-[#f5d0a9]/70" />
                 <span>VISUAL DIRECTION</span>
               </div>
 
               <div className="relative">
-                <h2 className="font-sans text-4xl leading-[0.98] tracking-[-0.03em] text-white sm:text-6xl lg:text-[3.85rem]">
+                <h2 className="font-sans text-[1.9rem] leading-[0.98] tracking-[-0.03em] text-white sm:text-6xl lg:text-[3.85rem]">
                   <span className="relative inline-block font-extrabold">
-                    {/* Floating Copy | Paste popover above "No one" */}
+                    {/* Floating Copy | Paste popover above "Great design" */}
                     <span
                       aria-hidden="true"
-                      className="absolute -top-11 left-1/2 -translate-x-1/2 flex items-center rounded-lg border border-white/15 bg-[#1b1b1e]/95 text-[11px] font-normal tracking-normal text-white shadow-[0_10px_28px_rgba(0,0,0,0.45)] sm:-top-12 sm:text-xs"
+                      className="absolute -top-9 left-1/2 -translate-x-1/2 flex items-center rounded-lg border border-white/15 bg-[#1b1b1e]/95 text-[10px] font-normal tracking-normal text-white shadow-[0_10px_28px_rgba(0,0,0,0.45)] sm:-top-12 sm:text-xs"
                     >
-                      <span className="px-3.5 py-1.5">Copy</span>
+                      <span className="px-3 py-1 sm:px-3.5 sm:py-1.5">Copy</span>
                       <span className="h-4 w-[1px] bg-white/15" />
-                      <span className="px-3.5 py-1.5">Paste</span>
+                      <span className="px-3 py-1 sm:px-3.5 sm:py-1.5">Paste</span>
                       <span className="absolute -bottom-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 border-b border-r border-white/15 bg-[#1b1b1e]/95" />
                     </span>
 
@@ -1284,22 +1297,22 @@ export function ExplodedCameraStage() {
                   </span>
                 </h2>
 
-                <p className="mt-3 font-sans text-base font-light tracking-[-0.01em] text-white/90 sm:text-xl lg:text-2xl">
+                <p className="mt-2 font-sans text-sm font-light tracking-[-0.01em] text-white/90 sm:mt-3 sm:text-xl lg:text-2xl">
                   every detail is <strong className="font-bold text-white">crafted with intent.</strong>
                 </p>
               </div>
 
-              <p className="mt-5 max-w-[490px] font-sans text-xs leading-relaxed text-white/75 sm:mt-6 sm:text-sm">
+              <p className="mt-3 max-w-[490px] font-sans text-xs leading-relaxed text-white/80 sm:mt-6 sm:text-sm sm:text-white/75">
                 Crafting brand identities, editorial systems, UI/UX interfaces, and motion
                 direction with clarity and precision.
               </p>
 
               {/* Software Stack Icons: Photoshop, Illustrator, After Effects, Premiere Pro */}
-              <div className="mt-6 sm:mt-8">
-                <div className="mb-3 font-mono text-[9px] tracking-[0.24em] uppercase text-white/55">
+              <div className="mt-4 sm:mt-8">
+                <div className="mb-2.5 font-mono text-[9px] tracking-[0.24em] uppercase text-white/60 sm:mb-3 sm:text-white/55">
                   TOOLS OF THE CRAFT
                 </div>
-                <div className="flex flex-wrap items-center gap-6 sm:gap-7">
+                <div className="grid grid-cols-4 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-7">
                   {(
                     [
                       { code: 'Ps', name: 'Photoshop' },
@@ -1310,11 +1323,11 @@ export function ExplodedCameraStage() {
                   ).map((tool) => (
                     <div
                       key={tool.code}
-                      className="group flex flex-col items-center gap-1.5"
+                      className="group flex flex-col items-center gap-1 text-center sm:gap-1.5"
                       title={tool.name}
                     >
                       <AdobeToolLogo code={tool.code} />
-                      <span className="font-mono text-[9px] tracking-[0.12em] uppercase text-white/80">
+                      <span className="font-mono text-[8px] tracking-[0.06em] uppercase text-white/85 sm:text-[9px] sm:tracking-[0.12em]">
                         {tool.name}
                       </span>
                     </div>
@@ -1322,11 +1335,11 @@ export function ExplodedCameraStage() {
                 </div>
               </div>
 
-              <div className="mt-7 sm:mt-8">
+              <div className="mt-4 sm:mt-8">
                 <Link
                   to="/design"
                   data-cursor="OPEN"
-                  className="group inline-flex items-center gap-3 border border-white/40 bg-white/10 px-5 py-3 font-mono text-[11px] tracking-[0.2em] uppercase text-white backdrop-blur-sm transition-all duration-300 hover:border-white hover:bg-white hover:text-[#68040b]"
+                  className="group inline-flex min-h-[44px] items-center gap-3 border border-white/40 bg-white/10 px-5 py-3 font-mono text-[11px] tracking-[0.2em] uppercase text-white backdrop-blur-sm transition-all duration-300 hover:border-white hover:bg-white hover:text-[#68040b]"
                 >
                   <span>Explore Design Moodboards</span>
                   <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
@@ -1346,7 +1359,7 @@ export function ExplodedCameraStage() {
                 className="pointer-events-none fixed inset-0 z-0 flex items-center justify-center"
                 style={{ opacity: story.beat4Opacity }}
               >
-                <div className="relative flex h-[370px] w-[370px] items-center justify-center sm:h-[580px] sm:w-[580px]">
+                <div className="relative flex h-[min(370px,90vw)] w-[min(370px,90vw)] items-center justify-center sm:h-[580px] sm:w-[580px]">
                   <svg
                     aria-hidden="true"
                     viewBox="0 0 640 640"
@@ -1639,20 +1652,20 @@ export function ExplodedCameraStage() {
 
         {/* BOTTOM SCROLL PROMPT & PROGRESS RAIL */}
         <div className="relative z-20 mx-auto w-full max-w-[1440px]">
-          <div className="mb-3 flex items-center justify-between">
-            <div className="font-mono text-[10px] sm:text-[11px] text-[var(--text-secondary)]">
+          <div className="mb-2 flex items-center justify-between gap-2 sm:mb-3">
+            <div className="min-w-0 font-mono text-[10px] sm:text-[11px] text-[var(--text-secondary)]">
               {story.progress < 0.05 ? (
                 <button
                   type="button"
                   onClick={scrollToNext}
-                  className="inline-flex items-center gap-2 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+                  className="inline-flex min-h-[44px] items-center gap-2 text-left text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
                 >
-                  <ArrowDown className="h-3.5 w-3.5 text-[var(--accent-bright)] animate-bounce" />
+                  <ArrowDown className="h-3.5 w-3.5 shrink-0 text-[var(--accent-bright)] animate-bounce" />
                   <span>Scroll to explore Photography, Design &amp; Disassembly</span>
                 </button>
               ) : (
                 <span
-                  className={story.redBlend > 0.45 ? 'text-white/75' : 'text-[var(--text-muted)]'}
+                  className={story.redBlend > 0.45 ? 'text-white/80' : 'text-[var(--text-muted)]'}
                 >
                   {story.progress < 0.85
                     ? 'Keep scrolling to follow the story'
@@ -1660,6 +1673,18 @@ export function ExplodedCameraStage() {
                 </span>
               )}
             </div>
+
+            <button
+              type="button"
+              onClick={scrollToContact}
+              className={`inline-flex min-h-[36px] shrink-0 items-center gap-1 font-mono text-[10px] tracking-[0.14em] uppercase transition-colors md:hidden ${
+                story.redBlend > 0.45
+                  ? 'text-white/80 hover:text-white'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--accent-bright)]'
+              }`}
+            >
+              Skip <ArrowDown className="h-3 w-3" />
+            </button>
           </div>
 
           <div

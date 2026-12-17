@@ -30,19 +30,27 @@ export function Footer() {
             <div className="font-mono text-[10px] tracking-[0.24em] uppercase text-[var(--text-muted)]">
               Divisions
             </div>
-            <ul className="mt-4 space-y-2.5 text-sm">
+            <ul className="mt-4 space-y-1 text-sm">
+              <li>
+                <Link
+                  to="/design"
+                  className="inline-flex min-h-[44px] items-center text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+                >
+                  Design Moodboards
+                </Link>
+              </li>
               <li>
                 <Link
                   to="/#design"
-                  className="text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+                  className="inline-flex min-h-[44px] items-center text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
                 >
-                  Design Showcase
+                  Design Showcase (3D Story)
                 </Link>
               </li>
               <li>
                 <Link
                   to="/photography/southframe"
-                  className="inline-flex items-center gap-1.5 text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-bright)]"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-bright)]"
                 >
                   Southframe Studio <ArrowUpRight className="h-3.5 w-3.5" />
                 </Link>
@@ -50,7 +58,7 @@ export function Footer() {
               <li>
                 <Link
                   to="/photography/minindu"
-                  className="inline-flex items-center gap-1.5 text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-bright)]"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-bright)]"
                 >
                   Minindu Vithanage Photography <ArrowUpRight className="h-3.5 w-3.5" />
                 </Link>
@@ -62,14 +70,14 @@ export function Footer() {
             <div className="font-mono text-[10px] tracking-[0.24em] uppercase text-[var(--text-muted)]">
               Channels
             </div>
-            <ul className="mt-4 space-y-2.5 text-sm">
+            <ul className="mt-4 space-y-1 text-sm">
               {SITE_INFO.socials.map((social) => (
                 <li key={social.label}>
                   <a
                     href={social.href}
                     target="_blank"
                     rel="noreferrer"
-                    className="group flex items-center justify-between border-b border-[var(--border-subtle)] pb-2 text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]"
+                    className="group flex min-h-[44px] items-center justify-between border-b border-[var(--border-subtle)] py-2 text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]"
                   >
                     <span className="inline-flex items-center gap-2.5">
                       <SocialIcon id={social.id} className="h-3.5 w-3.5 shrink-0 opacity-80 group-hover:text-[var(--accent-bright)] group-hover:opacity-100" />

@@ -73,11 +73,11 @@ export function PhotoGalleryView({
 
       {/* Division Hero Header */}
       <section className="relative z-10 mx-auto max-w-[1320px] px-5 pb-10 pt-6 sm:px-8 lg:px-12">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
             to="/#photography"
             data-cursor="BACK"
-            className="inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.2em] uppercase text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+            className="inline-flex min-h-[44px] items-center gap-2 font-mono text-[11px] tracking-[0.2em] uppercase text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to Portfolio
@@ -86,17 +86,17 @@ export function PhotoGalleryView({
           <Link
             to={siblingLink.to}
             data-cursor="SWITCH"
-            className="inline-flex items-center gap-2 border border-[var(--border-medium)] bg-white/75 px-3.5 py-2 font-mono text-[10px] tracking-[0.2em] uppercase text-[var(--text-secondary)] backdrop-blur-sm transition-colors hover:border-[var(--accent-bright)] hover:text-[var(--text-primary)]"
+            className="inline-flex min-h-[44px] items-center gap-2 border border-[var(--border-medium)] bg-white/75 px-3.5 py-2 font-mono text-[10px] tracking-[0.2em] uppercase text-[var(--text-secondary)] backdrop-blur-sm transition-colors hover:border-[var(--accent-bright)] hover:text-[var(--text-primary)]"
           >
             Switch to {siblingLink.name}
-            <ArrowUpRight className="h-3.5 w-3.5 text-[var(--accent-bright)]" />
+            <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[var(--accent-bright)]" />
           </Link>
         </div>
 
         {/* Header: Centered for Southframe, Today Minimalist Swiss layout for Minindu */}
         {isSouthframe ? (
           <div className="mt-10 flex flex-col items-center text-center">
-            <div className="relative inline-block">
+            <div className="relative mb-6 inline-block sm:mb-3">
               <h1
                 className="text-5xl font-bold leading-[0.94] tracking-[-0.03em] text-[var(--text-primary)] sm:text-7xl"
                 style={{ fontFamily: 'var(--font-editorial-bold)' }}
@@ -105,7 +105,7 @@ export function PhotoGalleryView({
                 <span className="block">Studio</span>
               </h1>
               <span
-                className="absolute -bottom-2 -right-4 rotate-[-8deg] px-3 py-1 font-mono text-[10px] font-semibold tracking-[0.18em] uppercase text-white shadow-md sm:-right-8"
+                className="absolute -bottom-6 -right-4 rotate-[-8deg] px-3 py-1 font-mono text-[10px] font-semibold tracking-[0.18em] uppercase text-white shadow-md sm:-bottom-4 sm:-right-8"
                 style={{ backgroundColor: 'var(--accent-primary)' }}
               >
                 COMMERCIAL
@@ -119,7 +119,7 @@ export function PhotoGalleryView({
               {subtitle}
             </p>
 
-            <div className="mt-8 flex flex-wrap justify-center gap-2">
+            <div className="mt-8 flex w-full gap-2 overflow-x-auto pb-1 sm:w-auto sm:flex-wrap sm:justify-center sm:overflow-visible sm:pb-0">
               {categories.map((cat) => {
                 const active = selectedCategory === cat;
                 return (
@@ -128,7 +128,7 @@ export function PhotoGalleryView({
                     type="button"
                     onClick={() => setSelectedCategory(cat)}
                     data-cursor="FILTER"
-                    className="border px-4 py-2 font-mono text-[10px] tracking-[0.18em] uppercase transition-all duration-300"
+                    className="min-h-[44px] shrink-0 border px-4 py-2 font-mono text-[10px] tracking-[0.18em] uppercase transition-all duration-300"
                     style={{
                       borderColor: active ? 'var(--accent-bright)' : 'var(--border-medium)',
                       backgroundColor: active ? 'var(--accent-primary)' : 'rgba(255,255,255,0.65)',
@@ -153,13 +153,12 @@ export function PhotoGalleryView({
                     Photography
                   </span>
                 </div>
-                {/* Overlapping Charcoal Block behind first letters (matching "Today Minimalist.") */}
+                {/* Cohesive Charcoal Block behind Minindu */}
                 <h1 className="font-display text-4xl font-bold leading-[1.06] tracking-tight text-[#141417] sm:text-6xl">
-                  <span className="inline-flex items-baseline">
-                    <span className="bg-[#141417] px-2.5 py-0.5 text-white">Min</span>
-                    <span className="pl-0.5 text-[#141417]">indu</span>
+                  <span className="inline-block bg-[#141417] px-2.5 py-0.5 text-white">
+                    Minindu
                   </span>
-                  <span className="mt-1 block">Minimalist.</span>
+                  <span className="mt-1.5 block">Minimalist.</span>
                 </h1>
 
                 {/* Three-dot minimal divider */}
@@ -185,7 +184,7 @@ export function PhotoGalleryView({
             </div>
 
             {/* Category Filter Pills */}
-            <div className="mt-8 flex flex-wrap gap-2">
+            <div className="mt-8 flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
               {categories.map((cat) => {
                 const active = selectedCategory === cat;
                 return (
@@ -194,7 +193,7 @@ export function PhotoGalleryView({
                     type="button"
                     onClick={() => setSelectedCategory(cat)}
                     data-cursor="FILTER"
-                    className="border px-3.5 py-1.5 font-mono text-[10px] tracking-[0.18em] uppercase transition-all duration-300"
+                    className="min-h-[44px] shrink-0 border px-3.5 py-2 font-mono text-[10px] tracking-[0.18em] uppercase transition-all duration-300"
                     style={{
                       borderColor: active ? '#141417' : 'var(--border-medium)',
                       backgroundColor: active ? '#141417' : 'transparent',
@@ -277,15 +276,15 @@ export function PhotoGalleryView({
                           decoding="async"
                           className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
                         />
-                        <div className="absolute right-3 bottom-3 flex h-8 w-8 items-center justify-center bg-black/65 text-white opacity-0 backdrop-blur-sm transition-opacity duration-300 group-hover:opacity-100">
+                        <div className="absolute right-3 bottom-3 flex h-8 w-8 items-center justify-center bg-black/65 text-white opacity-85 backdrop-blur-sm transition-opacity duration-300 sm:opacity-0 sm:group-hover:opacity-100">
                           <Maximize2 className="h-3.5 w-3.5" />
                         </div>
                       </div>
 
                       {/* Metadata Bar directly beneath image */}
-                      <div className="mt-3 flex items-center justify-between font-mono text-[10px] tracking-[0.12em] text-[var(--text-secondary)] sm:text-[11px]">
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 font-mono text-[10px] tracking-[0.12em] text-[var(--text-secondary)] sm:text-[11px]">
                         <span>{photo.clientOrSeries}</span>
-                        <span>
+                        <span className="whitespace-nowrap">
                           {photo.exif.location} · {photo.exif.year}
                         </span>
                       </div>
@@ -397,7 +396,7 @@ export function PhotoGalleryView({
                     className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
                   />
                 </div>
-                <div className="absolute right-3 bottom-3 flex h-8 w-8 items-center justify-center bg-black/65 text-white opacity-0 backdrop-blur-sm transition-opacity duration-300 group-hover:opacity-100">
+                <div className="absolute right-3 bottom-3 flex h-8 w-8 items-center justify-center bg-black/65 text-white opacity-85 backdrop-blur-sm transition-opacity duration-300 sm:opacity-0 sm:group-hover:opacity-100">
                   <Maximize2 className="h-3.5 w-3.5" />
                 </div>
               </article>
@@ -431,7 +430,7 @@ export function PhotoGalleryView({
                           className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
                         />
                       </div>
-                      <div className="absolute right-3 bottom-3 flex h-8 w-8 items-center justify-center bg-black/65 text-white opacity-0 backdrop-blur-sm transition-opacity duration-300 group-hover:opacity-100">
+                      <div className="absolute right-3 bottom-3 flex h-8 w-8 items-center justify-center bg-black/65 text-white opacity-85 backdrop-blur-sm transition-opacity duration-300 sm:opacity-0 sm:group-hover:opacity-100">
                         <Maximize2 className="h-3.5 w-3.5" />
                       </div>
                     </article>
