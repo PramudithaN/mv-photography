@@ -5,10 +5,43 @@ import { usePortfolio } from '../context/PortfolioContext';
 export function DesignDetailPage() {
   const { designProjects } = usePortfolio();
   const { slug } = useParams<{ slug: string }>();
+
+  if (designProjects.length === 0) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[var(--bg-primary)] px-6 pt-24 pb-24">
+        <div className="w-full max-w-lg border-[1.5px] border-[#CCC9C4] bg-[#FFFFFF] p-8 text-center sm:p-12">
+          <span className="paren-label text-[var(--accent-primary)]">No Case Studies</span>
+          <h1
+            className="mt-4 text-3xl font-medium tracking-[-0.025em] text-[#0A0A0A] sm:text-4xl"
+            style={{ fontFamily: 'var(--font-space)' }}
+          >
+            Nothing published yet.
+          </h1>
+          <p className="mt-3 text-sm leading-relaxed text-[#6B6862]">
+            Case studies will appear here as soon as they are published from the Admin Console.
+          </p>
+          <div className="mt-8 flex flex-wrap justify-center gap-3">
+            <Link to="/design" className="btn-pamidor-dark">
+              <span>View Design Works</span>
+              <ArrowRight className="pamidor-arrow h-4 w-4" />
+            </Link>
+            <Link to="/#projects" className="btn-pamidor-outline">
+              <ArrowLeft className="h-4 w-4" />
+              <span>Back to Portfolio</span>
+            </Link>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
   const currentIndex = designProjects.findIndex((p) => p.slug === slug);
-  const project = currentIndex >= 0 ? designProjects[currentIndex] : designProjects[0];
+  const safeIndex = currentIndex >= 0 ? currentIndex : 0;
+  const project = designProjects[safeIndex];
   const nextProject =
-    designProjects[((currentIndex >= 0 ? currentIndex : 0) + 1) % designProjects.length];
+    designProjects.length > 1
+      ? designProjects[(safeIndex + 1) % designProjects.length]
+      : null;
 
   return (
     <main className="min-h-screen bg-[var(--bg-primary)] pt-24 pb-24">
@@ -189,25 +222,27 @@ export function DesignDetailPage() {
         </section>
 
         {/* Next Project Navigation */}
-        <div className="mt-20 flex flex-col items-start justify-between gap-6 border border-[var(--border-medium)] bg-[var(--bg-elevated)] p-8 sm:flex-row sm:items-center">
-          <div>
-            <span className="font-mono text-[10px] tracking-[0.24em] uppercase text-[var(--accent-bright)]">
-              NEXT CASE STUDY · {nextProject.index}
-            </span>
-            <h2 className="mt-2 font-display text-3xl font-medium text-[var(--text-primary)]">
-              {nextProject.title}
-            </h2>
-            <p className="mt-1 text-sm text-[var(--text-secondary)]">{nextProject.subtitle}</p>
+        {nextProject && (
+          <div className="mt-20 flex flex-col items-start justify-between gap-6 border border-[var(--border-medium)] bg-[var(--bg-elevated)] p-8 sm:flex-row sm:items-center">
+            <div>
+              <span className="font-mono text-[10px] tracking-[0.24em] uppercase text-[var(--accent-bright)]">
+                NEXT CASE STUDY · {nextProject.index}
+              </span>
+              <h2 className="mt-2 font-display text-3xl font-medium text-[var(--text-primary)]">
+                {nextProject.title}
+              </h2>
+              <p className="mt-1 text-sm text-[var(--text-secondary)]">{nextProject.subtitle}</p>
+            </div>
+            <Link
+              to={`/design/${nextProject.slug}`}
+              data-cursor="NEXT"
+              className="inline-flex items-center gap-3 border border-[var(--accent-primary)] bg-[var(--accent-tint)] px-6 py-3.5 font-mono text-xs tracking-[0.2em] uppercase text-[var(--text-primary)] transition-all hover:border-[var(--accent-bright)] hover:bg-[var(--accent-primary)] hover:text-white"
+            >
+              Open Case Study
+              <ArrowRight className="h-4 w-4" />
+            </Link>
           </div>
-          <Link
-            to={`/design/${nextProject.slug}`}
-            data-cursor="NEXT"
-            className="inline-flex items-center gap-3 border border-[var(--accent-primary)] bg-[var(--accent-tint)] px-6 py-3.5 font-mono text-xs tracking-[0.2em] uppercase text-[var(--text-primary)] transition-all hover:border-[var(--accent-bright)] hover:bg-[var(--accent-primary)] hover:text-white"
-          >
-            Open Case Study
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
+        )}
       </article>
     </main>
   );

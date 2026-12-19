@@ -1323,7 +1323,17 @@ export function AdminPage() {
             </form>
 
             <div className="space-y-3 lg:col-span-7">
-              {cms.designProjects.map((proj) => (
+              {cms.designProjects.length === 0 ? (
+                <div className="flex min-h-[200px] flex-col items-center justify-center border-[1.5px] border-dashed border-[#B8B5B0] bg-[#FFFFFF]/60 p-8 text-center">
+                  <span className="font-archivo text-[11px] font-medium tracking-[0.12em] uppercase text-[#6B6862]">
+                    No Case Studies Yet
+                  </span>
+                  <p className="mt-2 max-w-xs text-xs text-[#6B6862]">
+                    Use the form on the left to publish your first case study.
+                  </p>
+                </div>
+              ) : (
+              cms.designProjects.map((proj) => (
                 <div
                   key={proj.slug}
                   className="flex items-center justify-between gap-4 border-[1.5px] border-[#CCC9C4] bg-[#FFFFFF] p-4"
@@ -1370,7 +1380,7 @@ export function AdminPage() {
                     </button>
                   </div>
                 </div>
-              ))}
+              )))}
             </div>
           </div>
         )}
