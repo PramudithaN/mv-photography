@@ -96,7 +96,7 @@ export function ViewfinderCursor() {
       <div
         ref={reticleRef}
         aria-hidden="true"
-        className="pointer-events-none fixed left-0 top-0 z-[90] hidden items-center justify-center transition-opacity duration-200 md:flex"
+        className="pointer-events-none fixed left-0 top-0 z-[9998] hidden items-center justify-center transition-opacity duration-200 md:flex"
         style={{ opacity: visible ? 1 : 0 }}
       >
         <div
@@ -145,7 +145,7 @@ export function ViewfinderCursor() {
       <div
         ref={dotRef}
         aria-hidden="true"
-        className="pointer-events-none fixed left-0 top-0 z-[91] hidden transition-opacity duration-200 md:block"
+        className="pointer-events-none fixed left-0 top-0 z-[9999] hidden transition-opacity duration-200 md:block"
         style={{
           width: hasLabel ? 0 : 4,
           height: hasLabel ? 0 : 4,
