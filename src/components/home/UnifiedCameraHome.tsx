@@ -113,8 +113,9 @@ export function UnifiedCameraHome() {
   const disassemblySecRef = useRef<HTMLElement | null>(null);
   const contactSecRef = useRef<HTMLElement | null>(null);
 
-  const [modelLoaded, setModelLoaded] = useState(false);
   const [activeLayer, setActiveLayer] = useState<CameraLayerId | null>(null);
+  const [modelLoaded, setModelLoaded] = useState(false);
+  const [loadPct, setLoadPct] = useState(0);
   const [progress, setProgress] = useState(0);
   const [redBlend, setRedBlend] = useState(0);
   const [canvasOpacity, setCanvasOpacity] = useState(1);
@@ -268,9 +269,16 @@ export function UnifiedCameraHome() {
           }
         });
 
+        setLoadPct(100);
         setModelLoaded(true);
       },
-      undefined,
+      (progressEvent) => {
+        if (disposed) return;
+        if (progressEvent.total > 0) {
+          const pct = Math.min(99, Math.round((progressEvent.loaded / progressEvent.total) * 100));
+          setLoadPct(pct);
+        }
+      },
       (err) => {
         console.error('Failed to load poliphemus-mkii.glb:', err);
       }
@@ -675,11 +683,45 @@ export function UnifiedCameraHome() {
         {/* Live 3D WebGL Canvas explicitly ABOVE background & red layers */}
         <div ref={canvasHostRef} className="relative z-10 h-full w-full" />
 
-        {!modelLoaded && (
-          <div className="absolute inset-0 z-20 flex items-center justify-center font-archivo text-[11px] font-medium tracking-[0.14em] uppercase text-[#6B6862]">
-            Loading 3D Camera Assembly...
+        {/* Creative 3D Camera Viewfinder & Autofocus Loader (fades out once GLB finishes) */}
+        <div
+          className={`pointer-events-none fixed inset-0 z-20 flex items-center justify-center transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] md:justify-end md:pr-[16vw] ${
+            modelLoaded ? 'scale-105 opacity-0' : 'scale-100 opacity-100'
+          }`}
+          style={{ paddingTop: 'min(26vh, 220px)' }}
+        >
+          <div className="relative flex h-44 w-56 flex-col items-center justify-center sm:h-52 sm:w-64 md:-mt-[22vh]">
+            {/* Sharp 0px viewfinder corner brackets */}
+            <span className="absolute left-0 top-0 h-4 w-4 border-l-[1.5px] border-t-[1.5px] border-[#0A0A0A]" />
+            <span className="absolute right-0 top-0 h-4 w-4 border-r-[1.5px] border-t-[1.5px] border-[#0A0A0A]" />
+            <span className="absolute bottom-0 left-0 h-4 w-4 border-b-[1.5px] border-l-[1.5px] border-[#0A0A0A]" />
+            <span className="absolute bottom-0 right-0 h-4 w-4 border-b-[1.5px] border-r-[1.5px] border-[#0A0A0A]" />
+
+            {/* Pulsing center autofocus reticle */}
+            <div className="relative flex h-12 w-12 items-center justify-center">
+              <span className="h-full w-full border border-[#0A0A0A]/25" />
+              <span className="absolute h-2 w-2 animate-pulse bg-[var(--accent-primary)]" />
+              <span className="absolute left-1/2 top-0 h-2 w-px -translate-x-1/2 bg-[#0A0A0A]/50" />
+              <span className="absolute bottom-0 left-1/2 h-2 w-px -translate-x-1/2 bg-[#0A0A0A]/50" />
+              <span className="absolute left-0 top-1/2 h-px w-2 -translate-y-1/2 bg-[#0A0A0A]/50" />
+              <span className="absolute right-0 top-1/2 h-px w-2 -translate-y-1/2 bg-[#0A0A0A]/50" />
+            </div>
+
+            {/* Live focus progress bar */}
+            <div className="mt-5 h-[2px] w-32 bg-[#CCC9C4]">
+              <div
+                className="h-full bg-[var(--accent-primary)] transition-all duration-150"
+                style={{ width: `${loadPct}%` }}
+              />
+            </div>
+
+            {/* Minimal AF telemetry readout */}
+            <div className="mt-2.5 flex w-32 items-center justify-between font-archivo text-[10px] font-medium tracking-[0.14em] uppercase text-[#6B6862]">
+              <span>AF · Optics</span>
+              <span className="text-[#0A0A0A]">{String(loadPct).padStart(2, '0')}%</span>
+            </div>
           </div>
-        )}
+        </div>
 
         {/* Minimal persistent scroll progress needle */}
         <div className="absolute inset-x-0 bottom-0 z-20 h-[3px] bg-black/5">
@@ -716,41 +758,25 @@ export function UnifiedCameraHome() {
           </div>
 
           <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col items-start pt-4 lg:my-auto lg:pt-0">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="paren-label text-[#6B6862]">Vol. 01 · Colombo &amp; Galle</span>
-              <span className="hidden h-px w-8 bg-[#CCC9C4] sm:inline-block" />
-              <span className="inline-flex items-center gap-1.5 font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--accent-primary)]">
-                <span className="h-1.5 w-1.5 bg-[var(--accent-primary)]" />
-                Available for Commissions
-              </span>
+            <div className="flex items-center gap-2 font-archivo text-[11px] font-medium tracking-[0.1em] uppercase text-[#6B6862]">
+              <span className="h-1.5 w-1.5 bg-[var(--accent-primary)]" />
+              <span>Colombo &amp; Galle · Available for Commissions</span>
             </div>
 
-            <h1 className="mt-3 text-[clamp(2.75rem,7.8vw,7rem)] font-medium leading-[0.86] tracking-[-0.035em] text-[#0A0A0A] sm:mt-4">
+            <h1 className="mt-4 text-[clamp(3rem,8vw,7.25rem)] font-medium leading-[0.86] tracking-[-0.04em] text-[#0A0A0A]">
               Minindu<br />Vithanage<span className="text-[var(--accent-primary)]">.</span>
             </h1>
 
-            <p className="mt-3 max-w-md text-[15px] leading-[1.45] tracking-[-0.01em] text-[#6B6862] sm:mt-5 sm:text-[clamp(1rem,1.3vw,1.1875rem)]">
-              Brand systems, digital interfaces &amp; optical storytelling. Every frame crafted with
-              restraint and mechanical precision.
+            <p className="mt-5 max-w-md text-[15px] leading-[1.5] tracking-[-0.01em] text-[#6B6862] sm:text-lg">
+              Designer &amp; photographer crafting brand systems, digital interfaces, and optical stories.
             </p>
 
-            {/* Discipline Chips (solid canvas backing so text is always crisp) */}
-            <div className="mt-4 flex max-w-md flex-wrap gap-1.5 sm:mt-5 sm:gap-2">
-              {['Brand Design', 'UI/UX', 'Art Direction', 'Southframe', 'Photography'].map(
-                (chip) => (
-                  <span key={chip} className="chip-pamidor !bg-[#EFEEEB]">
-                    {chip}
-                  </span>
-                )
-              )}
-            </div>
-
-            {/* Primary & Secondary Action CTAs (compact row on mobile) */}
-            <div className="mt-5 flex flex-wrap items-center gap-2.5 sm:mt-7 sm:gap-3">
+            {/* Clear primary CTA + calm secondary text link */}
+            <div className="mt-8 flex flex-wrap items-center gap-6">
               <button
                 type="button"
                 onClick={() => scrollToHomeSection('projects', 'smooth')}
-                className="btn-pamidor-dark !px-4 !py-2.5 !text-sm sm:!px-5 sm:!py-3"
+                className="btn-pamidor-dark !px-5 !py-3 !text-sm"
                 data-cursor="WORK"
               >
                 <span>Explore Work</span>
@@ -759,40 +785,12 @@ export function UnifiedCameraHome() {
               <button
                 type="button"
                 onClick={() => scrollToHomeSection('contact', 'smooth')}
-                className="btn-pamidor-outline !bg-[#EFEEEB] !px-4 !py-2.5 !text-sm sm:!px-5 sm:!py-3"
+                className="group/btn inline-flex items-center gap-2 border-b border-[#0A0A0A]/30 pb-1 text-sm font-medium text-[#0A0A0A] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
                 data-cursor="INQUIRE"
               >
                 <span>Start a Project</span>
-                <ArrowRight className="pamidor-arrow h-4 w-4" />
+                <ArrowRight className="pamidor-arrow h-3.5 w-3.5" />
               </button>
-            </div>
-
-            {/* Compact Editorial Stats Strip */}
-            <div className="mt-9 hidden grid-cols-3 gap-8 border-t-[1.5px] border-[#CCC9C4] pt-5 sm:grid">
-              <div>
-                <div className="font-display text-2xl font-medium tracking-[-0.02em] text-[#0A0A0A]">
-                  02
-                </div>
-                <div className="mt-0.5 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
-                  Photo Divisions
-                </div>
-              </div>
-              <div>
-                <div className="font-display text-2xl font-medium tracking-[-0.02em] text-[#0A0A0A]">
-                  3D
-                </div>
-                <div className="mt-0.5 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
-                  Interactive Optics
-                </div>
-              </div>
-              <div>
-                <div className="font-display text-2xl font-medium tracking-[-0.02em] text-[#0A0A0A]">
-                  LK
-                </div>
-                <div className="mt-0.5 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
-                  Global Remote
-                </div>
-              </div>
             </div>
           </div>
 
@@ -831,11 +829,11 @@ export function UnifiedCameraHome() {
           </div>
         </section>
 
-        {/* 2. PRACTICE & BIO (Camera on right facing front) */}
+        {/* 2. PRACTICE & BIO (Warm stone wash #E2DFD9 stepping clearly off the Hero) */}
         <section
           id="about-intro"
           ref={bioSecRef}
-          className="relative flex min-h-[95svh] items-center px-6 py-24 sm:px-10 lg:px-16"
+          className="relative flex min-h-[95svh] items-center border-t-[1.5px] border-[#CCC9C4] bg-[#E2DFD9]/72 px-6 py-24 sm:px-10 lg:px-16"
         >
           <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-12 lg:grid-cols-12">
             <div className="bg-[#EFEEEB]/88 p-6 backdrop-blur-[4px] lg:col-span-6 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
@@ -920,11 +918,11 @@ export function UnifiedCameraHome() {
           <SkillsetBandSection />
         </div>
 
-        {/* 6. EXPLODED 11-PART DISASSEMBLY (Camera centered-upper, cards cleanly below) */}
+        {/* 6. EXPLODED 11-PART DISASSEMBLY (Crisp #EFEEEB studio canvas return) */}
         <section
           id="disassembly"
           ref={disassemblySecRef}
-          className="relative flex min-h-[108svh] flex-col justify-between px-6 pt-24 pb-16 sm:px-10 lg:px-16"
+          className="relative flex min-h-[108svh] flex-col justify-between border-t-[1.5px] border-[#CCC9C4] px-6 pt-24 pb-16 sm:px-10 lg:px-16"
         >
           <div className="mx-auto flex w-full max-w-[1440px] flex-col items-start">
             <span className="paren-label text-[var(--accent-primary)]">
@@ -971,11 +969,11 @@ export function UnifiedCameraHome() {
           </div>
         </section>
 
-        {/* 7. OPEN THE FRAME: SOLID CANVAS + FLOATING DARK CONTACT CARD */}
+        {/* 7. OPEN THE FRAME: DISTINCT STONE SURROUND (#DFDCD5) + FLOATING DARK CONTACT CARD */}
         <section
           id="contact"
           ref={contactSecRef}
-          className="relative z-20 bg-[#EFEEEB] px-6 py-24 sm:px-10 lg:px-16 lg:py-32"
+          className="relative z-20 border-t-[1.5px] border-[#CCC9C4] bg-[#DFDCD5] px-6 py-24 sm:px-10 lg:px-16 lg:py-32"
         >
           <div className="relative mx-auto flex min-h-[700px] max-w-[1440px] items-center justify-center overflow-hidden bg-[#181816] px-4 py-16 sm:px-8 lg:py-24">
             <img

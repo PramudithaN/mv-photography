@@ -29,12 +29,12 @@ export const DESIGN_PROJECTS: DesignProject[] = [
     plates: [
       {
         src: assetUrl('images/design/design-kora.avif'),
-        caption: 'FIG 01 — Matte charcoal rigid packaging with blind debossing and oxblood seal.',
+        caption: 'FIG 01: Matte charcoal rigid packaging with blind debossing and oxblood seal.',
         aspect: 'wide',
       },
       {
         src: assetUrl('images/design/design-monolith.avif'),
-        caption: 'FIG 02 — Tactile monograph lookbook printed on uncoated charcoal cotton stock.',
+        caption: 'FIG 02: Tactile monograph lookbook printed on uncoated charcoal cotton stock.',
         aspect: 'wide',
       },
     ],
@@ -66,12 +66,12 @@ export const DESIGN_PROJECTS: DesignProject[] = [
     plates: [
       {
         src: assetUrl('images/design/design-velour.avif'),
-        caption: 'FIG 01 — Desktop archival interface with calibrated charcoal contrast and Swiss grid telemetry.',
+        caption: 'FIG 01: Desktop archival interface with calibrated charcoal contrast and Swiss grid telemetry.',
         aspect: 'wide',
       },
       {
         src: assetUrl('images/design/design-atelier.avif'),
-        caption: 'FIG 02 — Physical-to-digital brand continuity across gallery signage.',
+        caption: 'FIG 02: Physical-to-digital brand continuity across gallery signage.',
         aspect: 'wide',
       },
     ],
@@ -103,12 +103,12 @@ export const DESIGN_PROJECTS: DesignProject[] = [
     plates: [
       {
         src: assetUrl('images/design/design-monolith.avif'),
-        caption: 'FIG 01 — Hardcover monograph spread and spot-burgundy exhibition poster.',
+        caption: 'FIG 01: Hardcover monograph spread and spot-burgundy exhibition poster.',
         aspect: 'wide',
       },
       {
         src: assetUrl('images/design/design-kora.avif'),
-        caption: 'FIG 02 — Tactile material palette and blind-impression print tests.',
+        caption: 'FIG 02: Tactile material palette and blind-impression print tests.',
         aspect: 'wide',
       },
     ],
@@ -140,12 +140,12 @@ export const DESIGN_PROJECTS: DesignProject[] = [
     plates: [
       {
         src: assetUrl('images/design/design-atelier.avif'),
-        caption: 'FIG 01 — Anodized black aluminum plaque with hairline engraving against raw concrete.',
+        caption: 'FIG 01: Anodized black aluminum plaque with hairline engraving against raw concrete.',
         aspect: 'wide',
       },
       {
         src: assetUrl('images/design/design-velour.avif'),
-        caption: 'FIG 02 — Companion digital archive built for gallery collectors.',
+        caption: 'FIG 02: Companion digital archive built for gallery collectors.',
         aspect: 'wide',
       },
     ],

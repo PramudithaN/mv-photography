@@ -65,7 +65,7 @@ export function SelectedProjectsSection() {
   return (
     <section
       id="projects"
-      className="relative bg-[#EFEEEB] px-6 py-24 text-[#0A0A0A] sm:px-10 lg:px-16 lg:py-36"
+      className="relative border-t-[1.5px] border-[#CCC9C4] bg-[#FFFFFF] px-6 py-24 text-[#0A0A0A] sm:px-10 lg:px-16 lg:py-36"
     >
       <div className="mx-auto max-w-[1440px]">
         {/* Section Header */}

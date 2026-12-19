@@ -102,13 +102,11 @@ export function ViewfinderCursor() {
         <div
           className="relative flex items-center justify-center transition-all duration-300"
           style={{
-            width: hasLabel ? 92 : active ? 42 : 28,
-            height: hasLabel ? 32 : active ? 42 : 28,
-            backgroundColor: hasLabel
-              ? inverted
-                ? 'rgba(209, 36, 36, 0.24)'
-                : 'rgba(209, 36, 36, 0.12)'
-              : 'transparent',
+            width: hasLabel ? 92 : active ? 38 : 26,
+            height: hasLabel ? 30 : active ? 38 : 26,
+            backgroundColor: hasLabel ? 'rgba(209, 36, 36, 0.28)' : 'transparent',
+            backdropFilter: hasLabel ? 'blur(8px)' : 'none',
+            WebkitBackdropFilter: hasLabel ? 'blur(8px)' : 'none',
             borderRadius: '0px',
           }}
         >
@@ -131,8 +129,11 @@ export function ViewfinderCursor() {
 
           {hasLabel && (
             <span
-              className="font-archivo text-[10px] font-medium tracking-[0.14em] uppercase"
-              style={{ color: inverted ? '#EFEEEB' : '#0A0A0A' }}
+              className="font-archivo text-[10px] font-bold tracking-[0.16em] uppercase"
+              style={{
+                color: '#FFFFFF',
+                textShadow: '0 1px 4px rgba(10, 10, 10, 0.45)',
+              }}
             >
               {label}
             </span>

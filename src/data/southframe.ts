@@ -29,7 +29,7 @@ export const SOUTHFRAME_PHOTOS: PhotoItem[] = [
       iso: 'ISO 100',
       location: 'Southframe Studio, Colombo',
       year: '2026',
-      filmOrProfile: 'Capture One — Low-Key Neutral',
+      filmOrProfile: 'Capture One · Low-Key Neutral',
     },
   },
   {
@@ -58,7 +58,7 @@ export const SOUTHFRAME_PHOTOS: PhotoItem[] = [
   {
     id: 'sf-03',
     frameNumber: 'SF-03',
-    title: 'Monolith Lounge — Dusk',
+    title: 'Monolith Lounge · Dusk',
     category: 'Architecture',
     clientOrSeries: 'The Obsidian House Hotel',
     src: assetUrl('images/southframe/sf-architecture.avif'),
@@ -81,7 +81,7 @@ export const SOUTHFRAME_PHOTOS: PhotoItem[] = [
   {
     id: 'sf-04',
     frameNumber: 'SF-04',
-    title: 'Grand Tourer — Line Study',
+    title: 'Grand Tourer · Line Study',
     category: 'Campaigns',
     clientOrSeries: 'Apex Motorworks Lookbook',
     src: assetUrl('images/southframe/sf-automotive.avif'),

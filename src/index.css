@@ -103,14 +103,9 @@
   text-transform: uppercase;
 }
 
-.paren-label::before {
-  content: '(';
-  margin-right: 0.12em;
-}
-
+.paren-label::before,
 .paren-label::after {
-  content: ')';
-  margin-left: 0.12em;
+  content: none;
 }
 
 /* Pamidor Sharp 0px Rule Divider */

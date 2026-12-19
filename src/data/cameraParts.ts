@@ -12,7 +12,7 @@ export const CAMERA_PARTS: CameraPartSpec[] = [
       to: '/photography/southframe',
     },
     description:
-      'Engineered optical clarity and directional light control — the foundation of Southframe commercial, architectural, and event campaigns.',
+      'Engineered optical clarity and directional light control: the foundation of Southframe commercial, architectural, and event campaigns.',
     calloutAnchor: { x: 235, y: 610 },
     calloutBox: { x: 4, y: 540, align: 'left' },
   },
@@ -27,7 +27,7 @@ export const CAMERA_PARTS: CameraPartSpec[] = [
       to: '/photography/minindu',
     },
     description:
-      'Measuring light and shadow with unhurried restraint — shaping intimate portraits, monochrome street frames, and fine-art studies.',
+      'Measuring light and shadow with unhurried restraint, shaping intimate portraits, monochrome street frames, and fine-art studies.',
     calloutAnchor: { x: 355, y: 548 },
     calloutBox: { x: 4, y: 280, align: 'left' },
   },
@@ -57,7 +57,7 @@ export const CAMERA_PARTS: CameraPartSpec[] = [
       to: '/#contact',
     },
     description:
-      'Where visual design discipline and photographic intuition converge into lasting artifacts — built for screens, campaigns, and walls.',
+      'Where visual design discipline and photographic intuition converge into lasting artifacts, built for screens, campaigns, and walls.',
     calloutAnchor: { x: 875, y: 268 },
     calloutBox: { x: 920, y: 472, align: 'right' },
   },

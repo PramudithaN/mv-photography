@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { useLenis } from './hooks/useLenis';
+import { ApertureLoader } from './components/ui/ApertureLoader';
+import { BackToTopButton } from './components/ui/BackToTopButton';
 import { ViewfinderCursor } from './components/ui/ViewfinderCursor';
 import { Navbar } from './components/layout/Navbar';
 import { Footer } from './components/layout/Footer';
@@ -25,6 +27,7 @@ function AppShell() {
 
   return (
     <div className="film-grain min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)]">
+      <ApertureLoader />
       <ScrollReset />
       <ViewfinderCursor />
       <Navbar />
@@ -37,6 +40,7 @@ function AppShell() {
         <Route path="*" element={<HomePage />} />
       </Routes>
       <Footer />
+      <BackToTopButton />
     </div>
   );
 }

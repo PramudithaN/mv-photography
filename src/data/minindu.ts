@@ -4,7 +4,7 @@ import { assetUrl } from '../utils/assetPath';
 export const MININDU_PHOTO_META = {
   name: 'Minindu Vithanage Photography',
   tagline: 'Personal, Editorial, Portrait & Fine-Art Studies',
-  subtitle: 'Quiet observations in shadow, silver-gelatin monochrome, and medium-format light — unhurried frames made for walls and monographs.',
+  subtitle: 'Quiet observations in shadow, silver-gelatin monochrome, and medium-format light: unhurried frames made for walls and monographs.',
   categories: ['All', 'Portraits', 'Monochrome', 'Fine Art', 'Editorial'],
 };
 
@@ -14,7 +14,7 @@ export const MININDU_PHOTOS: PhotoItem[] = [
     frameNumber: 'EXP 01A',
     title: 'Study in Oxblood & Wool',
     category: 'Portraits',
-    clientOrSeries: 'Quiet Presence — Series IV',
+    clientOrSeries: 'Quiet Presence · Series IV',
     src: assetUrl('images/minindu/mv-portrait.avif'),
     alt: 'Low-key fine-art editorial portrait in dark wool overcoat against deep burgundy shadow backdrop',
     aspect: 'portrait',
@@ -29,7 +29,7 @@ export const MININDU_PHOTOS: PhotoItem[] = [
       iso: 'ISO 400',
       location: 'Colombo Studio',
       year: '2026',
-      filmOrProfile: 'Kodak Portra 400 — Darkroom Emulation',
+      filmOrProfile: 'Kodak Portra 400 · Darkroom Emulation',
     },
   },
   {
@@ -52,7 +52,7 @@ export const MININDU_PHOTOS: PhotoItem[] = [
       iso: 'ISO 250',
       location: 'Fort District, Colombo',
       year: '2025',
-      filmOrProfile: 'Silver Gelatin — Tri-X Tone Curve',
+      filmOrProfile: 'Silver Gelatin · Tri-X Tone Curve',
     },
   },
   {
@@ -75,7 +75,7 @@ export const MININDU_PHOTOS: PhotoItem[] = [
       iso: 'ISO 64',
       location: 'Private Atelier',
       year: '2026',
-      filmOrProfile: 'HNCS — Deep Shadow Print Profile',
+      filmOrProfile: 'HNCS · Deep Shadow Print Profile',
     },
   },
   {

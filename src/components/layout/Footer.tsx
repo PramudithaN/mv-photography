@@ -8,7 +8,7 @@ export function Footer() {
   return (
     <footer
       data-cursor-invert="true"
-      className="relative z-20 bg-[#0D0D0B] text-white"
+      className="relative z-20 bg-[#050504] text-white"
     >
       <div className="h-px w-full bg-white/10" />
 
