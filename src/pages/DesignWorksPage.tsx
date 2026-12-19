@@ -198,7 +198,7 @@ export function DesignWorksPage() {
                   >
                     <div className={`${aspectClass} w-full overflow-hidden`}>
                       <img
-                        src={item.src}
+                        src={item.thumbSrc || item.src}
                         alt={item.alt}
                         loading="lazy"
                         decoding="async"

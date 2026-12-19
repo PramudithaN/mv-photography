@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { DESIGN_PROJECTS } from '../../data/design';
 import { SOUTHFRAME_PHOTOS } from '../../data/southframe';
 import { MININDU_PHOTOS } from '../../data/minindu';
@@ -51,6 +52,36 @@ const SKILL_ROWS: SkillRow[] = [
 ];
 
 export function SkillsetBandSection() {
+  const rowRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const [activeIndex, setActiveIndex] = useState<number>(0);
+
+  // Smooth scroll-focus trigger so the Skillset highlight & snapshot straighten animation
+  // plays seamlessly on both mobile touch scrolling and desktop scrolling.
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            const idx = Number((entry.target as HTMLElement).dataset.skillIdx);
+            if (!Number.isNaN(idx)) {
+              setActiveIndex(idx);
+            }
+          }
+        });
+      },
+      {
+        rootMargin: '-32% 0px -32% 0px',
+        threshold: 0.1,
+      }
+    );
+
+    rowRefs.current.forEach((el) => {
+      if (el) observer.observe(el);
+    });
+
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <section
       id="skillset"
@@ -66,19 +97,57 @@ export function SkillsetBandSection() {
         </div>
 
         <div className="space-y-16 lg:space-y-24">
-          {SKILL_ROWS.map((row) => (
-            <div
-              key={row.name}
-              className={`group flex flex-col gap-5 ${row.offsetClass}`}
-            >
-              <div className="flex flex-wrap items-center gap-x-8 gap-y-5">
-                <h2 className="text-[clamp(2.25rem,6.8vw,6.25rem)] font-normal leading-[0.95] tracking-[-0.03em] text-[#EFEEEB] transition-colors duration-300 group-hover:text-[var(--accent-primary)]">
-                  {row.name}
-                </h2>
+          {SKILL_ROWS.map((row, idx) => {
+            const isActive = activeIndex === idx;
 
-                {/* Pamidor inline tilted preview snapshot */}
+            return (
+              <div
+                key={row.name}
+                ref={(el) => {
+                  rowRefs.current[idx] = el;
+                }}
+                data-skill-idx={idx}
+                onMouseEnter={() => setActiveIndex(idx)}
+                onClick={() => setActiveIndex(idx)}
+                className={`group flex cursor-pointer flex-col gap-5 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${row.offsetClass} ${
+                  isActive ? 'translate-x-1 sm:translate-x-2' : 'translate-x-0'
+                }`}
+              >
+                <div className="flex flex-wrap items-center gap-x-8 gap-y-5">
+                  <h2
+                    className={`text-[clamp(2.25rem,6.8vw,6.25rem)] font-normal leading-[0.95] tracking-[-0.03em] transition-colors duration-300 ${
+                      isActive
+                        ? 'text-[var(--accent-primary)]'
+                        : 'text-[#EFEEEB] group-hover:text-[var(--accent-primary)]'
+                    }`}
+                  >
+                    {row.name}
+                  </h2>
+
+                  {/* Desktop inline tilted preview snapshot */}
+                  <div
+                    className={`hidden aspect-[5/3] w-[140px] shrink-0 overflow-hidden bg-[#161614] shadow-[0_14px_32px_-10px_rgba(0,0,0,0.65)] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] sm:block lg:w-[190px] ${
+                      isActive ? 'rotate-0 scale-105' : `${row.rotation} group-hover:rotate-0 group-hover:scale-105`
+                    }`}
+                  >
+                    <img
+                      src={row.image}
+                      alt={row.alt}
+                      loading="lazy"
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                </div>
+
+                <p className="max-w-lg text-sm leading-relaxed text-[#BFBAB2] sm:text-base">
+                  {row.description}
+                </p>
+
+                {/* Mobile preview image with identical scroll-focus & tap animation */}
                 <div
-                  className={`hidden aspect-[5/3] w-[140px] shrink-0 overflow-hidden bg-[#161614] shadow-[0_14px_32px_-10px_rgba(0,0,0,0.65)] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] sm:block lg:w-[190px] ${row.rotation} group-hover:rotate-0 group-hover:scale-105`}
+                  className={`mt-1 aspect-[16/10] w-full max-w-[320px] overflow-hidden bg-[#161614] shadow-[0_14px_32px_-10px_rgba(0,0,0,0.65)] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] sm:hidden ${
+                    isActive ? 'rotate-0 scale-[1.03]' : row.rotation
+                  }`}
                 >
                   <img
                     src={row.image}
@@ -88,24 +157,8 @@ export function SkillsetBandSection() {
                   />
                 </div>
               </div>
-
-              <p className="max-w-lg text-sm leading-relaxed text-[#BFBAB2] sm:text-base">
-                {row.description}
-              </p>
-
-              {/* Mobile preview image */}
-              <div
-                className={`mt-1 aspect-[16/10] w-full max-w-[300px] overflow-hidden bg-[#161614] shadow-[0_14px_32px_-10px_rgba(0,0,0,0.65)] sm:hidden ${row.rotation}`}
-              >
-                <img
-                  src={row.image}
-                  alt={row.alt}
-                  loading="lazy"
-                  className="h-full w-full object-cover"
-                />
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </section>

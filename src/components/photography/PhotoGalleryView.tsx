@@ -273,9 +273,10 @@ export function PhotoGalleryView({
                     <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#0D0D0B]">
                       {coverPhoto && (
                         <img
-                          src={coverPhoto.src}
+                          src={coverPhoto.thumbSrc || coverPhoto.src}
                           alt={album.name}
                           loading="lazy"
+                          decoding="async"
                           className="h-full w-full object-cover object-top transition-transform duration-700 group-hover:scale-105"
                         />
                       )}
@@ -323,7 +324,7 @@ export function PhotoGalleryView({
             >
               <div className={isSouthframe ? 'aspect-[4/3] w-full overflow-hidden' : 'aspect-[4/5] w-full overflow-hidden'}>
                 <img
-                  src={photo.src}
+                  src={photo.thumbSrc || photo.src}
                   alt={photo.alt}
                   loading="lazy"
                   decoding="async"

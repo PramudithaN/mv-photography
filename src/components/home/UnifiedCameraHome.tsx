@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
-import { ArrowDown, ArrowRight, ArrowUpRight, Check, Copy } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUpRight, Check, Copy, Globe, Phone } from 'lucide-react';
 import { CAMERA_PARTS, type CameraLayerId } from '../../data/cameraParts';
 import { usePortfolio } from '../../context/PortfolioContext';
 import { MININDU_PHOTOS } from '../../data/minindu';
@@ -58,6 +58,72 @@ function DesignGridOverlay({ opacity }: { opacity: number }) {
       <circle cx="1080" cy="560" r="125" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="0.75" />
     </svg>
   );
+}
+
+function SocialIcon({ id, label }: { id?: string; label: string }) {
+  const key = `${id ?? ''} ${label}`.toLowerCase();
+  const cls = 'h-5 w-5 shrink-0';
+
+  if (key.includes('instagram')) {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={cls} aria-hidden="true">
+        <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+        <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+        <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+      </svg>
+    );
+  }
+  if (key.includes('facebook')) {
+    return (
+      <svg viewBox="0 0 24 24" fill="currentColor" className={cls} aria-hidden="true">
+        <path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5z" />
+      </svg>
+    );
+  }
+  if (key.includes('whatsapp')) {
+    return (
+      <svg viewBox="0 0 24 24" fill="currentColor" className={cls} aria-hidden="true">
+        <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22h.01c5.46 0 9.91-4.45 9.91-9.91C21.96 6.45 17.5 2 12.04 2zm5.79 14.01c-.24.68-1.42 1.31-1.95 1.39-.5.08-1.13.11-1.83-.11-.42-.13-.96-.31-1.66-.61-2.92-1.26-4.82-4.2-4.96-4.39-.14-.2-1.18-1.57-1.18-3 0-1.43.75-2.13 1.02-2.42.27-.29.58-.36.77-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.83 2.01.9 2.15.07.15.12.32.02.51-.1.2-.15.32-.29.49-.15.17-.31.38-.44.51-.15.15-.3.3-.13.59.17.29.76 1.25 1.63 2.02 1.12 1 2.06 1.31 2.35 1.46.29.15.46.12.63-.07.17-.2.73-.85.92-1.14.19-.29.39-.24.65-.15.27.1 1.7.8 1.99.95.29.15.49.22.56.34.07.12.07.7-.17 1.38z" />
+      </svg>
+    );
+  }
+  if (key.includes('behance')) {
+    return (
+      <svg viewBox="0 0 24 24" fill="currentColor" className={cls} aria-hidden="true">
+        <path d="M22 7h-7v-2h7v2zm1.726 10c-.442 1.297-2.029 3-5.101 3-3.074 0-5.564-1.729-5.564-5.675 0-3.91 2.325-5.92 5.466-5.92 3.082 0 4.964 1.782 5.375 4.426.078.506.109 1.188.095 2.14H15.97c.13 3.211 3.483 3.312 4.588 2.029h3.168zm-7.686-4h4.965c-.105-1.547-1.136-2.219-2.477-2.219-1.466 0-2.277.768-2.488 2.219zm-9.574 6.988H0V5.021h6.953c5.476.081 5.58 5.444 2.72 6.906 3.461 1.26 3.577 8.061-3.207 8.061zM3 11h3.584c2.508 0 2.906-3-.312-3H3v3zm3.391 3H3v3.016h3.341c3.055 0 2.868-3.016.05-3.016z" />
+      </svg>
+    );
+  }
+  if (key.includes('pinterest')) {
+    return (
+      <svg viewBox="0 0 24 24" fill="currentColor" className={cls} aria-hidden="true">
+        <path d="M12 2C6.477 2 2 6.477 2 12c0 4.237 2.636 7.855 6.356 9.312-.088-.791-.167-2.005.035-2.868.181-.78 1.172-4.97 1.172-4.97s-.299-.6-.299-1.486c0-1.39.806-2.428 1.81-2.428.852 0 1.264.64 1.264 1.408 0 .858-.546 2.14-.828 3.33-.236.995.5 1.807 1.48 1.807 1.778 0 3.144-1.874 3.144-4.58 0-2.393-1.72-4.068-4.176-4.068-2.845 0-4.516 2.135-4.516 4.34 0 .859.331 1.781.745 2.281a.3.3 0 0 1 .069.288l-.278 1.133c-.044.183-.145.223-.335.134-1.249-.581-2.03-2.407-2.03-3.874 0-3.154 2.292-6.052 6.608-6.052 3.469 0 6.165 2.473 6.165 5.776 0 3.447-2.173 6.22-5.19 6.22-1.013 0-1.965-.525-2.291-1.148l-.623 2.378c-.226.869-.835 1.958-1.244 2.621.937.29 1.931.446 2.962.446 5.523 0 10-4.477 10-10S17.523 2 12 2z" />
+      </svg>
+    );
+  }
+  if (key.includes('linkedin')) {
+    return (
+      <svg viewBox="0 0 24 24" fill="currentColor" className={cls} aria-hidden="true">
+        <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z" />
+      </svg>
+    );
+  }
+  if (key.includes('youtube')) {
+    return (
+      <svg viewBox="0 0 24 24" fill="currentColor" className={cls} aria-hidden="true">
+        <path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31.2 31.2 0 0 0 0 12a31.2 31.2 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31.2 31.2 0 0 0 24 12a31.2 31.2 0 0 0-.5-5.8zM9.6 15.6V8.4l6.2 3.6-6.2 3.6z" />
+      </svg>
+    );
+  }
+  if (key.includes('twitter') || key === 'x') {
+    return (
+      <svg viewBox="0 0 24 24" fill="currentColor" className={cls} aria-hidden="true">
+        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+      </svg>
+    );
+  }
+
+  return <Globe className={cls} aria-hidden="true" />;
 }
 
 function AdobeToolBadge({ code }: { code: 'Ps' | 'Ai' | 'Ae' | 'Pr' }) {
@@ -122,14 +188,6 @@ export function UnifiedCameraHome() {
   const [canvasOpacity, setCanvasOpacity] = useState(1);
 
   const [copied, setCopied] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-  const [formState, setFormState] = useState({
-    name: '',
-    email: '',
-    phone: '',
-    discipline: 'Brand Identity & UI/UX',
-    message: '',
-  });
 
   useEffect(() => {
     const storyEl = storyRef.current;
@@ -285,16 +343,20 @@ export function UnifiedCameraHome() {
       }
     );
 
-    const handleResize = () => {
+    // Ignore mobile browser URL-bar height-only resizes so the 3D canvas never glitches/jumps while scrolling
+    let lastResizeW = window.innerWidth;
+    const handleResize = (force = false) => {
       const w = host.clientWidth || window.innerWidth;
       const h = host.clientHeight || window.innerHeight;
+      if (!force && w < 768 && w === lastResizeW) return;
+      lastResizeW = w;
       camera.aspect = w / h;
       const zoomScale = w < 640 ? 1.55 : w < 1024 ? 1.22 : 1.0;
       camera.zoom = 1 / zoomScale;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
     };
-    handleResize();
+    handleResize(true);
 
     // Smooth interactive parallax for both desktop mouse and mobile touch drag (non-blocking)
     let mouseX = 0;
@@ -349,21 +411,19 @@ export function UnifiedCameraHome() {
       const wDisassembly = sectionInfluence(disassemblySecRef.current, vh);
       const wContact = sectionInfluence(contactSecRef.current, vh);
 
-      // Design Direction: wait until #design actually fills the viewport (SelectedProjects out of the way!)
-      // so the user watches the FULL 0 -> 1 solid-to-wireframe morph live in open space.
+      // Design Direction: start deep studio red EARLY so white text is NEVER unreadable over beige,
+      // while delaying the wireframe morph until #design is pinned in full view!
       const designMorph = (() => {
         const el = designSecRef.current;
         if (!el) return { red: 0, wire: 0 };
         const r = el.getBoundingClientRect();
         const travel = Math.max(1, r.height - vh);
-        // localP goes 0 -> 1 strictly while #design is pinned in the viewport
         const localP = clamp01(-r.top / travel);
-        // Red background fades in smoothly as #design enters & holds until #skillset arrives
-        const redEnter = smoothstep(1 - (r.top - vh * 0.0) / (vh * 0.35));
-        const redExit = smoothstep((r.bottom - vh * 0.05) / (vh * 0.45));
+        // Red sweeps in smoothly as #design approaches top (prevents white-on-beige flash at 00:12!)
+        const redEnter = smoothstep(1 - (r.top - vh * 0.12) / (vh * 0.62));
+        const redExit = smoothstep((r.bottom - vh * 0.05) / (vh * 0.4));
         const red = clamp01(Math.min(redEnter, redExit));
-        // Wireframe morph happens right inside the pinned runway (localP: 0.08 -> 0.58)
-        // so the camera starts 100% SOLID in full view and visibly transforms to WHITE WIREFRAME!
+        // Wireframe morph happens strictly inside pinned runway (localP: 0.08 -> 0.58)
         const wireIn = smoothstep(clamp01((localP - 0.08) / 0.5));
         const wire = r.top <= 0 ? clamp01(Math.min(wireIn, redExit)) : 0;
         return { red, wire };
@@ -433,7 +493,7 @@ export function UnifiedCameraHome() {
           // HERO: Dramatic high top-down tilt sweeping down into 3/4 optical profile as you scroll
           w: wHero,
           p: isMobile
-            ? { px: 0, py: -1.28, pz: 0, rx: lerp(0.88, 0.22, pHero), ry: lerp(-0.2, -0.58, pHero), rz: lerp(0.06, -0.02, pHero), scale: 1.12, camX: 0, camY: 0.08, camZ: 8.8, wireAmount: 0, solidAlpha: 1, explode: 0 }
+            ? { px: 0, py: -0.92, pz: 0, rx: lerp(0.88, 0.22, pHero), ry: lerp(-0.2, -0.58, pHero), rz: lerp(0.06, -0.02, pHero), scale: 1.06, camX: 0, camY: 0.08, camZ: 8.8, wireAmount: 0, solidAlpha: 1, explode: 0 }
             : { px: 1.85, py: 0.04, pz: 0, rx: lerp(0.92, 0.16, pHero), ry: lerp(-0.22, -0.62, pHero), rz: lerp(0.06, -0.02, pHero), scale: 1.52, camX: 0, camY: 0.1, camZ: 8.4, wireAmount: 0, solidAlpha: 1, explode: 0 },
         },
         {
@@ -449,24 +509,24 @@ export function UnifiedCameraHome() {
           p: { px: -2.15, py: 0.0, pz: -0.3, rx: 0.08, ry: Math.PI / 2 - 0.08, rz: 0.03, scale: 1.08, camX: 0, camY: 0.1, camZ: 9.2, wireAmount: 0, solidAlpha: 1, explode: 0 },
         },
         {
-          // DESIGN DIRECTION (PINNED WIREFRAME MORPH): Live cinematic orbit revolving while transforming to CAD wireframe!
+          // DESIGN DIRECTION (PINNED WIREFRAME MORPH): Hold high on mobile so it never drops behind manifesto text on exit
           w: wDesign,
           p: isMobile
-            ? { px: 0, py: 1.48, pz: 0, rx: lerp(0.42, -0.08, designLocalP), ry: lerp(-0.82, 0.52, designLocalP), rz: lerp(0.06, -0.04, designLocalP), scale: 1.06, camX: 0, camY: 0.05, camZ: 9.0, wireAmount: 1.0, solidAlpha: 0.04, explode: 0 }
+            ? { px: 0, py: 1.62, pz: 0, rx: lerp(0.42, -0.08, designLocalP), ry: lerp(-0.82, 0.52, designLocalP), rz: lerp(0.06, -0.04, designLocalP), scale: 1.02, camX: 0, camY: 0.05, camZ: 9.0, wireAmount: 1.0, solidAlpha: 0.04, explode: 0 }
             : { px: 2.0, py: 0.05, pz: 0.1, rx: lerp(0.4, -0.1, designLocalP), ry: lerp(-0.88, 0.56, designLocalP), rz: lerp(0.07, -0.04, designLocalP), scale: 1.24, camX: 0, camY: 0.05, camZ: 8.5, wireAmount: 1.0, solidAlpha: 0.04, explode: 0 },
         },
         {
-          // SKILLSET (DARK #0D0D0B): High rear-3/4 sculptural orbit showing backplate & EVF as you scroll down
+          // SKILLSET (DARK #0D0D0B): Keep high on mobile so exit from #design never drops the wireframe into text
           w: wSkillset,
           p: isMobile
-            ? { px: 0, py: 0, pz: -0.5, rx: lerp(0.58, 0.18, pSkill), ry: lerp(2.2, 2.95, pSkill), rz: 0, scale: 0.88, camX: 0, camY: 0, camZ: 9.5, wireAmount: 0.5, solidAlpha: 0.08, explode: 0 }
+            ? { px: 0, py: 1.4, pz: -0.5, rx: lerp(0.58, 0.18, pSkill), ry: lerp(2.2, 2.95, pSkill), rz: 0, scale: 0.85, camX: 0, camY: 0, camZ: 9.5, wireAmount: 0.5, solidAlpha: 0.08, explode: 0 }
             : { px: 2.5, py: 0.0, pz: -0.3, rx: lerp(0.56, 0.14, pSkill), ry: lerp(2.15, 2.95, pSkill), rz: -0.04, scale: 1.14, camX: 0, camY: 0, camZ: 9.0, wireAmount: 0.55, solidAlpha: 0.1, explode: 0 },
         },
         {
-          // DISASSEMBLY: Sweeping isometric orbit rotating across the floating 11 exploded parts
+          // DISASSEMBLY: Centered cleanly between heading and cards on mobile
           w: wDisassembly,
           p: isMobile
-            ? { px: 0, py: 0.45, pz: 0, rx: lerp(0.52, 0.24, pDis), ry: lerp(-0.98, -0.38, pDis), rz: lerp(0.14, 0.04, pDis), scale: 0.72, camX: -0.3, camY: 0.9, camZ: 10.6, wireAmount: 0, solidAlpha: 1, explode: targetExplode }
+            ? { px: 0, py: 0.72, pz: 0, rx: lerp(0.52, 0.24, pDis), ry: lerp(-0.98, -0.38, pDis), rz: lerp(0.14, 0.04, pDis), scale: 0.64, camX: -0.25, camY: 0.9, camZ: 10.6, wireAmount: 0, solidAlpha: 1, explode: targetExplode }
             : { px: 0.0, py: 0.56, pz: 0, rx: lerp(0.48, 0.24, pDis), ry: lerp(-1.02, -0.35, pDis), rz: lerp(0.14, 0.04, pDis), scale: 1.02, camX: -0.85, camY: 1.18, camZ: 10.4, wireAmount: 0, solidAlpha: 1, explode: targetExplode },
         },
         {
@@ -632,13 +692,14 @@ export function UnifiedCameraHome() {
       rafId = requestAnimationFrame(tick);
     };
 
-    window.addEventListener('resize', handleResize);
+    const onResize = () => handleResize(false);
+    window.addEventListener('resize', onResize);
     rafId = requestAnimationFrame(tick);
 
     return () => {
       disposed = true;
       cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('resize', onResize);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerEnd);
       window.removeEventListener('pointercancel', onPointerEnd);
@@ -839,35 +900,33 @@ export function UnifiedCameraHome() {
           </div>
         </section>
 
-        {/* 2. PRACTICE & BIO (Warm stone wash #E2DFD9 stepping clearly off the Hero) */}
+        {/* 2. PRACTICE & BIO (Transparent above on mobile so camera stays crisp & un-hazed) */}
         <section
           id="about-intro"
           ref={bioSecRef}
-          className="relative flex min-h-[95svh] items-center border-t-[1.5px] border-[#CCC9C4] bg-[#E2DFD9]/72 px-6 py-24 sm:px-10 lg:px-16"
+          className="relative flex min-h-[95svh] items-center border-t-[1.5px] border-[#CCC9C4] bg-transparent px-6 py-24 sm:px-10 lg:bg-[#E2DFD9]/72 lg:px-16"
         >
           <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-12 lg:grid-cols-12">
-            <div className="bg-[#EFEEEB]/88 p-6 backdrop-blur-[4px] lg:col-span-6 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+            <div className="bg-[#EFEEEB]/95 p-6 backdrop-blur-md lg:col-span-6 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
               <span className="paren-label text-[#6B6862]">Practice &amp; Philosophy</span>
               <h2 className="mt-4 text-[clamp(2.25rem,5.2vw,4.5rem)] font-medium leading-[0.95] tracking-[-0.03em] text-[#0A0A0A]">
                 Minindu<span className="text-[var(--accent-primary)]">.</span>
               </h2>
-              <p className="mt-6 text-[clamp(1.125rem,1.8vw,1.5rem)] font-medium leading-[1.3] tracking-[-0.015em] text-[#0A0A0A]">
-                Working at the intersection of structured design and optical storytelling, crafting
-                brand systems, interfaces, and commercial photography through{' '}
-                <span className="text-[var(--accent-primary)]">Southframe</span> alongside personal
-                studies.
+              <p className="mt-5 text-[clamp(1.125rem,1.8vw,1.5rem)] font-medium leading-[1.3] tracking-[-0.015em] text-[#0A0A0A]">
+                Designer &amp; photographer crafting brands, interfaces, and commercial shoots
+                through <span className="text-[var(--accent-primary)]">Southframe</span>.
               </p>
-              <p className="mt-5 max-w-lg text-sm leading-relaxed text-[#6B6862] sm:text-base">
+              <p className="mt-3 max-w-md text-sm leading-relaxed text-[#6B6862] sm:text-base">
                 {site.extendedBio}
               </p>
 
               <div className="mt-8 flex items-center gap-5">
                 <div className="h-20 w-20 shrink-0 -rotate-[5deg] overflow-hidden bg-[#0D0D0B] shadow-[0_14px_32px_-10px_rgba(10,10,10,0.3)]">
                   <img
-                    src={MININDU_PHOTOS[3].src}
-                    alt={MININDU_PHOTOS[3].alt}
+                    src={site.authorImage || MININDU_PHOTOS[3].src}
+                    alt={site.name}
                     loading="lazy"
-                    className="h-full w-full object-cover"
+                    className="h-full w-full object-cover object-top"
                   />
                 </div>
                 <div className="text-xs text-[#6B6862]">
@@ -894,7 +953,10 @@ export function UnifiedCameraHome() {
           className="relative h-[220vh] text-white"
         >
           <div className="sticky top-0 flex h-[100svh] items-end px-6 pb-12 pt-20 sm:px-10 lg:items-center lg:py-24 lg:px-16">
-            <div className="mx-auto w-full max-w-[1440px]">
+            <div
+              className="mx-auto w-full max-w-[1440px] transition-opacity duration-200"
+              style={{ opacity: Math.max(0, Math.min(1, (redBlend - 0.15) / 0.45)) }}
+            >
               <div className="max-w-xl">
                 <span className="paren-label text-white/80">Design Direction · Systems</span>
                 <h2 className="mt-3 text-[clamp(2rem,6vw,5.25rem)] font-medium leading-[0.94] tracking-[-0.03em] text-white sm:mt-5">
@@ -943,7 +1005,7 @@ export function UnifiedCameraHome() {
             </h2>
           </div>
 
-          <div className="mx-auto mt-auto grid w-full max-w-[1440px] grid-cols-1 gap-4 pt-64 sm:grid-cols-2 lg:grid-cols-4 lg:pt-72">
+          <div className="mx-auto mt-auto grid w-full max-w-[1440px] grid-cols-1 gap-4 pt-52 sm:grid-cols-2 lg:grid-cols-4 lg:pt-72">
             {CAMERA_PARTS.map((part) => {
               const isActive = activeLayer === part.id;
               return (
@@ -1002,7 +1064,7 @@ export function UnifiedCameraHome() {
               data-cursor-invert="true"
               className="relative z-10 w-full max-w-[780px] bg-[#0D0D0B] px-6 py-10 text-white shadow-[0_24px_60px_-16px_rgba(0,0,0,0.65)] sm:px-12 sm:py-12"
             >
-              <span className="paren-label text-[#9E9991]">Leave Your Details</span>
+              <span className="paren-label text-[#9E9991]">Get In Touch</span>
               <h2 className="mt-4 text-[clamp(2.25rem,5.2vw,4.25rem)] font-medium leading-[0.95] tracking-[-0.025em] uppercase text-white">
                 Open the Frame<span className="text-[var(--accent-primary)]">.</span>
               </h2>
@@ -1033,128 +1095,78 @@ export function UnifiedCameraHome() {
                 </button>
               </div>
 
-              {submitted ? (
-                <div className="mt-10 border-t border-white/15 pt-10">
-                  <span className="paren-label text-[var(--accent-primary)]">
-                    Transmission Received
-                  </span>
-                  <h3 className="mt-3 text-2xl font-medium text-white sm:text-3xl">
-                    Thank you, {formState.name || 'friend'}.
-                  </h3>
-                  <p className="mt-2 max-w-md text-sm leading-relaxed text-[#BFBAB2]">
-                    Your inquiry regarding <strong>{formState.discipline}</strong> has been logged.
-                    Expect a reply usually the same day.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSubmitted(false);
-                      setFormState({
-                        name: '',
-                        email: '',
-                        phone: '',
-                        discipline: 'Brand Identity & UI/UX',
-                        message: '',
-                      });
-                    }}
-                    className="btn-pamidor-light mt-8"
-                  >
-                    <span>Send Another Brief</span>
-                    <ArrowRight className="pamidor-arrow h-4 w-4" />
-                  </button>
+              <div className="mt-10 border-t border-white/15 pt-8">
+                <div className="font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-[#9E9991]">
+                  Connect &amp; Socials
                 </div>
-              ) : (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    setSubmitted(true);
-                  }}
-                  className="mt-10 space-y-7"
-                >
-                  <div className="grid grid-cols-1 gap-7 sm:grid-cols-2">
-                    <div>
-                      <label htmlFor="contact-name" className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#9E9991]">
-                        Name
-                      </label>
-                      <input
-                        id="contact-name"
-                        required
-                        type="text"
-                        value={formState.name}
-                        onChange={(e) => setFormState((s) => ({ ...s, name: e.target.value }))}
-                        placeholder="Your name or studio"
-                        className="mt-2 w-full border-b border-white/25 bg-transparent pb-2.5 text-base text-white placeholder:text-white/40 focus:border-white/75 focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="contact-email" className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#9E9991]">
-                        Email
-                      </label>
-                      <input
-                        id="contact-email"
-                        required
-                        type="email"
-                        value={formState.email}
-                        onChange={(e) => setFormState((s) => ({ ...s, email: e.target.value }))}
-                        placeholder="you@domain.com"
-                        className="mt-2 w-full border-b border-white/25 bg-transparent pb-2.5 text-base text-white placeholder:text-white/40 focus:border-white/75 focus:outline-none"
-                      />
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-1 gap-7 sm:grid-cols-2">
-                    <div>
-                      <label htmlFor="contact-phone" className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#9E9991]">
-                        Phone (Optional)
-                      </label>
-                      <input
-                        id="contact-phone"
-                        type="tel"
-                        value={formState.phone}
-                        onChange={(e) => setFormState((s) => ({ ...s, phone: e.target.value }))}
-                        placeholder="+94 76 000 0000"
-                        className="mt-2 w-full border-b border-white/25 bg-transparent pb-2.5 text-base text-white placeholder:text-white/40 focus:border-white/75 focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="contact-discipline" className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#9E9991]">
-                        Reason
-                      </label>
-                      <select
-                        id="contact-discipline"
-                        value={formState.discipline}
-                        onChange={(e) => setFormState((s) => ({ ...s, discipline: e.target.value }))}
-                        className="mt-2 w-full border-b border-white/25 bg-[#0D0D0B] pb-2.5 text-base text-white focus:border-white/75 focus:outline-none"
-                      >
-                        <option value="Brand Identity & UI/UX">Design: Brand Identity &amp; UI/UX</option>
-                        <option value="Southframe Commercial Shoot">Southframe: Commercial &amp; Events</option>
-                        <option value="Minindu Vithanage Photography">Personal: Editorial &amp; Portrait</option>
-                        <option value="Combined Direction">Combined: Design + Photography</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div>
-                    <label htmlFor="contact-message" className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#9E9991]">
-                      Message
-                    </label>
-                    <textarea
-                      id="contact-message"
-                      required
-                      rows={3}
-                      value={formState.message}
-                      onChange={(e) => setFormState((s) => ({ ...s, message: e.target.value }))}
-                      placeholder="Tell me about your timeline, goals, or location..."
-                      className="mt-2 w-full resize-none border-b border-white/25 bg-transparent pb-2.5 text-base text-white placeholder:text-white/40 focus:border-white/75 focus:outline-none"
-                    />
-                  </div>
-                  <div className="flex flex-col items-start justify-between gap-4 pt-2 sm:flex-row sm:items-center">
-                    <button type="submit" className="btn-pamidor-light" data-cursor="SEND">
-                      <span>Send Details</span>
-                      <ArrowRight className="pamidor-arrow h-4 w-4" />
-                    </button>
-                    <p className="text-xs text-[#9E9991]">No spam. A real reply, usually the same day.</p>
-                  </div>
-                </form>
-              )}
+
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {site.socials.map((soc, idx) => (
+                    <a
+                      key={soc.id || soc.label}
+                      href={soc.href}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                      data-cursor="OPEN"
+                      className="group flex items-center justify-between gap-4 border border-white/15 bg-white/[0.03] px-5 py-4 transition-colors duration-200 hover:border-[var(--accent-primary)] hover:bg-white/[0.07]"
+                    >
+                      <div className="flex min-w-0 items-center gap-4">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center border border-white/15 bg-white/[0.04] text-white/80 transition-colors duration-200 group-hover:border-[var(--accent-primary)] group-hover:text-[var(--accent-primary)]">
+                          <SocialIcon id={soc.id} label={soc.label} />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[#9E9991] transition-colors group-hover:text-[var(--accent-primary)]">
+                            <span>{String(idx + 1).padStart(2, '0')}</span>
+                            <span>{soc.label}</span>
+                          </div>
+                          <div className="mt-1 truncate text-base font-medium text-white">
+                            {soc.handle}
+                          </div>
+                        </div>
+                      </div>
+                      <ArrowUpRight className="h-4 w-4 shrink-0 text-white/50 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--accent-primary)]" />
+                    </a>
+                  ))}
+
+                  {site.phone && (
+                    <a
+                      href={`tel:${site.phone.replace(/[^+\d]/g, '')}`}
+                      data-cursor="CALL"
+                      className="group flex items-center justify-between gap-4 border border-white/15 bg-white/[0.03] px-5 py-4 transition-colors duration-200 hover:border-[var(--accent-primary)] hover:bg-white/[0.07]"
+                    >
+                      <div className="flex min-w-0 items-center gap-4">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center border border-white/15 bg-white/[0.04] text-white/80 transition-colors duration-200 group-hover:border-[var(--accent-primary)] group-hover:text-[var(--accent-primary)]">
+                          <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[#9E9991] transition-colors group-hover:text-[var(--accent-primary)]">
+                            <span>{String(site.socials.length + 1).padStart(2, '0')}</span>
+                            <span>Direct Line</span>
+                          </div>
+                          <div className="mt-1 truncate text-base font-medium text-white">
+                            {site.phone}
+                          </div>
+                        </div>
+                      </div>
+                      <ArrowUpRight className="h-4 w-4 shrink-0 text-white/50 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--accent-primary)]" />
+                    </a>
+                  )}
+                </div>
+
+                <div className="mt-8 flex flex-col items-start justify-between gap-4 pt-2 sm:flex-row sm:items-center">
+                  <a
+                    href={`mailto:${site.email}`}
+                    className="btn-pamidor-light"
+                    data-cursor="EMAIL"
+                  >
+                    <span>Send an Email</span>
+                    <ArrowRight className="pamidor-arrow h-4 w-4" />
+                  </a>
+                  <p className="text-xs text-[#9E9991]">
+                    {site.location} · Reply usually the same day.
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
         </section>

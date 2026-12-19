@@ -26,6 +26,7 @@ export interface SiteSettings {
   personalPhotoName: string;
   bio: string;
   extendedBio: string;
+  authorImage: string;
   socials: SocialLinkItem[];
 }
 
@@ -78,6 +79,7 @@ const DEFAULT_DATA: PortfolioStoreData = {
     personalPhotoName: SITE_INFO.personalPhotoName,
     bio: SITE_INFO.bio,
     extendedBio: SITE_INFO.extendedBio,
+    authorImage: MININDU_PHOTOS[3]?.src || '',
     socials: SITE_INFO.socials,
   },
   albums: [

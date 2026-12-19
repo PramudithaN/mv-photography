@@ -10,7 +10,7 @@ export const SITE_INFO = {
   personalPhotoName: 'Minindu Vithanage Photography',
   bio: 'Working at the intersection of visual design and optical storytelling, Minindu Vithanage crafts brand systems, digital interfaces, commercial campaigns through Southframe, and quiet personal studies under Minindu Vithanage Photography.',
   extendedBio:
-    'Every frame, whether a digital interface grid or a 50mm low-key portrait, obeys the same discipline: tension, negative space, measured light, and mechanical precision. By keeping commercial production (Southframe) and personal editorial photography distinct, each discipline carries its own sharp point of view.',
+    'Measured light, negative space, and sharp structure across every screen and print.',
   socials: [
     { id: 'facebook', label: 'Facebook', handle: 'fb.com/mininduvithanage', href: 'https://web.facebook.com/mininduvithanage/?_rdc=1&_rdr#' },
     { id: 'behance', label: 'Behance', handle: 'behance.net/minindusathsara', href: 'https://www.behance.net/minindusathsara' },

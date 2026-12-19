@@ -39,11 +39,15 @@ export interface ExifMetadata {
 
 export interface PhotoItem {
   id: string;
+  albumId?: string;
   frameNumber: string;
   title: string;
   category: string;
   clientOrSeries: string;
+  /** High-resolution display image URL (2000px WebP for uploaded photos). */
   src: string;
+  /** Lightweight thumbnail URL (800px WebP for uploaded photos) for grids and album cards. */
+  thumbSrc?: string;
   alt: string;
   aspect: 'landscape' | 'portrait' | 'wide';
   description: string;

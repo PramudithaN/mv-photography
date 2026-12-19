@@ -9,7 +9,10 @@ export interface MoodboardItem {
   categoryLabel: string;
   tools: string;
   year: string;
+  /** High-resolution display image URL (2000px WebP for uploaded works). */
   src: string;
+  /** Lightweight thumbnail URL (800px WebP for uploaded works) for grid views. */
+  thumbSrc?: string;
   alt: string;
   aspect: 'portrait' | 'landscape' | 'square';
   notes: string;

@@ -1,6 +1,7 @@
-import { useRef, useState, type DragEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  AlertTriangle,
   ArrowRight,
   Check,
   ImagePlus,
@@ -10,17 +11,53 @@ import {
   Star,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import { usePortfolio, type SocialLinkItem } from '../context/PortfolioContext';
-import { compressImageFile } from '../utils/compressImage';
+import {
+  blobToDataUrl,
+  compressImageFile,
+  formatBytes,
+  optimizeImagePair,
+} from '../utils/compressImage';
+import { runWithConcurrency } from '../utils/uploadQueue';
 import type { DesignMoodboardCategory, MoodboardItem } from '../data/designMoodboards';
 import type { DesignCategory, DesignProject, PhotoItem, PhotographyDivision } from '../types/portfolio';
 
 type AdminTab = 'settings' | 'photography' | 'design' | 'cases';
 
+type UploadItemStatus = 'pending' | 'optimizing' | 'done' | 'error' | 'cancelled';
+
+interface UploadQueueItem {
+  id: string;
+  file: File;
+  status: UploadItemStatus;
+  originalBytes: number;
+  optimizedBytes?: number;
+  error?: string;
+}
+
+interface ConfirmAction {
+  title: string;
+  message: string;
+  confirmLabel: string;
+  /** Optional text the user must type exactly before the destructive button unlocks (e.g. "RESET"). */
+  requireText?: string;
+  onConfirm: () => void;
+}
+
 const AUTH_STORAGE_KEY = 'mv_admin_demo_auth';
 const DEMO_EMAIL = 'admin@minindu.studio';
 const DEMO_PASS = 'minindu2026';
+
+function todayIsoDate(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function extractYear(dateStr: string): string {
+  const match = /^(\d{4})/.exec(dateStr);
+  return match ? match[1] : String(new Date().getFullYear());
+}
 
 export function AdminPage() {
   const cms = usePortfolio();
@@ -37,6 +74,29 @@ export function AdminPage() {
 
   const [tab, setTab] = useState<AdminTab>('settings');
   const [toast, setToast] = useState('');
+  const [pendingConfirm, setPendingConfirm] = useState<ConfirmAction | null>(null);
+  const [confirmInput, setConfirmInput] = useState('');
+
+  const requestConfirm = (action: ConfirmAction) => {
+    setConfirmInput('');
+    setPendingConfirm(action);
+  };
+
+  useEffect(() => {
+    setSiteDraft(cms.site);
+  }, [cms.site]);
+
+  useEffect(() => {
+    if (!pendingConfirm) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPendingConfirm(null);
+        setConfirmInput('');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [pendingConfirm]);
 
   // Site settings local draft
   const [siteDraft, setSiteDraft] = useState(cms.site);
@@ -49,20 +109,23 @@ export function AdminPage() {
 
   // Photography state
   const [photoDivision, setPhotoDivision] = useState<PhotographyDivision>('southframe');
+  const [selectedAlbumId, setSelectedAlbumId] = useState<string>('');
   const [albumName, setAlbumName] = useState('');
   const [albumDesc, setAlbumDesc] = useState('');
-  const [albumYear, setAlbumYear] = useState('2026');
+  const [albumYear, setAlbumYear] = useState(todayIsoDate);
   const [photoExifCamera, setPhotoExifCamera] = useState('Sony A7 IV');
   const [photoExifLens, setPhotoExifLens] = useState('50mm f/1.4 GM');
   const [photoCategory, setPhotoCategory] = useState('Commercial');
   const [isDraggingPhoto, setIsDraggingPhoto] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadQueue, setUploadQueue] = useState<UploadQueueItem[]>([]);
+  const uploadAbortRef = useRef<AbortController | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
 
   // Design works upload state
   const [designCat, setDesignCat] = useState<DesignMoodboardCategory>('manipulations');
   const [designTools, setDesignTools] = useState('Photoshop · Illustrator');
-  const [designYear, setDesignYear] = useState('2026');
+  const [designYear, setDesignYear] = useState(todayIsoDate);
   const [isDraggingDesign, setIsDraggingDesign] = useState(false);
   const designInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -72,7 +135,7 @@ export function AdminPage() {
     title: '',
     subtitle: '',
     category: 'Brand Identity' as DesignCategory,
-    year: '2026',
+    year: todayIsoDate(),
     client: '',
     role: 'Lead Designer',
     summary: '',
@@ -137,51 +200,142 @@ export function AdminPage() {
     showToast('Social link removed.');
   };
 
+  const runPhotoQueue = async (queueItems: UploadQueueItem[]) => {
+    if (queueItems.length === 0) return;
+    const controller = new AbortController();
+    uploadAbortRef.current = controller;
+    setUploading(true);
+
+    const existingCount =
+      photoDivision === 'southframe' ? cms.southframePhotos.length : cms.mininduPhotos.length;
+    const targetAlbumId =
+      selectedAlbumId ||
+      cms.albums.find((a) => a.division === photoDivision)?.id ||
+      undefined;
+
+    let succeeded = 0;
+
+    try {
+      await runWithConcurrency(queueItems, 3, controller.signal, async (entry, idx) => {
+        setUploadQueue((prev) =>
+          prev.map((q) => (q.id === entry.id ? { ...q, status: 'optimizing', error: undefined } : q))
+        );
+
+        try {
+          const result = await optimizeImagePair(entry.file);
+          if (controller.signal.aborted) {
+            setUploadQueue((prev) =>
+              prev.map((q) => (q.id === entry.id ? { ...q, status: 'cancelled' } : q))
+            );
+            return;
+          }
+
+          const [thumbUrl, displayUrl] = await Promise.all([
+            blobToDataUrl(result.thumb.blob),
+            blobToDataUrl(result.display.blob),
+          ]);
+
+          const cleanTitle = entry.file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
+          const frameNum = String(existingCount + idx + 1).padStart(2, '0');
+          const newPhoto: PhotoItem = {
+            id: `${photoDivision}-${Date.now()}-${idx}`,
+            albumId: targetAlbumId,
+            frameNumber: `FRM ${frameNum}`,
+            title: cleanTitle.charAt(0).toUpperCase() + cleanTitle.slice(1),
+            category: photoCategory,
+            clientOrSeries:
+              photoDivision === 'southframe' ? cms.site.studioName : cms.site.personalPhotoName,
+            src: displayUrl,
+            thumbSrc: thumbUrl,
+            alt: cleanTitle,
+            aspect: result.aspect,
+            description: `Uploaded via Admin CMS to ${photoDivision === 'southframe' ? 'Southframe' : 'Personal Archive'}.`,
+            exif: {
+              camera: result.exif.camera || photoExifCamera || 'Unknown Camera',
+              lens: result.exif.lens || photoExifLens || 'Unknown Lens',
+              focalLength: result.exif.focalLength || '50mm',
+              aperture: result.exif.aperture || 'f/2.0',
+              shutter: result.exif.shutter || '1/250s',
+              iso: result.exif.iso || 'ISO 200',
+              location: cms.site.location.split('·')[0].trim(),
+              year: result.exif.year || extractYear(albumYear),
+            },
+          };
+
+          cms.addPhotos(photoDivision, [newPhoto]);
+          succeeded += 1;
+          setUploadQueue((prev) =>
+            prev.map((q) =>
+              q.id === entry.id
+                ? {
+                    ...q,
+                    status: 'done',
+                    optimizedBytes: result.thumb.bytes + result.display.bytes,
+                  }
+                : q
+            )
+          );
+        } catch (err) {
+          setUploadQueue((prev) =>
+            prev.map((q) =>
+              q.id === entry.id
+                ? {
+                    ...q,
+                    status: 'error',
+                    error: err instanceof Error ? err.message : 'Optimization failed',
+                  }
+                : q
+            )
+          );
+        }
+      });
+
+      if (controller.signal.aborted) {
+        setUploadQueue((prev) =>
+          prev.map((q) => (q.status === 'pending' ? { ...q, status: 'cancelled' } : q))
+        );
+        showToast(`Cancelled upload. ${succeeded} photo${succeeded === 1 ? '' : 's'} saved.`);
+      } else if (succeeded > 0) {
+        showToast(
+          `Optimized & uploaded ${succeeded} photo${succeeded === 1 ? '' : 's'} as dual WebP.`
+        );
+      }
+    } finally {
+      uploadAbortRef.current = null;
+      setUploading(false);
+    }
+  };
+
   const processPhotoFiles = async (files: FileList | File[]) => {
     const list = Array.from(files).filter((f) => f.type.startsWith('image/'));
     if (list.length === 0) return;
-    setUploading(true);
-    try {
-      const existingCount =
-        photoDivision === 'southframe' ? cms.southframePhotos.length : cms.mininduPhotos.length;
-      const uploaded: PhotoItem[] = [];
 
-      for (let i = 0; i < list.length; i++) {
-        const file = list[i];
-        const dataUrl = await compressImageFile(file, 1280, 0.8);
-        const cleanTitle = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
-        const frameNum = String(existingCount + i + 1).padStart(2, '0');
-        uploaded.push({
-          id: `${photoDivision}-${Date.now()}-${i}`,
-          frameNumber: `FRM ${frameNum}`,
-          title: cleanTitle.charAt(0).toUpperCase() + cleanTitle.slice(1),
-          category: photoCategory,
-          clientOrSeries:
-            photoDivision === 'southframe' ? cms.site.studioName : cms.site.personalPhotoName,
-          src: dataUrl,
-          alt: cleanTitle,
-          aspect: photoDivision === 'southframe' ? 'landscape' : 'portrait',
-          description: `Uploaded via Admin CMS to ${photoDivision === 'southframe' ? 'Southframe' : 'Personal Archive'}.`,
-          exif: {
-            camera: photoExifCamera || 'Sony A7 IV',
-            lens: photoExifLens || '50mm f/1.4 GM',
-            focalLength: '50mm',
-            aperture: 'f/2.0',
-            shutter: '1/250s',
-            iso: 'ISO 200',
-            location: cms.site.location.split('·')[0].trim(),
-            year: albumYear,
-          },
-        });
-      }
+    const batch: UploadQueueItem[] = list.map((file, i) => ({
+      id: `q-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+      file,
+      status: 'pending',
+      originalBytes: file.size,
+    }));
 
-      cms.addPhotos(photoDivision, uploaded);
-      showToast(`Uploaded ${uploaded.length} photo${uploaded.length > 1 ? 's' : ''} (compressed).`);
-    } catch {
-      showToast('Some images could not be processed.');
-    } finally {
-      setUploading(false);
-    }
+    setUploadQueue(batch);
+    await runPhotoQueue(batch);
+  };
+
+  const handleCancelUpload = () => {
+    uploadAbortRef.current?.abort();
+  };
+
+  const handleRetryFailed = () => {
+    const retryItems = uploadQueue.filter((q) => q.status === 'error' || q.status === 'cancelled');
+    if (retryItems.length === 0) return;
+    setUploadQueue((prev) =>
+      prev.map((q) =>
+        q.status === 'error' || q.status === 'cancelled'
+          ? { ...q, status: 'pending', error: undefined }
+          : q
+      )
+    );
+    void runPhotoQueue(retryItems);
   };
 
   const processDesignFiles = async (files: FileList | File[]) => {
@@ -197,9 +351,13 @@ export function AdminPage() {
             : 'Logo & Identity';
       const uploaded: MoodboardItem[] = [];
 
-      for (let i = 0; i < list.length; i++) {
-        const file = list[i];
-        const dataUrl = await compressImageFile(file, 1280, 0.82);
+      const controller = new AbortController();
+      await runWithConcurrency(list, 3, controller.signal, async (file, i) => {
+        const result = await optimizeImagePair(file);
+        const [thumbUrl, displayUrl] = await Promise.all([
+          blobToDataUrl(result.thumb.blob),
+          blobToDataUrl(result.display.blob),
+        ]);
         const cleanTitle = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
         uploaded.push({
           id: `${designCat}-${Date.now()}-${i}`,
@@ -207,17 +365,18 @@ export function AdminPage() {
           category: designCat,
           categoryLabel: catLabel,
           tools: designTools || 'Photoshop',
-          year: designYear || '2026',
-          src: dataUrl,
+          year: extractYear(designYear),
+          src: displayUrl,
+          thumbSrc: thumbUrl,
           alt: cleanTitle,
           aspect: designCat === 'flyers' ? 'portrait' : designCat === 'logos' ? 'square' : 'landscape',
           notes: `Uploaded to ${catLabel} via Admin Console.`,
           swatches: ['#0A0A0A', '#D12424', '#EFEEEB'],
         });
-      }
+      });
 
       cms.addMoodboardItems(uploaded);
-      showToast(`Added ${uploaded.length} design work${uploaded.length > 1 ? 's' : ''}.`);
+      showToast(`Added ${uploaded.length} optimized WebP design work${uploaded.length > 1 ? 's' : ''}.`);
     } catch {
       showToast('Failed to process design upload.');
     } finally {
@@ -232,7 +391,7 @@ export function AdminPage() {
       division: photoDivision,
       name: albumName.trim(),
       description: albumDesc.trim() || 'Curated album collection.',
-      year: albumYear,
+      year: extractYear(albumYear),
     });
     setAlbumName('');
     setAlbumDesc('');
@@ -269,7 +428,7 @@ export function AdminPage() {
       title: caseDraft.title.trim(),
       subtitle: caseDraft.subtitle.trim() || 'Visual Identity & Direction',
       category: (caseDraft.category.trim() || 'Brand Identity') as DesignCategory,
-      year: caseDraft.year.trim() || '2026',
+      year: extractYear(caseDraft.year),
       client: caseDraft.client.trim() || 'Private Commission',
       role: caseDraft.role.trim() || 'Lead Designer',
       deliverables: ['Visual Direction', 'Design System', 'Production'],
@@ -280,7 +439,7 @@ export function AdminPage() {
       outcome: 'Delivered ready for both print and digital deployment.',
       metrics: [
         { label: 'Scope', value: 'Full Direction' },
-        { label: 'Year', value: caseDraft.year || '2026' },
+        { label: 'Year', value: extractYear(caseDraft.year) },
         { label: 'Status', value: 'Published' },
       ],
       plates: cover ? [{ src: cover, caption: `FIG 01: ${caseDraft.title.trim()}`, aspect: 'wide' }] : [],
@@ -291,7 +450,7 @@ export function AdminPage() {
       title: '',
       subtitle: '',
       category: 'Brand Identity' as DesignCategory,
-      year: '2026',
+      year: todayIsoDate(),
       client: '',
       role: 'Lead Designer',
       summary: '',
@@ -382,12 +541,20 @@ export function AdminPage() {
             </Link>
             <button
               type="button"
-              onClick={() => {
-                cms.resetAllData();
-                setSiteDraft(cms.site);
-                showToast('Demo data reset to defaults.');
-              }}
-              className="inline-flex items-center gap-1.5 border border-[#B8B5B0] px-3.5 py-2 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[#6B6862] transition-colors hover:border-[#0A0A0A] hover:text-[#0A0A0A]"
+              onClick={() =>
+                requestConfirm({
+                  title: 'Reset All Studio Data?',
+                  message:
+                    'This will permanently clear all local edits, uploaded photos, albums, design works, and custom case studies, restoring the original default portfolio content.',
+                  confirmLabel: 'Reset Everything',
+                  requireText: 'RESET',
+                  onConfirm: () => {
+                    cms.resetAllData();
+                    showToast('Studio data reset to defaults.');
+                  },
+                })
+              }
+              className="inline-flex items-center gap-1.5 border border-[#B8B5B0] px-3.5 py-2 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[#6B6862] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Reset
@@ -444,6 +611,49 @@ export function AdminPage() {
               className="space-y-6 border-[1.5px] border-[#CCC9C4] bg-[#FFFFFF] p-6 sm:p-8 lg:col-span-7"
             >
               <h2 className="text-xl font-medium tracking-[-0.015em]">Studio Identity &amp; Contact</h2>
+
+              {/* Author Portrait Upload (displays in About / Practice & Philosophy section) */}
+              <div className="flex flex-wrap items-center gap-5 border-b border-[#CCC9C4] pb-6">
+                <div className="h-20 w-20 shrink-0 overflow-hidden border border-[#CCC9C4] bg-[#0D0D0B]">
+                  {siteDraft.authorImage ? (
+                    <img
+                      src={siteDraft.authorImage}
+                      alt={siteDraft.name}
+                      className="h-full w-full object-cover object-top"
+                    />
+                  ) : null}
+                </div>
+                <div className="space-y-2">
+                  <div className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                    Author Portrait (About Section)
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 border border-[#0A0A0A] bg-[#0A0A0A] px-3.5 py-2 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-white transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)]">
+                      <Upload className="h-3.5 w-3.5" />
+                      <span>Upload Photo</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          try {
+                            const dataUrl = await compressImageFile(file, 960, 0.84);
+                            setSiteDraft((prev) => ({ ...prev, authorImage: dataUrl }));
+                            cms.updateSite({ authorImage: dataUrl });
+                            showToast('Author portrait updated live.');
+                          } catch {
+                            showToast('Could not read portrait image.');
+                          }
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                    <span className="text-xs text-[#6B6862]">Shown in Practice &amp; Philosophy</span>
+                  </div>
+                </div>
+              </div>
 
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div>
@@ -546,7 +756,14 @@ export function AdminPage() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => handleDeleteSocial(idx)}
+                      onClick={() =>
+                        requestConfirm({
+                          title: `Remove ${soc.label}?`,
+                          message: `Remove "${soc.handle}" from your portfolio socials and contact section?`,
+                          confirmLabel: 'Remove Link',
+                          onConfirm: () => handleDeleteSocial(idx),
+                        })
+                      }
                       aria-label={`Remove ${soc.label}`}
                       className="p-2 text-[#6B6862] transition-colors hover:text-[var(--accent-primary)]"
                     >
@@ -614,7 +831,23 @@ export function AdminPage() {
               {/* Bulk Drag & Drop Uploader */}
               <div className="space-y-4 border-[1.5px] border-[#CCC9C4] bg-[#FFFFFF] p-6 lg:col-span-7">
                 <h2 className="text-xl font-medium">Bulk Photo Upload</h2>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <select
+                    value={selectedAlbumId || divisionAlbums[0]?.id || ''}
+                    onChange={(e) => setSelectedAlbumId(e.target.value)}
+                    aria-label="Target album"
+                    className="border border-[#CCC9C4] bg-[#FFFFFF] px-3 py-2 text-xs focus:border-[#0A0A0A] focus:outline-none"
+                  >
+                    {divisionAlbums.length === 0 ? (
+                      <option value="">No album (unassigned)</option>
+                    ) : (
+                      divisionAlbums.map((alb) => (
+                        <option key={alb.id} value={alb.id}>
+                          {alb.name}
+                        </option>
+                      ))
+                    )}
+                  </select>
                   <input
                     type="text"
                     placeholder="Category"
@@ -624,14 +857,14 @@ export function AdminPage() {
                   />
                   <input
                     type="text"
-                    placeholder="Camera (optional)"
+                    placeholder="Camera fallback (optional)"
                     value={photoExifCamera}
                     onChange={(e) => setPhotoExifCamera(e.target.value)}
                     className="border border-[#CCC9C4] px-3 py-2 text-xs focus:border-[#0A0A0A] focus:outline-none"
                   />
                   <input
                     type="text"
-                    placeholder="Lens (optional)"
+                    placeholder="Lens fallback (optional)"
                     value={photoExifLens}
                     onChange={(e) => setPhotoExifLens(e.target.value)}
                     className="border border-[#CCC9C4] px-3 py-2 text-xs focus:border-[#0A0A0A] focus:outline-none"
@@ -663,7 +896,7 @@ export function AdminPage() {
                     {uploading ? 'Compressing & saving...' : 'Drag & drop multiple photos here'}
                   </p>
                   <p className="mt-1 text-xs text-[#6B6862]">
-                    or click to select files (auto-compressed client-side)
+                    Auto-generates 800px thumb + 2000px display WebP &amp; preserves camera EXIF
                   </p>
                   <input
                     ref={photoInputRef}
@@ -679,6 +912,96 @@ export function AdminPage() {
                     }}
                   />
                 </div>
+
+                {uploadQueue.length > 0 && (() => {
+                  const totalCount = uploadQueue.length;
+                  const doneCount = uploadQueue.filter((q) => q.status === 'done').length;
+                  const failedCount = uploadQueue.filter(
+                    (q) => q.status === 'error' || q.status === 'cancelled'
+                  ).length;
+                  const originalTotal = uploadQueue.reduce((sum, q) => sum + q.originalBytes, 0);
+                  const optimizedTotal = uploadQueue.reduce(
+                    (sum, q) => sum + (q.optimizedBytes ?? 0),
+                    0
+                  );
+                  const pct = Math.round(((doneCount + failedCount) / totalCount) * 100);
+
+                  return (
+                    <div className="space-y-2.5 border border-[#CCC9C4] bg-[#EFEEEB]/50 p-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#0A0A0A]">
+                          Queue: {doneCount} / {totalCount} done
+                          {failedCount > 0 ? ` · ${failedCount} failed` : ''}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          {optimizedTotal > 0 && (
+                            <span className="font-archivo text-[10px] text-[#6B6862]">
+                              {formatBytes(originalTotal)} → {formatBytes(optimizedTotal)}
+                            </span>
+                          )}
+                          {uploading ? (
+                            <button
+                              type="button"
+                              onClick={handleCancelUpload}
+                              className="inline-flex items-center gap-1 border border-[#B8B5B0] bg-[#FFFFFF] px-2 py-1 font-archivo text-[10px] uppercase text-[#0A0A0A] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
+                            >
+                              <X className="h-3 w-3" />
+                              Cancel
+                            </button>
+                          ) : (
+                            <>
+                              {failedCount > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={handleRetryFailed}
+                                  className="inline-flex items-center gap-1 border border-[#0A0A0A] bg-[#0A0A0A] px-2 py-1 font-archivo text-[10px] uppercase text-white hover:bg-[var(--accent-primary)] hover:border-[var(--accent-primary)]"
+                                >
+                                  <RotateCcw className="h-3 w-3" />
+                                  Retry Failed
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => setUploadQueue([])}
+                                className="px-1.5 py-1 font-archivo text-[10px] uppercase text-[#6B6862] hover:text-[#0A0A0A]"
+                              >
+                                Clear
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden bg-[#CCC9C4]">
+                        <div
+                          className="h-full bg-[var(--accent-primary)] transition-all duration-300"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                      <div className="max-h-36 space-y-1 overflow-y-auto pr-1 text-[11px]">
+                        {uploadQueue.map((item) => (
+                          <div key={item.id} className="flex items-center justify-between gap-2">
+                            <span className="truncate text-[#0A0A0A]">{item.file.name}</span>
+                            <span
+                              className={`shrink-0 font-archivo text-[10px] uppercase ${
+                                item.status === 'done'
+                                  ? 'text-emerald-700'
+                                  : item.status === 'error' || item.status === 'cancelled'
+                                    ? 'text-[var(--accent-primary)]'
+                                    : 'text-[#6B6862]'
+                              }`}
+                            >
+                              {item.status === 'done' && item.optimizedBytes
+                                ? `${formatBytes(item.optimizedBytes)}`
+                                : item.status === 'optimizing'
+                                  ? 'WebP...'
+                                  : item.status}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Albums Manager */}
@@ -701,10 +1024,11 @@ export function AdminPage() {
                       className="flex-1 border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
                     />
                     <input
-                      type="text"
+                      type="date"
+                      aria-label="Album date"
                       value={albumYear}
                       onChange={(e) => setAlbumYear(e.target.value)}
-                      className="w-20 border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                      className="w-40 shrink-0 border border-[#CCC9C4] bg-[#FFFFFF] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
                     />
                   </div>
                   <button type="submit" className="btn-pamidor-dark w-full !py-2 !text-xs">
@@ -724,7 +1048,19 @@ export function AdminPage() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => cms.deleteAlbum(alb.id)}
+                        onClick={() =>
+                          requestConfirm({
+                            title: `Delete album "${alb.name}"?`,
+                            message:
+                              'This removes the album entry. Photos inside will remain in the gallery as unassigned.',
+                            confirmLabel: 'Delete Album',
+                            onConfirm: () => {
+                              cms.deleteAlbum(alb.id);
+                              showToast('Album deleted.');
+                            },
+                          })
+                        }
+                        aria-label={`Delete album ${alb.name}`}
                         className="p-1.5 text-[#6B6862] hover:text-[var(--accent-primary)]"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -745,7 +1081,13 @@ export function AdminPage() {
                     className="group relative overflow-hidden border border-[#CCC9C4] bg-[#FFFFFF]"
                   >
                     <div className="aspect-[4/3] w-full overflow-hidden bg-[#0D0D0B]">
-                      <img src={photo.src} alt={photo.alt} className="h-full w-full object-cover" />
+                      <img
+                        src={photo.thumbSrc || photo.src}
+                        alt={photo.alt}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-full w-full object-cover"
+                      />
                     </div>
                     <div className="flex items-center justify-between gap-2 p-2.5">
                       <div className="min-w-0">
@@ -772,11 +1114,20 @@ export function AdminPage() {
                         )}
                         <button
                           type="button"
-                          onClick={() => {
-                            cms.deletePhoto(photoDivision, photo.id);
-                            showToast('Photo removed.');
-                          }}
+                          onClick={() =>
+                            requestConfirm({
+                              title: `Delete photo "${photo.title}"?`,
+                              message:
+                                'This permanently removes the photo from the gallery.',
+                              confirmLabel: 'Delete Photo',
+                              onConfirm: () => {
+                                cms.deletePhoto(photoDivision, photo.id);
+                                showToast('Photo removed.');
+                              },
+                            })
+                          }
                           title="Delete photo"
+                          aria-label={`Delete photo ${photo.title}`}
                           className="p-1.5 text-[#6B6862] hover:text-[var(--accent-primary)]"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -813,11 +1164,11 @@ export function AdminPage() {
                   className="border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
                 />
                 <input
-                  type="text"
-                  placeholder="Year"
+                  type="date"
+                  aria-label="Design work date"
                   value={designYear}
                   onChange={(e) => setDesignYear(e.target.value)}
-                  className="border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                  className="border border-[#CCC9C4] bg-[#FFFFFF] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
                 />
               </div>
 
@@ -865,7 +1216,13 @@ export function AdminPage() {
               {cms.designMoodboards.map((item) => (
                 <div key={item.id} className="border border-[#CCC9C4] bg-[#FFFFFF]">
                   <div className="aspect-square overflow-hidden bg-[#0D0D0B]">
-                    <img src={item.src} alt={item.alt} className="h-full w-full object-cover" />
+                    <img
+                      src={item.thumbSrc || item.src}
+                      alt={item.alt}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover"
+                    />
                   </div>
                   <div className="flex items-center justify-between gap-2 p-2.5">
                     <div className="min-w-0">
@@ -876,10 +1233,18 @@ export function AdminPage() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => {
-                        cms.deleteMoodboardItem(item.id);
-                        showToast('Design item removed.');
-                      }}
+                      onClick={() =>
+                        requestConfirm({
+                          title: `Delete "${item.title}"?`,
+                          message: `Remove this ${item.categoryLabel.toLowerCase()} item from your Design Works archive?`,
+                          confirmLabel: 'Delete Item',
+                          onConfirm: () => {
+                            cms.deleteMoodboardItem(item.id);
+                            showToast('Design item removed.');
+                          },
+                        })
+                      }
+                      aria-label={`Delete ${item.title}`}
                       className="p-1.5 text-[#6B6862] hover:text-[var(--accent-primary)]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -923,11 +1288,11 @@ export function AdminPage() {
                   className="border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
                 />
                 <input
-                  type="text"
-                  placeholder="Year"
+                  type="date"
+                  aria-label="Case study date"
                   value={caseDraft.year}
                   onChange={(e) => setCaseDraft({ ...caseDraft, year: e.target.value })}
-                  className="border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                  className="border border-[#CCC9C4] bg-[#FFFFFF] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
                 />
               </div>
               <textarea
@@ -986,10 +1351,19 @@ export function AdminPage() {
                     </Link>
                     <button
                       type="button"
-                      onClick={() => {
-                        cms.deleteDesignProject(proj.slug);
-                        showToast('Case study deleted.');
-                      }}
+                      onClick={() =>
+                        requestConfirm({
+                          title: `Delete case study "${proj.title}"?`,
+                          message:
+                            'This permanently removes the case study and its page from your portfolio.',
+                          confirmLabel: 'Delete Case Study',
+                          onConfirm: () => {
+                            cms.deleteDesignProject(proj.slug);
+                            showToast('Case study deleted.');
+                          },
+                        })
+                      }
+                      aria-label={`Delete case study ${proj.title}`}
                       className="p-2 text-[#6B6862] hover:text-[var(--accent-primary)]"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -1001,6 +1375,99 @@ export function AdminPage() {
           </div>
         )}
       </div>
+
+      {/* Safeguard Confirmation Modal for Reset & Delete Actions */}
+      {pendingConfirm && (() => {
+        const requiresText = Boolean(pendingConfirm.requireText);
+        const canConfirm =
+          !requiresText ||
+          confirmInput.trim().toUpperCase() === pendingConfirm.requireText?.toUpperCase();
+
+        return (
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="confirm-modal-title"
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
+            onClick={() => {
+              setPendingConfirm(null);
+              setConfirmInput('');
+            }}
+          >
+            <div
+              className="w-full max-w-md border-[1.5px] border-[#0A0A0A] bg-[#FFFFFF] p-6 text-[#0A0A0A] shadow-2xl sm:p-8"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start gap-3">
+                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center bg-[var(--accent-tint)] text-[var(--accent-primary)]">
+                  <AlertTriangle className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <span className="font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-[var(--accent-primary)]">
+                    Confirm Action
+                  </span>
+                  <h2
+                    id="confirm-modal-title"
+                    className="mt-1 text-xl font-medium tracking-[-0.02em] text-[#0A0A0A]"
+                  >
+                    {pendingConfirm.title}
+                  </h2>
+                </div>
+              </div>
+
+              <p className="mt-4 text-sm leading-relaxed text-[#6B6862]">
+                {pendingConfirm.message}
+              </p>
+
+              {requiresText && (
+                <div className="mt-5">
+                  <label
+                    htmlFor="confirm-reset-input"
+                    className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]"
+                  >
+                    Type <strong className="text-[#0A0A0A]">{pendingConfirm.requireText}</strong> to confirm
+                  </label>
+                  <input
+                    id="confirm-reset-input"
+                    type="text"
+                    autoFocus
+                    value={confirmInput}
+                    onChange={(e) => setConfirmInput(e.target.value)}
+                    placeholder={pendingConfirm.requireText}
+                    className="mt-1.5 w-full border border-[#B8B5B0] px-3 py-2 font-archivo text-sm uppercase tracking-[0.08em] focus:border-[var(--accent-primary)] focus:outline-none"
+                  />
+                </div>
+              )}
+
+              <div className="mt-7 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingConfirm(null);
+                    setConfirmInput('');
+                  }}
+                  className="border border-[#B8B5B0] bg-transparent px-4 py-2.5 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[#0A0A0A] transition-colors hover:border-[#0A0A0A]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={!canConfirm}
+                  onClick={() => {
+                    const action = pendingConfirm.onConfirm;
+                    setPendingConfirm(null);
+                    setConfirmInput('');
+                    action();
+                  }}
+                  className="border border-[var(--accent-primary)] bg-[var(--accent-primary)] px-4 py-2.5 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {pendingConfirm.confirmLabel}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </main>
   );
 }
