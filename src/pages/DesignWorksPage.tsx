@@ -2,12 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react';
 import {
-  DESIGN_MOODBOARD_ITEMS,
   MOODBOARD_GROUPS,
   type DesignMoodboardCategory,
   type MoodboardItem,
 } from '../data/designMoodboards';
-import { DESIGN_PROJECTS } from '../data/design';
+import { usePortfolio } from '../context/PortfolioContext';
 
 type FilterTab = 'all' | DesignMoodboardCategory;
 
@@ -19,6 +18,7 @@ const FILTER_TABS: Array<{ id: FilterTab; label: string }> = [
 ];
 
 export function DesignWorksPage() {
+  const { designMoodboards, designProjects } = usePortfolio();
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const touchStartXRef = useRef<number | null>(null);
@@ -30,8 +30,8 @@ export function DesignWorksPage() {
 
   const visibleItems =
     activeTab === 'all'
-      ? DESIGN_MOODBOARD_ITEMS
-      : DESIGN_MOODBOARD_ITEMS.filter((item) => item.category === activeTab);
+      ? designMoodboards
+      : designMoodboards.filter((item) => item.category === activeTab);
 
   const selectedIndex = selectedId ? visibleItems.findIndex((i) => i.id === selectedId) : -1;
   const selectedItem: MoodboardItem | null =
@@ -131,7 +131,7 @@ export function DesignWorksPage() {
       {/* Organized Full-Width Moodboard Sections (No crooked Polaroids, zero clutter) */}
       <div className="space-y-20">
         {visibleGroups.map((group) => {
-          const items = DESIGN_MOODBOARD_ITEMS.filter((i) => i.category === group.id);
+          const items = designMoodboards.filter((i) => i.category === group.id);
           const aspectClass = aspectClassFor(group.id);
 
           return (
@@ -244,7 +244,7 @@ export function DesignWorksPage() {
         </div>
 
         <div className="divide-y-[1.5px] divide-[#CCC9C4] border-b-[1.5px] border-[#CCC9C4]">
-          {DESIGN_PROJECTS.map((project) => (
+          {designProjects.map((project) => (
             <Link
               key={project.slug}
               to={`/design/${project.slug}`}

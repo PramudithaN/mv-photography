@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { animate, stagger } from 'animejs';
-import { ArrowLeft, ArrowUpRight, Maximize2 } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, FolderOpen, Grid3X3, Maximize2 } from 'lucide-react';
 import type { PhotoItem, PhotographyDivision } from '../../types/portfolio';
+import { usePortfolio } from '../../context/PortfolioContext';
 import { ExifLightbox } from './ExifLightbox';
 
 interface PhotoGalleryViewProps {
@@ -28,9 +29,13 @@ export function PhotoGalleryView({
   photos,
   siblingLink,
 }: PhotoGalleryViewProps) {
+  const { albums } = usePortfolio();
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const [viewMode, setViewMode] = useState<'grid' | 'albums'>('grid');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const gridRef = useRef<HTMLDivElement | null>(null);
+
+  const divisionAlbums = albums.filter((a) => a.division === division);
 
   const filtered =
     selectedCategory === 'All'
@@ -209,8 +214,97 @@ export function PhotoGalleryView({
         )}
       </section>
 
-      {/* Seamless Edge-to-Edge Full-Width Photo Wall (Southframe & Minindu Photography) */}
-      <section className="relative z-10 w-full pt-8">
+      {/* Category Filter + Grid / Albums View Switcher Bar */}
+      <div className="relative z-10 mx-auto max-w-[1440px] px-6 pb-2 sm:px-10 lg:px-16">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t-[1.5px] border-[#CCC9C4] pt-5">
+          <span className="font-archivo text-[11px] font-medium tracking-[0.1em] uppercase text-[var(--accent-primary)]">
+            {viewMode === 'albums'
+              ? `${divisionAlbums.length} Album${divisionAlbums.length === 1 ? '' : 's'}`
+              : `${filtered.length} Frame${filtered.length === 1 ? '' : 's'}`}
+          </span>
+
+          <div className="inline-flex border border-[#0A0A0A]">
+            <button
+              type="button"
+              onClick={() => setViewMode('grid')}
+              data-cursor="GRID"
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 font-archivo text-[10px] font-medium tracking-[0.1em] uppercase transition-colors ${
+                viewMode === 'grid'
+                  ? 'bg-[#D12424] text-white'
+                  : 'bg-transparent text-[#0A0A0A] hover:bg-[#0A0A0A]/5'
+              }`}
+            >
+              <Grid3X3 className="h-3.5 w-3.5" />
+              Grid
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('albums')}
+              data-cursor="ALBUMS"
+              className={`inline-flex items-center gap-1.5 border-l border-[#0A0A0A] px-3.5 py-2 font-archivo text-[10px] font-medium tracking-[0.1em] uppercase transition-colors ${
+                viewMode === 'albums'
+                  ? 'bg-[#D12424] text-white'
+                  : 'bg-transparent text-[#0A0A0A] hover:bg-[#0A0A0A]/5'
+              }`}
+            >
+              <FolderOpen className="h-3.5 w-3.5" />
+              Albums
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Seamless Edge-to-Edge Full-Width Photo Wall OR Editorial Albums View */}
+      <section className="relative z-10 w-full pt-6">
+        {viewMode === 'albums' ? (
+          <div className="mx-auto max-w-[1440px] px-6 sm:px-10 lg:px-16">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {divisionAlbums.map((album, idx) => {
+                const coverPhoto =
+                  photos.find((p) => p.id === album.coverPhotoId) || photos[idx % Math.max(1, photos.length)];
+                return (
+                  <button
+                    key={album.id}
+                    type="button"
+                    onClick={() => setViewMode('grid')}
+                    data-cursor="OPEN"
+                    className="group flex flex-col border-[1.5px] border-[#0A0A0A] bg-[#FFFFFF] text-left transition-all duration-300 hover:-translate-y-1 hover:border-[#D12424] hover:shadow-[0_18px_36px_-12px_rgba(209,36,36,0.28)]"
+                  >
+                    <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#0D0D0B]">
+                      {coverPhoto && (
+                        <img
+                          src={coverPhoto.src}
+                          alt={album.name}
+                          loading="lazy"
+                          className="h-full w-full object-cover object-top transition-transform duration-700 group-hover:scale-105"
+                        />
+                      )}
+                      <span className="absolute left-3 top-3 bg-[#D12424] px-2.5 py-1 font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-white">
+                        {String(idx + 1).padStart(2, '0')} · {album.year}
+                      </span>
+                    </div>
+                    <div className="flex flex-1 flex-col justify-between p-5">
+                      <div>
+                        <h3 className="text-xl font-medium tracking-[-0.02em] text-[#0A0A0A] transition-colors group-hover:text-[#D12424]">
+                          {album.name}
+                        </h3>
+                        <p className="mt-1.5 text-sm leading-relaxed text-[#6B6862]">
+                          {album.description}
+                        </p>
+                      </div>
+                      <div className="mt-5 flex items-center justify-between border-t border-[#CCC9C4] pt-3 font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[#0A0A0A]">
+                        <span>{photos.length} Frames</span>
+                        <span className="inline-flex items-center gap-1 text-[#D12424]">
+                          Open Album <ArrowUpRight className="h-3.5 w-3.5" />
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
         <div ref={gridRef} className="grid w-full grid-cols-1 gap-0 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((photo, realIdx) => (
             <article
@@ -236,10 +330,10 @@ export function PhotoGalleryView({
                   className="h-full w-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-[1.04]"
                 />
               </div>
-              <div className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/70 via-transparent to-transparent p-5 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+              <div className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/75 via-transparent to-transparent p-5 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
                 <div className="flex items-end justify-between gap-3 text-white">
                   <div className="min-w-0">
-                    <div className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-white/75">
+                    <div className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#FF6B6B]">
                       {photo.frameNumber} · {isSouthframe ? photo.clientOrSeries : photo.category}
                     </div>
                     <h3 className="mt-1 truncate text-base font-medium leading-tight">
@@ -252,6 +346,7 @@ export function PhotoGalleryView({
             </article>
           ))}
         </div>
+        )}
 
         <div className="mx-auto max-w-[1440px] px-6 sm:px-10 lg:px-16">
           <div className="pt-8 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
@@ -266,18 +361,22 @@ export function PhotoGalleryView({
             )}
           </div>
 
-          {/* Cross-Division Banner */}
-          <div className="mt-12 flex flex-col items-start justify-between gap-6 border-[1.5px] border-[#CCC9C4] bg-[#EFEEEB] p-8 sm:flex-row sm:items-center">
+          {/* Bold Dark + Crimson Cross-Division Banner */}
+          <div className="mt-12 flex flex-col items-start justify-between gap-6 border-l-4 border-[#D12424] bg-[#0D0D0B] p-8 text-white sm:flex-row sm:items-center">
             <div>
-              <span className="paren-label text-[var(--accent-primary)]">
+              <span className="font-archivo text-[10px] font-medium tracking-[0.14em] uppercase text-[#D12424]">
                 Companion Photography Division
               </span>
-              <h3 className="mt-2 text-2xl font-medium tracking-[-0.02em] text-[var(--text-primary)]">
+              <h3 className="mt-2 text-2xl font-medium tracking-[-0.02em] text-white">
                 {siblingLink.name}
               </h3>
-              <p className="mt-1 text-sm text-[var(--text-secondary)]">{siblingLink.label}</p>
+              <p className="mt-1 text-sm text-[#BFBAB2]">{siblingLink.label}</p>
             </div>
-            <Link to={siblingLink.to} data-cursor="OPEN" className="btn-pamidor-dark">
+            <Link
+              to={siblingLink.to}
+              data-cursor="OPEN"
+              className="inline-flex items-center gap-2 border border-[#D12424] bg-[#D12424] px-5 py-3 font-archivo text-[11px] font-medium tracking-[0.1em] uppercase text-white transition-colors hover:bg-white hover:border-white hover:text-[#0A0A0A]"
+            >
               <span>Visit Division</span>
               <ArrowUpRight className="h-4 w-4" />
             </Link>

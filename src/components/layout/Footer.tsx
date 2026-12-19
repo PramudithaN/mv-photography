@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom';
-import { SITE_INFO } from '../../data/site';
+import { usePortfolio } from '../../context/PortfolioContext';
 import { SocialIcon } from '../ui/SocialIcon';
 
 export function Footer() {
+  const { site } = usePortfolio();
   const year = new Date().getFullYear();
 
   return (
@@ -20,7 +21,7 @@ export function Footer() {
             className="block select-none whitespace-nowrap text-[clamp(2rem,8.8vw,8.25rem)] font-medium leading-[0.88] tracking-[-0.04em] uppercase text-white transition-colors duration-300 hover:text-[var(--accent-primary)]"
             data-cursor="HOME"
           >
-            MININDU.STUDIO<sup className="ml-1 align-top text-[0.26em] font-normal">®</sup>
+            {site.brandWordmark}<sup className="ml-1 align-top text-[0.26em] font-normal">®</sup>
           </Link>
         </div>
 
@@ -32,15 +33,15 @@ export function Footer() {
 
           <div className="flex flex-col items-start gap-5 lg:items-end">
             <a
-              href={`mailto:${SITE_INFO.email}`}
+              href={`mailto:${site.email}`}
               className="border-b border-white/25 pb-0.5 font-archivo text-xs font-medium tracking-[0.08em] uppercase text-white transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] sm:text-sm"
             >
-              {SITE_INFO.email}
+              {site.email}
             </a>
 
             {/* Social Icons */}
             <div className="flex flex-wrap items-center gap-4">
-              {SITE_INFO.socials.map((social) => (
+              {site.socials.map((social) => (
                 <a
                   key={social.id}
                   href={social.href}
@@ -77,8 +78,8 @@ export function Footer() {
 
         {/* Bottom Legal Bar */}
         <div className="mt-14 flex flex-col items-start justify-between gap-3 border-t border-white/10 pt-6 font-archivo text-[11px] tracking-[0.05em] text-[#9E9991] sm:flex-row sm:items-center">
-          <span>© {year} Minindu Vithanage · Southframe. All rights reserved.</span>
-          <span className="uppercase">Galle &amp; Colombo, Sri Lanka · Available Worldwide</span>
+          <span>© {year} {site.name} · {site.studioName}. All rights reserved.</span>
+          <span className="uppercase">{site.location}</span>
         </div>
       </div>
     </footer>

@@ -1,0 +1,1006 @@
+import { useRef, useState, type DragEvent, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  ArrowRight,
+  Check,
+  ImagePlus,
+  LogOut,
+  Plus,
+  RotateCcw,
+  Star,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import { usePortfolio, type SocialLinkItem } from '../context/PortfolioContext';
+import { compressImageFile } from '../utils/compressImage';
+import type { DesignMoodboardCategory, MoodboardItem } from '../data/designMoodboards';
+import type { DesignCategory, DesignProject, PhotoItem, PhotographyDivision } from '../types/portfolio';
+
+type AdminTab = 'settings' | 'photography' | 'design' | 'cases';
+
+const AUTH_STORAGE_KEY = 'mv_admin_demo_auth';
+const DEMO_EMAIL = 'admin@minindu.studio';
+const DEMO_PASS = 'minindu2026';
+
+export function AdminPage() {
+  const cms = usePortfolio();
+  const [authed, setAuthed] = useState<boolean>(() => {
+    try {
+      return window.sessionStorage.getItem(AUTH_STORAGE_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [emailInput, setEmailInput] = useState(DEMO_EMAIL);
+  const [passInput, setPassInput] = useState('');
+  const [authError, setAuthError] = useState('');
+
+  const [tab, setTab] = useState<AdminTab>('settings');
+  const [toast, setToast] = useState('');
+
+  // Site settings local draft
+  const [siteDraft, setSiteDraft] = useState(cms.site);
+  const [newSocial, setNewSocial] = useState<SocialLinkItem>({
+    id: '',
+    label: '',
+    handle: '',
+    href: '',
+  });
+
+  // Photography state
+  const [photoDivision, setPhotoDivision] = useState<PhotographyDivision>('southframe');
+  const [albumName, setAlbumName] = useState('');
+  const [albumDesc, setAlbumDesc] = useState('');
+  const [albumYear, setAlbumYear] = useState('2026');
+  const [photoExifCamera, setPhotoExifCamera] = useState('Sony A7 IV');
+  const [photoExifLens, setPhotoExifLens] = useState('50mm f/1.4 GM');
+  const [photoCategory, setPhotoCategory] = useState('Commercial');
+  const [isDraggingPhoto, setIsDraggingPhoto] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Design works upload state
+  const [designCat, setDesignCat] = useState<DesignMoodboardCategory>('manipulations');
+  const [designTools, setDesignTools] = useState('Photoshop · Illustrator');
+  const [designYear, setDesignYear] = useState('2026');
+  const [isDraggingDesign, setIsDraggingDesign] = useState(false);
+  const designInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Case study form state
+  const [caseDraft, setCaseDraft] = useState({
+    slug: '',
+    title: '',
+    subtitle: '',
+    category: 'Brand Identity' as DesignCategory,
+    year: '2026',
+    client: '',
+    role: 'Lead Designer',
+    summary: '',
+    coverImage: '',
+  });
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(''), 2600);
+  };
+
+  const handleLogin = (e: FormEvent) => {
+    e.preventDefault();
+    if (emailInput.trim().toLowerCase() === DEMO_EMAIL && passInput === DEMO_PASS) {
+      setAuthed(true);
+      setAuthError('');
+      try {
+        window.sessionStorage.setItem(AUTH_STORAGE_KEY, 'true');
+      } catch {
+        // Ignore
+      }
+      setSiteDraft(cms.site);
+    } else {
+      setAuthError('Invalid credentials. Use the demo email and password shown below.');
+    }
+  };
+
+  const handleLogout = () => {
+    setAuthed(false);
+    try {
+      window.sessionStorage.removeItem(AUTH_STORAGE_KEY);
+    } catch {
+      // Ignore
+    }
+  };
+
+  const handleSaveSite = (e: FormEvent) => {
+    e.preventDefault();
+    cms.updateSite(siteDraft);
+    showToast('Site details saved live across the portfolio.');
+  };
+
+  const handleAddSocial = () => {
+    if (!newSocial.label.trim() || !newSocial.href.trim()) return;
+    const item: SocialLinkItem = {
+      id: newSocial.label.toLowerCase().replace(/[^a-z0-9]+/g, '-') || `social-${Date.now()}`,
+      label: newSocial.label.trim(),
+      handle: newSocial.handle.trim() || newSocial.label.trim(),
+      href: newSocial.href.trim(),
+    };
+    const nextSocials = [...siteDraft.socials, item];
+    setSiteDraft({ ...siteDraft, socials: nextSocials });
+    cms.updateSite({ socials: nextSocials });
+    setNewSocial({ id: '', label: '', handle: '', href: '' });
+    showToast('Social link added.');
+  };
+
+  const handleDeleteSocial = (index: number) => {
+    const nextSocials = siteDraft.socials.filter((_, i) => i !== index);
+    setSiteDraft({ ...siteDraft, socials: nextSocials });
+    cms.updateSite({ socials: nextSocials });
+    showToast('Social link removed.');
+  };
+
+  const processPhotoFiles = async (files: FileList | File[]) => {
+    const list = Array.from(files).filter((f) => f.type.startsWith('image/'));
+    if (list.length === 0) return;
+    setUploading(true);
+    try {
+      const existingCount =
+        photoDivision === 'southframe' ? cms.southframePhotos.length : cms.mininduPhotos.length;
+      const uploaded: PhotoItem[] = [];
+
+      for (let i = 0; i < list.length; i++) {
+        const file = list[i];
+        const dataUrl = await compressImageFile(file, 1280, 0.8);
+        const cleanTitle = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
+        const frameNum = String(existingCount + i + 1).padStart(2, '0');
+        uploaded.push({
+          id: `${photoDivision}-${Date.now()}-${i}`,
+          frameNumber: `FRM ${frameNum}`,
+          title: cleanTitle.charAt(0).toUpperCase() + cleanTitle.slice(1),
+          category: photoCategory,
+          clientOrSeries:
+            photoDivision === 'southframe' ? cms.site.studioName : cms.site.personalPhotoName,
+          src: dataUrl,
+          alt: cleanTitle,
+          aspect: photoDivision === 'southframe' ? 'landscape' : 'portrait',
+          description: `Uploaded via Admin CMS to ${photoDivision === 'southframe' ? 'Southframe' : 'Personal Archive'}.`,
+          exif: {
+            camera: photoExifCamera || 'Sony A7 IV',
+            lens: photoExifLens || '50mm f/1.4 GM',
+            focalLength: '50mm',
+            aperture: 'f/2.0',
+            shutter: '1/250s',
+            iso: 'ISO 200',
+            location: cms.site.location.split('·')[0].trim(),
+            year: albumYear,
+          },
+        });
+      }
+
+      cms.addPhotos(photoDivision, uploaded);
+      showToast(`Uploaded ${uploaded.length} photo${uploaded.length > 1 ? 's' : ''} (compressed).`);
+    } catch {
+      showToast('Some images could not be processed.');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const processDesignFiles = async (files: FileList | File[]) => {
+    const list = Array.from(files).filter((f) => f.type.startsWith('image/'));
+    if (list.length === 0) return;
+    setUploading(true);
+    try {
+      const catLabel =
+        designCat === 'manipulations'
+          ? 'Photo Manipulation'
+          : designCat === 'flyers'
+            ? 'Flyer & Poster'
+            : 'Logo & Identity';
+      const uploaded: MoodboardItem[] = [];
+
+      for (let i = 0; i < list.length; i++) {
+        const file = list[i];
+        const dataUrl = await compressImageFile(file, 1280, 0.82);
+        const cleanTitle = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
+        uploaded.push({
+          id: `${designCat}-${Date.now()}-${i}`,
+          title: cleanTitle.charAt(0).toUpperCase() + cleanTitle.slice(1),
+          category: designCat,
+          categoryLabel: catLabel,
+          tools: designTools || 'Photoshop',
+          year: designYear || '2026',
+          src: dataUrl,
+          alt: cleanTitle,
+          aspect: designCat === 'flyers' ? 'portrait' : designCat === 'logos' ? 'square' : 'landscape',
+          notes: `Uploaded to ${catLabel} via Admin Console.`,
+          swatches: ['#0A0A0A', '#D12424', '#EFEEEB'],
+        });
+      }
+
+      cms.addMoodboardItems(uploaded);
+      showToast(`Added ${uploaded.length} design work${uploaded.length > 1 ? 's' : ''}.`);
+    } catch {
+      showToast('Failed to process design upload.');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleCreateAlbum = (e: FormEvent) => {
+    e.preventDefault();
+    if (!albumName.trim()) return;
+    cms.addAlbum({
+      division: photoDivision,
+      name: albumName.trim(),
+      description: albumDesc.trim() || 'Curated album collection.',
+      year: albumYear,
+    });
+    setAlbumName('');
+    setAlbumDesc('');
+    showToast('Album created.');
+  };
+
+  const handleCaseCoverUpload = async (file: File) => {
+    try {
+      const dataUrl = await compressImageFile(file, 1280, 0.82);
+      setCaseDraft((prev) => ({ ...prev, coverImage: dataUrl }));
+    } catch {
+      showToast('Could not read cover image.');
+    }
+  };
+
+  const handleAddCaseStudy = (e: FormEvent) => {
+    e.preventDefault();
+    if (!caseDraft.title.trim()) return;
+    const slug =
+      caseDraft.slug.trim() ||
+      caseDraft.title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '');
+    const indexStr = String(cms.designProjects.length + 1).padStart(2, '0');
+    const cover =
+      caseDraft.coverImage ||
+      cms.designProjects[0]?.coverImage ||
+      '';
+
+    const newProject: DesignProject = {
+      slug,
+      index: indexStr,
+      title: caseDraft.title.trim(),
+      subtitle: caseDraft.subtitle.trim() || 'Visual Identity & Direction',
+      category: (caseDraft.category.trim() || 'Brand Identity') as DesignCategory,
+      year: caseDraft.year.trim() || '2026',
+      client: caseDraft.client.trim() || 'Private Commission',
+      role: caseDraft.role.trim() || 'Lead Designer',
+      deliverables: ['Visual Direction', 'Design System', 'Production'],
+      coverImage: cover,
+      summary: caseDraft.summary.trim() || 'Created and published from the Admin Console.',
+      challenge: 'Defining a sharp, cohesive visual presence tailored to the client brief.',
+      approach: 'Structured Swiss-grid hierarchy paired with deliberate tonal contrast.',
+      outcome: 'Delivered ready for both print and digital deployment.',
+      metrics: [
+        { label: 'Scope', value: 'Full Direction' },
+        { label: 'Year', value: caseDraft.year || '2026' },
+        { label: 'Status', value: 'Published' },
+      ],
+      plates: cover ? [{ src: cover, caption: `FIG 01: ${caseDraft.title.trim()}`, aspect: 'wide' }] : [],
+    };
+    cms.upsertDesignProject(newProject);
+    setCaseDraft({
+      slug: '',
+      title: '',
+      subtitle: '',
+      category: 'Brand Identity' as DesignCategory,
+      year: '2026',
+      client: '',
+      role: 'Lead Designer',
+      summary: '',
+      coverImage: '',
+    });
+    showToast('Case study published.');
+  };
+
+  if (!authed) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#EFEEEB] px-6 py-24 text-[#0A0A0A]">
+        <div className="w-full max-w-md border-[1.5px] border-[#CCC9C4] bg-[#FFFFFF] p-8 sm:p-10">
+          <span className="font-archivo text-[11px] font-medium tracking-[0.14em] uppercase text-[var(--accent-primary)]">
+            Admin Console · Mock Mode
+          </span>
+          <h1 className="mt-3 text-3xl font-medium tracking-[-0.025em] text-[#0A0A0A]">
+            Sign in to Studio<span className="text-[var(--accent-primary)]">.</span>
+          </h1>
+          <p className="mt-2 text-sm text-[#6B6862]">
+            Manage studio details, albums, photography uploads, and design archives.
+          </p>
+
+          <form onSubmit={handleLogin} className="mt-8 space-y-5">
+            <div>
+              <label className="block font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[#6B6862]">
+                Email
+              </label>
+              <input
+                type="email"
+                required
+                value={emailInput}
+                onChange={(e) => setEmailInput(e.target.value)}
+                className="mt-1.5 w-full border-b border-[#CCC9C4] bg-transparent py-2 text-sm text-[#0A0A0A] focus:border-[#0A0A0A] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[#6B6862]">
+                Password
+              </label>
+              <input
+                type="password"
+                required
+                value={passInput}
+                onChange={(e) => setPassInput(e.target.value)}
+                placeholder="Enter password"
+                className="mt-1.5 w-full border-b border-[#CCC9C4] bg-transparent py-2 text-sm text-[#0A0A0A] focus:border-[#0A0A0A] focus:outline-none"
+              />
+            </div>
+
+            {authError && <p className="text-xs font-medium text-[var(--accent-primary)]">{authError}</p>}
+
+            <button type="submit" className="btn-pamidor-dark w-full">
+              <span>Enter Admin Panel</span>
+              <ArrowRight className="pamidor-arrow h-4 w-4" />
+            </button>
+          </form>
+
+          <div className="mt-6 border-t border-[#CCC9C4] pt-4 font-archivo text-[11px] text-[#6B6862]">
+            <div>Demo Email: <strong className="text-[#0A0A0A]">{DEMO_EMAIL}</strong></div>
+            <div className="mt-0.5">Demo Password: <strong className="text-[#0A0A0A]">{DEMO_PASS}</strong></div>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  const activePhotos = photoDivision === 'southframe' ? cms.southframePhotos : cms.mininduPhotos;
+  const divisionAlbums = cms.albums.filter((a) => a.division === photoDivision);
+
+  return (
+    <main className="min-h-screen bg-[#EFEEEB] pt-24 pb-24 text-[#0A0A0A]">
+      <div className="mx-auto max-w-[1440px] px-6 sm:px-10 lg:px-16">
+        {/* Admin Top Header */}
+        <header className="flex flex-col justify-between gap-6 border-b-[1.5px] border-[#CCC9C4] pb-6 lg:flex-row lg:items-end">
+          <div>
+            <span className="font-archivo text-[11px] font-medium tracking-[0.12em] uppercase text-[var(--accent-primary)]">
+              Studio CMS · Local Mock Persistence
+            </span>
+            <h1 className="mt-2 text-3xl font-medium tracking-[-0.03em] sm:text-5xl">
+              {cms.site.brandWordmark} Admin
+            </h1>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link to="/" className="btn-pamidor-outline !py-2 !text-xs">
+              <span>View Live Site</span>
+              <ArrowRight className="pamidor-arrow h-3.5 w-3.5" />
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                cms.resetAllData();
+                setSiteDraft(cms.site);
+                showToast('Demo data reset to defaults.');
+              }}
+              className="inline-flex items-center gap-1.5 border border-[#B8B5B0] px-3.5 py-2 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[#6B6862] transition-colors hover:border-[#0A0A0A] hover:text-[#0A0A0A]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 border border-[#0A0A0A] bg-[#0A0A0A] px-3.5 py-2 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-white transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)]"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Sign Out
+            </button>
+          </div>
+        </header>
+
+        {/* Tabs */}
+        <nav className="mt-8 flex flex-wrap gap-2 border-b-[1.5px] border-[#CCC9C4] pb-6">
+          {(
+            [
+              { id: 'settings', label: 'Site Details & Socials' },
+              { id: 'photography', label: `Photography (${cms.southframePhotos.length + cms.mininduPhotos.length})` },
+              { id: 'design', label: `Design Works (${cms.designMoodboards.length})` },
+              { id: 'cases', label: `Case Studies (${cms.designProjects.length})` },
+            ] as Array<{ id: AdminTab; label: string }>
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id)}
+              className={`border px-4 py-2.5 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase transition-colors ${
+                tab === item.id
+                  ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
+                  : 'border-[#B8B5B0] bg-transparent text-[#0A0A0A] hover:border-[#0A0A0A]'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+
+        {/* Toast notification */}
+        {toast && (
+          <div className="fixed right-6 bottom-20 z-50 flex items-center gap-2 border border-[#0A0A0A] bg-[#0A0A0A] px-4 py-3 font-archivo text-xs font-medium tracking-[0.06em] text-white shadow-xl">
+            <Check className="h-4 w-4 text-[var(--accent-primary)]" />
+            <span>{toast}</span>
+          </div>
+        )}
+
+        {/* TAB 1: SITE SETTINGS & SOCIAL LINKS */}
+        {tab === 'settings' && (
+          <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-12">
+            <form
+              onSubmit={handleSaveSite}
+              className="space-y-6 border-[1.5px] border-[#CCC9C4] bg-[#FFFFFF] p-6 sm:p-8 lg:col-span-7"
+            >
+              <h2 className="text-xl font-medium tracking-[-0.015em]">Studio Identity &amp; Contact</h2>
+
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                <div>
+                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                    Studio Wordmark (Navbar &amp; Footer)
+                  </label>
+                  <input
+                    type="text"
+                    value={siteDraft.brandWordmark}
+                    onChange={(e) => setSiteDraft({ ...siteDraft, brandWordmark: e.target.value })}
+                    className="mt-1.5 w-full border border-[#CCC9C4] px-3 py-2.5 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                    Author Full Name
+                  </label>
+                  <input
+                    type="text"
+                    value={siteDraft.name}
+                    onChange={(e) => setSiteDraft({ ...siteDraft, name: e.target.value })}
+                    className="mt-1.5 w-full border border-[#CCC9C4] px-3 py-2.5 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                    Email Address
+                  </label>
+                  <input
+                    type="email"
+                    value={siteDraft.email}
+                    onChange={(e) => setSiteDraft({ ...siteDraft, email: e.target.value })}
+                    className="mt-1.5 w-full border border-[#CCC9C4] px-3 py-2.5 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                    WhatsApp / Phone Number
+                  </label>
+                  <input
+                    type="text"
+                    value={siteDraft.phone}
+                    onChange={(e) => setSiteDraft({ ...siteDraft, phone: e.target.value })}
+                    className="mt-1.5 w-full border border-[#CCC9C4] px-3 py-2.5 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                    Location
+                  </label>
+                  <input
+                    type="text"
+                    value={siteDraft.location}
+                    onChange={(e) => setSiteDraft({ ...siteDraft, location: e.target.value })}
+                    className="mt-1.5 w-full border border-[#CCC9C4] px-3 py-2.5 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                    Tagline
+                  </label>
+                  <input
+                    type="text"
+                    value={siteDraft.tagline}
+                    onChange={(e) => setSiteDraft({ ...siteDraft, tagline: e.target.value })}
+                    className="mt-1.5 w-full border border-[#CCC9C4] px-3 py-2.5 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                    Extended Bio
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={siteDraft.extendedBio}
+                    onChange={(e) => setSiteDraft({ ...siteDraft, extendedBio: e.target.value })}
+                    className="mt-1.5 w-full resize-none border border-[#CCC9C4] px-3 py-2.5 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <button type="submit" className="btn-pamidor-dark">
+                <span>Save Studio Details</span>
+                <Check className="h-4 w-4" />
+              </button>
+            </form>
+
+            {/* Social Media Links Manager */}
+            <div className="space-y-6 border-[1.5px] border-[#CCC9C4] bg-[#FFFFFF] p-6 sm:p-8 lg:col-span-5">
+              <h2 className="text-xl font-medium tracking-[-0.015em]">Social Media Links</h2>
+
+              <div className="divide-y divide-[#CCC9C4] border-y border-[#CCC9C4]">
+                {siteDraft.socials.map((soc, idx) => (
+                  <div key={`${soc.id}-${idx}`} className="flex items-center justify-between gap-3 py-3">
+                    <div className="min-w-0">
+                      <div className="font-archivo text-xs font-medium uppercase tracking-[0.06em]">
+                        {soc.label}
+                      </div>
+                      <div className="truncate text-xs text-[#6B6862]">{soc.href}</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteSocial(idx)}
+                      aria-label={`Remove ${soc.label}`}
+                      className="p-2 text-[#6B6862] transition-colors hover:text-[var(--accent-primary)]"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <div className="space-y-3 pt-2">
+                <div className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                  Add New Link
+                </div>
+                <input
+                  type="text"
+                  placeholder="Platform (e.g. Instagram, WhatsApp)"
+                  value={newSocial.label}
+                  onChange={(e) => setNewSocial({ ...newSocial, label: e.target.value })}
+                  className="w-full border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                />
+                <input
+                  type="text"
+                  placeholder="Display handle (e.g. @minindu01)"
+                  value={newSocial.handle}
+                  onChange={(e) => setNewSocial({ ...newSocial, handle: e.target.value })}
+                  className="w-full border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                />
+                <input
+                  type="url"
+                  placeholder="https://..."
+                  value={newSocial.href}
+                  onChange={(e) => setNewSocial({ ...newSocial, href: e.target.value })}
+                  className="w-full border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                />
+                <button type="button" onClick={handleAddSocial} className="btn-pamidor-outline w-full">
+                  <Plus className="h-4 w-4" />
+                  <span>Add Social Link</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: PHOTOGRAPHY ALBUMS & BULK UPLOAD */}
+        {tab === 'photography' && (
+          <div className="mt-10 space-y-10">
+            <div className="flex flex-wrap items-center gap-2">
+              {(['southframe', 'minindu'] as PhotographyDivision[]).map((div) => (
+                <button
+                  key={div}
+                  type="button"
+                  onClick={() => setPhotoDivision(div)}
+                  className={`border px-4 py-2 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase ${
+                    photoDivision === div
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
+                      : 'border-[#B8B5B0] bg-[#FFFFFF] text-[#0A0A0A]'
+                  }`}
+                >
+                  {div === 'southframe' ? 'Southframe Studio' : 'Minindu Personal'}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+              {/* Bulk Drag & Drop Uploader */}
+              <div className="space-y-4 border-[1.5px] border-[#CCC9C4] bg-[#FFFFFF] p-6 lg:col-span-7">
+                <h2 className="text-xl font-medium">Bulk Photo Upload</h2>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <input
+                    type="text"
+                    placeholder="Category"
+                    value={photoCategory}
+                    onChange={(e) => setPhotoCategory(e.target.value)}
+                    className="border border-[#CCC9C4] px-3 py-2 text-xs focus:border-[#0A0A0A] focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Camera (optional)"
+                    value={photoExifCamera}
+                    onChange={(e) => setPhotoExifCamera(e.target.value)}
+                    className="border border-[#CCC9C4] px-3 py-2 text-xs focus:border-[#0A0A0A] focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Lens (optional)"
+                    value={photoExifLens}
+                    onChange={(e) => setPhotoExifLens(e.target.value)}
+                    className="border border-[#CCC9C4] px-3 py-2 text-xs focus:border-[#0A0A0A] focus:outline-none"
+                  />
+                </div>
+
+                <div
+                  onDragOver={(e: DragEvent) => {
+                    e.preventDefault();
+                    setIsDraggingPhoto(true);
+                  }}
+                  onDragLeave={() => setIsDraggingPhoto(false)}
+                  onDrop={(e: DragEvent) => {
+                    e.preventDefault();
+                    setIsDraggingPhoto(false);
+                    if (e.dataTransfer.files?.length) {
+                      void processPhotoFiles(e.dataTransfer.files);
+                    }
+                  }}
+                  onClick={() => photoInputRef.current?.click()}
+                  className={`flex cursor-pointer flex-col items-center justify-center border-2 border-dashed p-10 text-center transition-colors ${
+                    isDraggingPhoto
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-tint)]'
+                      : 'border-[#B8B5B0] bg-[#EFEEEB]/50 hover:border-[#0A0A0A]'
+                  }`}
+                >
+                  <Upload className="h-6 w-6 text-[var(--accent-primary)]" />
+                  <p className="mt-3 text-sm font-medium">
+                    {uploading ? 'Compressing & saving...' : 'Drag & drop multiple photos here'}
+                  </p>
+                  <p className="mt-1 text-xs text-[#6B6862]">
+                    or click to select files (auto-compressed client-side)
+                  </p>
+                  <input
+                    ref={photoInputRef}
+                    type="file"
+                    multiple
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      if (e.target.files?.length) {
+                        void processPhotoFiles(e.target.files);
+                        e.target.value = '';
+                      }
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* Albums Manager */}
+              <div className="space-y-4 border-[1.5px] border-[#CCC9C4] bg-[#FFFFFF] p-6 lg:col-span-5">
+                <h2 className="text-xl font-medium">Albums</h2>
+                <form onSubmit={handleCreateAlbum} className="space-y-2.5">
+                  <input
+                    type="text"
+                    placeholder="New album title"
+                    value={albumName}
+                    onChange={(e) => setAlbumName(e.target.value)}
+                    className="w-full border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                  />
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      placeholder="Short description"
+                      value={albumDesc}
+                      onChange={(e) => setAlbumDesc(e.target.value)}
+                      className="flex-1 border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                    />
+                    <input
+                      type="text"
+                      value={albumYear}
+                      onChange={(e) => setAlbumYear(e.target.value)}
+                      className="w-20 border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                    />
+                  </div>
+                  <button type="submit" className="btn-pamidor-dark w-full !py-2 !text-xs">
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Create Album</span>
+                  </button>
+                </form>
+
+                <div className="divide-y divide-[#CCC9C4] border-t border-[#CCC9C4]">
+                  {divisionAlbums.map((alb) => (
+                    <div key={alb.id} className="flex items-start justify-between gap-3 py-3">
+                      <div>
+                        <div className="text-sm font-medium">{alb.name}</div>
+                        <div className="text-xs text-[#6B6862]">
+                          {alb.year} · {alb.description}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => cms.deleteAlbum(alb.id)}
+                        className="p-1.5 text-[#6B6862] hover:text-[var(--accent-primary)]"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Uploaded Photos Grid */}
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {activePhotos.map((photo) => {
+                const isCover = divisionAlbums[0]?.coverPhotoId === photo.id;
+                return (
+                  <div
+                    key={photo.id}
+                    className="group relative overflow-hidden border border-[#CCC9C4] bg-[#FFFFFF]"
+                  >
+                    <div className="aspect-[4/3] w-full overflow-hidden bg-[#0D0D0B]">
+                      <img src={photo.src} alt={photo.alt} className="h-full w-full object-cover" />
+                    </div>
+                    <div className="flex items-center justify-between gap-2 p-2.5">
+                      <div className="min-w-0">
+                        <div className="truncate text-xs font-medium">{photo.title}</div>
+                        <div className="font-archivo text-[10px] uppercase text-[#6B6862]">
+                          {photo.category}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        {divisionAlbums[0] && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              cms.setAlbumCover(divisionAlbums[0].id, photo.id);
+                              showToast('Updated album cover.');
+                            }}
+                            title="Set as album cover"
+                            className={`p-1.5 transition-colors ${
+                              isCover ? 'text-[var(--accent-primary)]' : 'text-[#6B6862] hover:text-[#0A0A0A]'
+                            }`}
+                          >
+                            <Star className={`h-3.5 w-3.5 ${isCover ? 'fill-current' : ''}`} />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            cms.deletePhoto(photoDivision, photo.id);
+                            showToast('Photo removed.');
+                          }}
+                          title="Delete photo"
+                          className="p-1.5 text-[#6B6862] hover:text-[var(--accent-primary)]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3: DESIGN WORKS (MOODBOARDS) */}
+        {tab === 'design' && (
+          <div className="mt-10 space-y-8">
+            <div className="border-[1.5px] border-[#CCC9C4] bg-[#FFFFFF] p-6">
+              <h2 className="text-xl font-medium">Upload Design Works</h2>
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <select
+                  value={designCat}
+                  onChange={(e) => setDesignCat(e.target.value as DesignMoodboardCategory)}
+                  className="border border-[#CCC9C4] bg-[#FFFFFF] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                >
+                  <option value="manipulations">Photo Manipulations</option>
+                  <option value="flyers">Flyers &amp; Posters</option>
+                  <option value="logos">Logos &amp; Identities</option>
+                </select>
+                <input
+                  type="text"
+                  placeholder="Tools used"
+                  value={designTools}
+                  onChange={(e) => setDesignTools(e.target.value)}
+                  className="border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                />
+                <input
+                  type="text"
+                  placeholder="Year"
+                  value={designYear}
+                  onChange={(e) => setDesignYear(e.target.value)}
+                  className="border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                />
+              </div>
+
+              <div
+                onDragOver={(e: DragEvent) => {
+                  e.preventDefault();
+                  setIsDraggingDesign(true);
+                }}
+                onDragLeave={() => setIsDraggingDesign(false)}
+                onDrop={(e: DragEvent) => {
+                  e.preventDefault();
+                  setIsDraggingDesign(false);
+                  if (e.dataTransfer.files?.length) {
+                    void processDesignFiles(e.dataTransfer.files);
+                  }
+                }}
+                onClick={() => designInputRef.current?.click()}
+                className={`mt-4 flex cursor-pointer flex-col items-center justify-center border-2 border-dashed p-10 text-center transition-colors ${
+                  isDraggingDesign
+                    ? 'border-[var(--accent-primary)] bg-[var(--accent-tint)]'
+                    : 'border-[#B8B5B0] bg-[#EFEEEB]/50 hover:border-[#0A0A0A]'
+                }`}
+              >
+                <ImagePlus className="h-6 w-6 text-[var(--accent-primary)]" />
+                <p className="mt-3 text-sm font-medium">
+                  {uploading ? 'Processing design files...' : 'Drag & drop design works here'}
+                </p>
+                <input
+                  ref={designInputRef}
+                  type="file"
+                  multiple
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    if (e.target.files?.length) {
+                      void processDesignFiles(e.target.files);
+                      e.target.value = '';
+                    }
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {cms.designMoodboards.map((item) => (
+                <div key={item.id} className="border border-[#CCC9C4] bg-[#FFFFFF]">
+                  <div className="aspect-square overflow-hidden bg-[#0D0D0B]">
+                    <img src={item.src} alt={item.alt} className="h-full w-full object-cover" />
+                  </div>
+                  <div className="flex items-center justify-between gap-2 p-2.5">
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-medium">{item.title}</div>
+                      <div className="font-archivo text-[10px] uppercase text-[#6B6862]">
+                        {item.categoryLabel}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        cms.deleteMoodboardItem(item.id);
+                        showToast('Design item removed.');
+                      }}
+                      className="p-1.5 text-[#6B6862] hover:text-[var(--accent-primary)]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 4: CASE STUDIES */}
+        {tab === 'cases' && (
+          <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-12">
+            <form
+              onSubmit={handleAddCaseStudy}
+              className="space-y-4 border-[1.5px] border-[#CCC9C4] bg-[#FFFFFF] p-6 lg:col-span-5"
+            >
+              <h2 className="text-xl font-medium">New Case Study</h2>
+              <input
+                type="text"
+                required
+                placeholder="Project Title"
+                value={caseDraft.title}
+                onChange={(e) => setCaseDraft({ ...caseDraft, title: e.target.value })}
+                className="w-full border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
+              />
+              <input
+                type="text"
+                placeholder="Subtitle"
+                value={caseDraft.subtitle}
+                onChange={(e) => setCaseDraft({ ...caseDraft, subtitle: e.target.value })}
+                className="w-full border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
+              />
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  placeholder="Client"
+                  value={caseDraft.client}
+                  onChange={(e) => setCaseDraft({ ...caseDraft, client: e.target.value })}
+                  className="border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                />
+                <input
+                  type="text"
+                  placeholder="Year"
+                  value={caseDraft.year}
+                  onChange={(e) => setCaseDraft({ ...caseDraft, year: e.target.value })}
+                  className="border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                />
+              </div>
+              <textarea
+                rows={3}
+                placeholder="Summary"
+                value={caseDraft.summary}
+                onChange={(e) => setCaseDraft({ ...caseDraft, summary: e.target.value })}
+                className="w-full resize-none border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
+              />
+              <div>
+                <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                  Cover Image
+                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="mt-1.5 w-full text-xs"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void handleCaseCoverUpload(f);
+                  }}
+                />
+              </div>
+              <button type="submit" className="btn-pamidor-dark w-full">
+                <Plus className="h-4 w-4" />
+                <span>Publish Case Study</span>
+              </button>
+            </form>
+
+            <div className="space-y-3 lg:col-span-7">
+              {cms.designProjects.map((proj) => (
+                <div
+                  key={proj.slug}
+                  className="flex items-center justify-between gap-4 border-[1.5px] border-[#CCC9C4] bg-[#FFFFFF] p-4"
+                >
+                  <div className="flex min-w-0 items-center gap-4">
+                    <img
+                      src={proj.coverImage}
+                      alt={proj.title}
+                      className="h-16 w-24 shrink-0 bg-[#0D0D0B] object-cover"
+                    />
+                    <div className="min-w-0">
+                      <div className="font-archivo text-[10px] font-medium uppercase text-[var(--accent-primary)]">
+                        {proj.index} · {proj.category} · {proj.year}
+                      </div>
+                      <div className="truncate text-base font-medium">{proj.title}</div>
+                      <div className="truncate text-xs text-[#6B6862]">{proj.client}</div>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Link
+                      to={`/design/${proj.slug}`}
+                      className="border border-[#B8B5B0] px-3 py-1.5 font-archivo text-[10px] uppercase hover:border-[#0A0A0A]"
+                    >
+                      View
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        cms.deleteDesignProject(proj.slug);
+                        showToast('Case study deleted.');
+                      }}
+                      className="p-2 text-[#6B6862] hover:text-[var(--accent-primary)]"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </main>
+  );
+}

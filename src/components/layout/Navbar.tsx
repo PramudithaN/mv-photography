@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, ChevronDown } from 'lucide-react';
-import { SITE_INFO } from '../../data/site';
+import { usePortfolio } from '../../context/PortfolioContext';
 import { scrollToHomeSection } from '../../utils/scrollToSection';
 
 export function Navbar() {
+  const { site } = usePortfolio();
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [photoDropdown, setPhotoDropdown] = useState(false);
@@ -69,7 +70,7 @@ export function Navbar() {
             className="group inline-flex items-baseline gap-0.5 text-[15px] font-semibold tracking-[-0.02em] uppercase text-[var(--text-primary)] transition-colors hover:text-[var(--accent-primary)] sm:text-[17px]"
             data-cursor="HOME"
           >
-            <span>MININDU.STUDIO</span>
+            <span>{site.brandWordmark}</span>
             <span className="font-archivo text-[9px] font-medium align-top">®</span>
           </Link>
 
@@ -271,13 +272,13 @@ export function Navbar() {
 
           <div className="mt-10 flex flex-col gap-2">
             <a
-              href={`mailto:${SITE_INFO.email}`}
+              href={`mailto:${site.email}`}
               className="w-fit border-b border-[#0A0A0A]/30 pb-0.5 font-archivo text-xs font-medium tracking-[0.06em] uppercase text-[#6B6862] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
             >
-              {SITE_INFO.email}
+              {site.email}
             </a>
             <span className="font-archivo text-[11px] tracking-[0.06em] uppercase text-[#6B6862]">
-              {SITE_INFO.location}
+              {site.location}
             </span>
           </div>
         </div>

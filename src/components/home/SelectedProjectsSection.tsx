@@ -65,7 +65,7 @@ export function SelectedProjectsSection() {
   return (
     <section
       id="projects"
-      className="relative border-t-[1.5px] border-[#CCC9C4] bg-[#FFFFFF] px-6 py-24 text-[#0A0A0A] sm:px-10 lg:px-16 lg:py-36"
+      className="relative border-t-[3px] border-[#D12424] bg-[#FFFFFF] px-6 py-24 text-[#0A0A0A] sm:px-10 lg:px-16 lg:py-36"
     >
       <div className="mx-auto max-w-[1440px]">
         {/* Section Header */}
@@ -108,8 +108,8 @@ export function SelectedProjectsSection() {
                         data-cursor="VIEW"
                         className={`group/btn inline-flex w-fit shrink-0 items-center gap-3 border px-4 py-2.5 text-sm font-medium transition-colors duration-300 ${
                           isActive
-                            ? 'border-[#0A0A0A] bg-transparent text-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-white'
-                            : 'border-[#0A0A0A]/25 bg-transparent text-[#0A0A0A]/65 hover:border-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-white'
+                            ? 'border-[#D12424] bg-[#D12424] text-white hover:border-[#0A0A0A] hover:bg-[#0A0A0A]'
+                            : 'border-[#0A0A0A]/25 bg-transparent text-[#0A0A0A]/65 hover:border-[#D12424] hover:bg-[#D12424] hover:text-white'
                         }`}
                       >
                         <span>Jump To Project</span>

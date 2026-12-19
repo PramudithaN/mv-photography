@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { useLenis } from './hooks/useLenis';
+import { PortfolioProvider } from './context/PortfolioContext';
 import { ApertureLoader } from './components/ui/ApertureLoader';
 import { BackToTopButton } from './components/ui/BackToTopButton';
 import { ViewfinderCursor } from './components/ui/ViewfinderCursor';
@@ -11,6 +12,7 @@ import { SouthframePage } from './pages/SouthframePage';
 import { MininduPhotoPage } from './pages/MininduPhotoPage';
 import { DesignDetailPage } from './pages/DesignDetailPage';
 import { DesignWorksPage } from './pages/DesignWorksPage';
+import { AdminPage } from './pages/AdminPage';
 
 function ScrollReset() {
   const { pathname, hash } = useLocation();
@@ -23,33 +25,38 @@ function ScrollReset() {
 }
 
 function AppShell() {
+  const { pathname } = useLocation();
+  const isAdmin = pathname.startsWith('/admin');
   useLenis(false);
 
   return (
     <div className="film-grain min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)]">
-      <ApertureLoader />
+      {!isAdmin && <ApertureLoader />}
       <ScrollReset />
       <ViewfinderCursor />
-      <Navbar />
+      {!isAdmin && <Navbar />}
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/design" element={<DesignWorksPage />} />
         <Route path="/design/:slug" element={<DesignDetailPage />} />
         <Route path="/photography/southframe" element={<SouthframePage />} />
         <Route path="/photography/minindu" element={<MininduPhotoPage />} />
+        <Route path="/admin" element={<AdminPage />} />
         <Route path="*" element={<HomePage />} />
       </Routes>
-      <Footer />
-      <BackToTopButton />
+      {!isAdmin && <Footer />}
+      {!isAdmin && <BackToTopButton />}
     </div>
   );
 }
 
 export function App() {
   return (
-    <BrowserRouter basename={import.meta.env.BASE_URL}>
-      <AppShell />
-    </BrowserRouter>
+    <PortfolioProvider>
+      <BrowserRouter basename={import.meta.env.BASE_URL}>
+        <AppShell />
+      </BrowserRouter>
+    </PortfolioProvider>
   );
 }
 

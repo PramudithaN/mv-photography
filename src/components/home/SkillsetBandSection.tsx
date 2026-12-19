@@ -55,7 +55,7 @@ export function SkillsetBandSection() {
     <section
       id="skillset"
       data-cursor-invert="true"
-      className="relative overflow-x-clip bg-[#0D0D0B] px-6 py-24 text-[#EFEEEB] sm:px-10 lg:px-16 lg:py-36"
+      className="relative overflow-x-clip border-t-[3px] border-[#D12424] bg-[#0D0D0B] px-6 py-24 text-[#EFEEEB] sm:px-10 lg:px-16 lg:py-36"
     >
       <div className="mx-auto max-w-[1440px]">
         <div className="mb-14 flex items-center justify-between border-b border-white/10 pb-6 lg:mb-20">

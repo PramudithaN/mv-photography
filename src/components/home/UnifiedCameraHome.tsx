@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { ArrowDown, ArrowRight, ArrowUpRight, Check, Copy } from 'lucide-react';
 import { CAMERA_PARTS, type CameraLayerId } from '../../data/cameraParts';
-import { SITE_INFO } from '../../data/site';
+import { usePortfolio } from '../../context/PortfolioContext';
 import { MININDU_PHOTOS } from '../../data/minindu';
 import { SOUTHFRAME_PHOTOS } from '../../data/southframe';
 import { assetUrl } from '../../utils/assetPath';
@@ -100,6 +100,7 @@ const EXPLODE_DELTAS: Record<string, { x?: number; y?: number; z?: number }> = {
 };
 
 export function UnifiedCameraHome() {
+  const { site } = usePortfolio();
   const storyRef = useRef<HTMLDivElement | null>(null);
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
   const navigate = useNavigate();
@@ -644,7 +645,7 @@ export function UnifiedCameraHome() {
 
   const handleCopyEmail = async () => {
     try {
-      await navigator.clipboard.writeText(SITE_INFO.email);
+      await navigator.clipboard.writeText(site.email);
       setCopied(true);
       setTimeout(() => setCopied(false), 2200);
     } catch {
@@ -776,7 +777,7 @@ export function UnifiedCameraHome() {
               <button
                 type="button"
                 onClick={() => scrollToHomeSection('projects', 'smooth')}
-                className="btn-pamidor-dark !px-5 !py-3 !text-sm"
+                className="inline-flex items-center gap-3 border border-[#D12424] bg-[#D12424] px-5 py-3 text-sm font-medium text-white transition-colors duration-300 hover:border-[#0A0A0A] hover:bg-[#0A0A0A]"
                 data-cursor="WORK"
               >
                 <span>Explore Work</span>
@@ -848,7 +849,7 @@ export function UnifiedCameraHome() {
                 studies.
               </p>
               <p className="mt-5 max-w-lg text-sm leading-relaxed text-[#6B6862] sm:text-base">
-                {SITE_INFO.extendedBio}
+                {site.extendedBio}
               </p>
 
               <div className="mt-8 flex items-center gap-5">
@@ -864,7 +865,7 @@ export function UnifiedCameraHome() {
                   <div className="font-archivo font-medium tracking-[0.08em] uppercase text-[#0A0A0A]">
                     @minindu01
                   </div>
-                  <div className="mt-0.5">{SITE_INFO.location}</div>
+                  <div className="mt-0.5">{site.location}</div>
                 </div>
               </div>
             </div>
@@ -1000,10 +1001,10 @@ export function UnifiedCameraHome() {
               <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-[#BFBAB2]">
                 <span>Or just write:</span>
                 <a
-                  href={`mailto:${SITE_INFO.email}`}
+                  href={`mailto:${site.email}`}
                   className="border-b border-white/30 pb-0.5 text-white transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
                 >
-                  {SITE_INFO.email}
+                  {site.email}
                 </a>
                 <button
                   type="button"

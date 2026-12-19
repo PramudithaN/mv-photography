@@ -1,13 +1,14 @@
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
-import { DESIGN_PROJECTS } from '../data/design';
+import { usePortfolio } from '../context/PortfolioContext';
 
 export function DesignDetailPage() {
+  const { designProjects } = usePortfolio();
   const { slug } = useParams<{ slug: string }>();
-  const currentIndex = DESIGN_PROJECTS.findIndex((p) => p.slug === slug);
-  const project = currentIndex >= 0 ? DESIGN_PROJECTS[currentIndex] : DESIGN_PROJECTS[0];
+  const currentIndex = designProjects.findIndex((p) => p.slug === slug);
+  const project = currentIndex >= 0 ? designProjects[currentIndex] : designProjects[0];
   const nextProject =
-    DESIGN_PROJECTS[((currentIndex >= 0 ? currentIndex : 0) + 1) % DESIGN_PROJECTS.length];
+    designProjects[((currentIndex >= 0 ? currentIndex : 0) + 1) % designProjects.length];
 
   return (
     <main className="min-h-screen bg-[var(--bg-primary)] pt-24 pb-24">
