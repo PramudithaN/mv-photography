@@ -289,16 +289,16 @@ export function UnifiedCameraHome() {
 
     // Current smoothed camera pose
     const cur: CameraPose = {
-      px: 1.55,
-      py: -0.06,
+      px: 1.85,
+      py: 0.02,
       pz: 0,
-      rx: 0.24,
-      ry: -0.45,
+      rx: 0.22,
+      ry: -0.46,
       rz: 0,
-      scale: 1.18,
+      scale: 1.52,
       camX: 0,
       camY: 0.1,
-      camZ: 8.8,
+      camZ: 8.6,
       redBlend: 0,
       wireAmount: 0,
       solidAlpha: 1,
@@ -321,14 +321,47 @@ export function UnifiedCameraHome() {
       const wDisassembly = sectionInfluence(disassemblySecRef.current, vh);
       const wContact = sectionInfluence(contactSecRef.current, vh);
 
-      // Design Direction gets strict red background & white wireframe strictly when visible
-      const targetRedBlend = (() => {
+      // Design Direction: wait until #design actually fills the viewport (SelectedProjects out of the way!)
+      // so the user watches the FULL 0 -> 1 solid-to-wireframe morph live in open space.
+      const designMorph = (() => {
         const el = designSecRef.current;
+        if (!el) return { red: 0, wire: 0 };
+        const r = el.getBoundingClientRect();
+        const travel = Math.max(1, r.height - vh);
+        // localP goes 0 -> 1 strictly while #design is pinned in the viewport
+        const localP = clamp01(-r.top / travel);
+        // Red background fades in smoothly as #design enters & holds until #skillset arrives
+        const redEnter = smoothstep(1 - (r.top - vh * 0.0) / (vh * 0.35));
+        const redExit = smoothstep((r.bottom - vh * 0.05) / (vh * 0.45));
+        const red = clamp01(Math.min(redEnter, redExit));
+        // Wireframe morph happens right inside the pinned runway (localP: 0.08 -> 0.58)
+        // so the camera starts 100% SOLID in full view and visibly transforms to WHITE WIREFRAME!
+        const wireIn = smoothstep(clamp01((localP - 0.08) / 0.5));
+        const wire = r.top <= 0 ? clamp01(Math.min(wireIn, redExit)) : 0;
+        return { red, wire };
+      })();
+      const targetRedBlend = designMorph.red;
+
+      // Subtle wireframe accent in Skillset dark band
+      const targetSkillWire = (() => {
+        const el = skillsetWrapRef.current;
         if (!el) return 0;
         const r = el.getBoundingClientRect();
-        const enter = smoothstep(1 - (r.top - vh * 0.25) / (vh * 0.65));
-        const exit = smoothstep((r.bottom - vh * 0.15) / (vh * 0.55));
-        return clamp01(Math.min(enter, exit));
+        const enter = smoothstep(1 - (r.top - vh * 0.25) / (vh * 0.55));
+        const exit = smoothstep((r.bottom - vh * 0.25) / (vh * 0.55));
+        return clamp01(Math.min(enter, exit)) * 0.6;
+      })();
+
+      // Direct, unobstructed Solid -> Wireframe transition driven by pinned #design scroll
+      const targetWireAmount = clamp01(Math.max(designMorph.wire, targetSkillWire));
+      const targetSolidAlpha = (() => {
+        if (designMorph.wire > 0.01) {
+          return lerp(1, 0.04, smoothstep(clamp01(designMorph.wire * 1.1)));
+        }
+        if (targetSkillWire > 0.01) {
+          return lerp(1, 0.08, smoothstep(clamp01(targetSkillWire / 0.5)));
+        }
+        return 1;
       })();
 
       // Contact smoothly fades camera out so the dark contact card & footer are crisp
@@ -352,17 +385,17 @@ export function UnifiedCameraHome() {
       // Per-section curated camera placements (best negative-space framing for each layout)
       const poses: Array<{ w: number; p: Omit<CameraPose, 'redBlend' | 'canvasOpacity'> }> = [
         {
-          // HERO: Classic 3/4 optical portrait on right-center, leaving left title & chips completely clear
+          // HERO: Monumental 3/4 optical portrait on right-center (desktop) & cleanly below text stack (mobile)
           w: wHero,
           p: isMobile
-            ? { px: 0, py: -0.95, pz: 0, rx: 0.22, ry: -0.35, rz: 0, scale: 0.92, camX: 0, camY: 0.1, camZ: 9.2, wireAmount: 0, solidAlpha: 1, explode: 0 }
-            : { px: 1.75, py: -0.05, pz: 0, rx: 0.24, ry: -0.48, rz: 0.02, scale: 1.24, camX: 0, camY: 0.1, camZ: 8.6, wireAmount: 0, solidAlpha: 1, explode: 0 },
+            ? { px: 0, py: -1.28, pz: 0, rx: 0.22, ry: -0.34, rz: 0, scale: 1.12, camX: 0, camY: 0.08, camZ: 8.8, wireAmount: 0, solidAlpha: 1, explode: 0 }
+            : { px: 1.85, py: 0.02, pz: 0, rx: 0.22, ry: -0.46, rz: 0.02, scale: 1.52, camX: 0, camY: 0.1, camZ: 8.4, wireAmount: 0, solidAlpha: 1, explode: 0 },
         },
         {
           // PRACTICE & BIO: Straight-on studio front 3/4 on right side opposite left editorial bio
           w: wBio,
           p: isMobile
-            ? { px: 0, py: 0.9, pz: 0, rx: 0.1, ry: -0.18, rz: 0, scale: 0.85, camX: 0, camY: 0.1, camZ: 9.2, wireAmount: 0, solidAlpha: 0.35, explode: 0 }
+            ? { px: 0, py: 0.95, pz: 0, rx: 0.1, ry: -0.18, rz: 0, scale: 0.88, camX: 0, camY: 0.1, camZ: 9.2, wireAmount: 0, solidAlpha: 1, explode: 0 }
             : { px: 2.15, py: 0.08, pz: 0.1, rx: 0.08, ry: -0.22, rz: 0, scale: 1.15, camX: 0, camY: 0.1, camZ: 8.8, wireAmount: 0, solidAlpha: 1, explode: 0 },
         },
         {
@@ -371,11 +404,11 @@ export function UnifiedCameraHome() {
           p: { px: -2.2, py: 0.0, pz: -0.4, rx: 0.12, ry: 1.25, rz: 0, scale: 1.05, camX: 0, camY: 0.1, camZ: 9.2, wireAmount: 0, solidAlpha: 0.12, explode: 0 },
         },
         {
-          // DESIGN DIRECTION (DEEP STUDIO RED): Crisp white wireframe side-profile/3/4 on right opposite manifesto
+          // DESIGN DIRECTION (DEEP STUDIO RED): Crisp white wireframe in upper space (mobile) / right (desktop)
           w: wDesign,
           p: isMobile
-            ? { px: 0, py: 0.95, pz: 0, rx: 0.18, ry: -0.32, rz: 0, scale: 0.9, camX: 0, camY: 0.05, camZ: 9.2, wireAmount: 1.0, solidAlpha: 0.08, explode: 0 }
-            : { px: 2.0, py: 0.05, pz: 0.1, rx: 0.16, ry: -0.38, rz: 0.04, scale: 1.2, camX: 0, camY: 0.05, camZ: 8.6, wireAmount: 1.0, solidAlpha: 0.06, explode: 0 },
+            ? { px: 0, py: 1.48, pz: 0, rx: 0.22, ry: -0.36, rz: 0.02, scale: 1.06, camX: 0, camY: 0.05, camZ: 9.0, wireAmount: 1.0, solidAlpha: 0.04, explode: 0 }
+            : { px: 2.0, py: 0.05, pz: 0.1, rx: 0.16, ry: -0.38, rz: 0.04, scale: 1.2, camX: 0, camY: 0.05, camZ: 8.6, wireAmount: 1.0, solidAlpha: 0.04, explode: 0 },
         },
         {
           // SKILLSET (DARK #0D0D0B): Sculptural faint wireframe on far right edge flanking dark titles
@@ -452,6 +485,8 @@ export function UnifiedCameraHome() {
         pose: {
           ...out,
           redBlend: targetRedBlend,
+          wireAmount: targetWireAmount,
+          solidAlpha: targetSolidAlpha,
           canvasOpacity: contactFade,
         },
       };
@@ -501,14 +536,17 @@ export function UnifiedCameraHome() {
 
       // Seamless Solid <-> Crisp White Wireframe morph strictly inside Design Direction / Skillset
       const wireEase = smoothstep(cur.wireAmount);
+      // Fast trace-in curve so wireframe draws visibly over the dissolving solid body
+      const drawProgress = smoothstep(clamp01(cur.wireAmount * 1.15));
+      // Razor-crisp CAD wireframe (clean edges without chalky white smudge on dense lens rings)
       edgeMat.color.copy(darkEdgeColor).lerp(whiteEdgeColor, wireEase);
-      edgeMat.opacity = lerp(0.14, 0.86, wireEase);
+      edgeMat.opacity = lerp(0.14, 0.85, wireEase);
 
-      wireframeMat.visible = wireEase > 0.01;
-      wireframeMat.opacity = wireEase * 0.52;
+      wireframeMat.visible = drawProgress > 0.01;
+      wireframeMat.opacity = wireEase * 0.18;
       for (let i = 0; i < wireGeometries.length; i++) {
         const wg = wireGeometries[i];
-        wg.geo.setDrawRange(0, Math.floor((wg.maxCount / 2) * wireEase) * 2);
+        wg.geo.setDrawRange(0, Math.floor((wg.maxCount / 2) * drawProgress) * 2);
       }
 
       const solidVis = clamp01(cur.solidAlpha);
@@ -621,31 +659,109 @@ export function UnifiedCameraHome() {
 
       {/* REAL PAMIDOR SECTIONS */}
       <div className="relative z-10">
-        {/* 1. HERO */}
+        {/* 1. HERO (Rich Editorial Composition + Monumental 3D Camera) */}
         <section
           ref={heroSecRef}
-          className="relative flex min-h-[100svh] flex-col justify-between px-6 pt-28 pb-10 sm:px-10 lg:px-16"
+          className="relative flex min-h-[100svh] flex-col justify-between overflow-hidden px-6 pt-24 pb-8 sm:px-10 lg:px-16 lg:pt-28"
         >
-          <div className="mx-auto flex w-full max-w-[1440px] flex-col items-start">
-            <span className="paren-label text-[#6B6862]">Vol. 01 · Colombo &amp; Galle</span>
-            <h1 className="mt-3 text-[clamp(2.75rem,6.6vw,5.75rem)] font-medium leading-[0.88] tracking-[-0.03em] text-[#0A0A0A]">
-              Minindu<br />Vithanage
+          {/* Subtle Architectural Watermark & Studio Registration Marks */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+            <span className="absolute -bottom-8 right-[-2vw] select-none font-display text-[clamp(8rem,22vw,20rem)] font-semibold leading-none tracking-[-0.05em] text-[#0A0A0A]/[0.035]">
+              01
+            </span>
+            {/* Fine studio corner crop brackets */}
+            <span className="absolute left-6 top-24 hidden h-5 w-5 border-l border-t border-[#0A0A0A]/20 lg:left-16 lg:block" />
+            <span className="absolute right-6 top-24 hidden h-5 w-5 border-r border-t border-[#0A0A0A]/20 lg:right-16 lg:block" />
+            {/* Right-side optical axis label */}
+            <div className="absolute right-16 top-1/2 hidden -translate-y-1/2 flex-col items-end gap-1 font-archivo text-[10px] font-medium tracking-[0.14em] uppercase text-[#6B6862]/60 xl:flex">
+              <span>Poliphemus MKII</span>
+              <span>35mm · Full Frame</span>
+            </div>
+          </div>
+
+          <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col items-start pt-4 lg:my-auto lg:pt-0">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="paren-label text-[#6B6862]">Vol. 01 · Colombo &amp; Galle</span>
+              <span className="hidden h-px w-8 bg-[#CCC9C4] sm:inline-block" />
+              <span className="inline-flex items-center gap-1.5 font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--accent-primary)]">
+                <span className="h-1.5 w-1.5 bg-[var(--accent-primary)]" />
+                Available for Commissions
+              </span>
+            </div>
+
+            <h1 className="mt-3 text-[clamp(2.75rem,7.8vw,7rem)] font-medium leading-[0.86] tracking-[-0.035em] text-[#0A0A0A] sm:mt-4">
+              Minindu<br />Vithanage<span className="text-[var(--accent-primary)]">.</span>
             </h1>
-            <p className="mt-4 max-w-sm text-[clamp(1rem,1.2vw,1.125rem)] leading-[1.45] tracking-[-0.01em] text-[#6B6862]">
-              Brands, products &amp; optical stories. Every frame built with precision.
+
+            <p className="mt-3 max-w-md text-[15px] leading-[1.45] tracking-[-0.01em] text-[#6B6862] sm:mt-5 sm:text-[clamp(1rem,1.3vw,1.1875rem)]">
+              Brand systems, digital interfaces &amp; optical storytelling. Every frame crafted with
+              restraint and mechanical precision.
             </p>
-            <div className="mt-5 flex max-w-sm flex-wrap gap-2">
+
+            {/* Discipline Chips (solid canvas backing so text is always crisp) */}
+            <div className="mt-4 flex max-w-md flex-wrap gap-1.5 sm:mt-5 sm:gap-2">
               {['Brand Design', 'UI/UX', 'Art Direction', 'Southframe', 'Photography'].map(
                 (chip) => (
-                  <span key={chip} className="chip-pamidor bg-[#EFEEEB]/75">
+                  <span key={chip} className="chip-pamidor !bg-[#EFEEEB]">
                     {chip}
                   </span>
                 )
               )}
             </div>
+
+            {/* Primary & Secondary Action CTAs (compact row on mobile) */}
+            <div className="mt-5 flex flex-wrap items-center gap-2.5 sm:mt-7 sm:gap-3">
+              <button
+                type="button"
+                onClick={() => scrollToHomeSection('projects', 'smooth')}
+                className="btn-pamidor-dark !px-4 !py-2.5 !text-sm sm:!px-5 sm:!py-3"
+                data-cursor="WORK"
+              >
+                <span>Explore Work</span>
+                <ArrowRight className="pamidor-arrow h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToHomeSection('contact', 'smooth')}
+                className="btn-pamidor-outline !bg-[#EFEEEB] !px-4 !py-2.5 !text-sm sm:!px-5 sm:!py-3"
+                data-cursor="INQUIRE"
+              >
+                <span>Start a Project</span>
+                <ArrowRight className="pamidor-arrow h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Compact Editorial Stats Strip */}
+            <div className="mt-9 hidden grid-cols-3 gap-8 border-t-[1.5px] border-[#CCC9C4] pt-5 sm:grid">
+              <div>
+                <div className="font-display text-2xl font-medium tracking-[-0.02em] text-[#0A0A0A]">
+                  02
+                </div>
+                <div className="mt-0.5 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                  Photo Divisions
+                </div>
+              </div>
+              <div>
+                <div className="font-display text-2xl font-medium tracking-[-0.02em] text-[#0A0A0A]">
+                  3D
+                </div>
+                <div className="mt-0.5 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                  Interactive Optics
+                </div>
+              </div>
+              <div>
+                <div className="font-display text-2xl font-medium tracking-[-0.02em] text-[#0A0A0A]">
+                  LK
+                </div>
+                <div className="mt-0.5 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                  Global Remote
+                </div>
+              </div>
+            </div>
           </div>
 
-          <div className="mx-auto flex w-full max-w-[1440px] items-center justify-between">
+          {/* Grounded Bottom Hero Bar */}
+          <div className="relative z-10 mx-auto flex w-full max-w-[1440px] items-center justify-between border-t-[1.5px] border-[#CCC9C4] pt-4">
             <button
               type="button"
               onClick={() => scrollToHomeSection('about-intro', 'smooth')}
@@ -654,6 +770,25 @@ export function UnifiedCameraHome() {
               <ArrowDown className="h-3.5 w-3.5 text-[var(--accent-primary)] animate-bounce" />
               Scroll to move camera &amp; story
             </button>
+
+            <div className="hidden items-center gap-6 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862] md:flex">
+              <Link to="/design" className="transition-colors hover:text-[var(--accent-primary)]">
+                Design Archive
+              </Link>
+              <Link
+                to="/photography/southframe"
+                className="transition-colors hover:text-[var(--accent-primary)]"
+              >
+                Southframe
+              </Link>
+              <Link
+                to="/photography/minindu"
+                className="transition-colors hover:text-[var(--accent-primary)]"
+              >
+                Photography
+              </Link>
+            </div>
+
             <span className="hidden font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[#6B6862] sm:inline">
               {Math.round(progress * 100)}% · Live 3D Scroll
             </span>
@@ -707,36 +842,38 @@ export function UnifiedCameraHome() {
           <SelectedProjectsSection />
         </div>
 
-        {/* 4. DESIGN DIRECTION (Deep Studio Red + Crisp White 3D Wireframe on right) */}
+        {/* 4. DESIGN DIRECTION (Pinned runway so full Solid -> White Wireframe morph plays live in view!) */}
         <section
           id="design"
           ref={designSecRef}
           data-cursor-invert="true"
-          className="relative flex min-h-[105svh] items-center px-6 py-28 text-white sm:px-10 lg:px-16"
+          className="relative h-[220vh] text-white"
         >
-          <div className="mx-auto w-full max-w-[1440px]">
-            <div className="max-w-xl">
-              <span className="paren-label text-white/80">Design Direction · Systems</span>
-              <h2 className="mt-5 text-[clamp(2.5rem,6vw,5.25rem)] font-medium leading-[0.94] tracking-[-0.03em] text-white">
-                Great design is measured light &amp; structure.
-              </h2>
-              <p className="mt-6 max-w-md text-sm leading-relaxed text-white/85 sm:text-base">
-                From monolithic brand identities and packaging to Swiss-grid digital platforms,
-                every pixel obeys the same discipline as a 50mm lens.
-              </p>
+          <div className="sticky top-0 flex h-[100svh] items-end px-6 pb-12 pt-20 sm:px-10 lg:items-center lg:py-24 lg:px-16">
+            <div className="mx-auto w-full max-w-[1440px]">
+              <div className="max-w-xl">
+                <span className="paren-label text-white/80">Design Direction · Systems</span>
+                <h2 className="mt-3 text-[clamp(2rem,6vw,5.25rem)] font-medium leading-[0.94] tracking-[-0.03em] text-white sm:mt-5">
+                  Great design is measured light &amp; structure.
+                </h2>
+                <p className="mt-4 max-w-md text-sm leading-relaxed text-white/85 sm:mt-6 sm:text-base">
+                  From monolithic brand identities and packaging to Swiss-grid digital platforms,
+                  every pixel obeys the same discipline as a 50mm lens.
+                </p>
 
-              <div className="mt-8 flex items-center gap-3">
-                <AdobeToolBadge code="Ps" />
-                <AdobeToolBadge code="Ai" />
-                <AdobeToolBadge code="Ae" />
-                <AdobeToolBadge code="Pr" />
-              </div>
+                <div className="mt-6 flex items-center gap-3 sm:mt-8">
+                  <AdobeToolBadge code="Ps" />
+                  <AdobeToolBadge code="Ai" />
+                  <AdobeToolBadge code="Ae" />
+                  <AdobeToolBadge code="Pr" />
+                </div>
 
-              <div className="mt-10 flex flex-wrap gap-4">
-                <Link to="/design" className="btn-pamidor-light" data-cursor="ARCHIVE">
-                  <span>Open Design Archive</span>
-                  <ArrowRight className="pamidor-arrow h-4 w-4" />
-                </Link>
+                <div className="mt-7 flex flex-wrap gap-4 sm:mt-10">
+                  <Link to="/design" className="btn-pamidor-light" data-cursor="ARCHIVE">
+                    <span>Open Design Archive</span>
+                    <ArrowRight className="pamidor-arrow h-4 w-4" />
+                  </Link>
+                </div>
               </div>
             </div>
           </div>
