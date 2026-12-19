@@ -1028,33 +1028,31 @@ export function ExplodedCameraStage() {
           </div>
         )}
 
-        {/* BEAT 0 (0%): HERO TITLE LAYER */}
+        {/* BEAT 0 (0%): HERO TITLE LAYER (Pamidor Studio Editorial Style) */}
         <div
-          className="pointer-events-none absolute inset-x-0 top-[11%] sm:top-[10%] z-0 mx-auto flex max-w-[1200px] flex-col items-center px-4 text-center transition-transform duration-300"
+          className="pointer-events-none absolute inset-x-0 top-[9.5%] sm:top-[10%] z-0 mx-auto flex max-w-[1440px] flex-col items-start px-6 text-left sm:px-10 lg:px-16 transition-transform duration-300"
           style={{
             opacity: story.heroOpacity,
             transform: `translateY(${(1 - story.heroOpacity) * -28}px)`,
           }}
         >
-          <span className="rounded-full border border-[var(--border-strong)] bg-white/40 px-4 py-1 font-mono text-[10px] tracking-[0.24em] uppercase text-[var(--text-secondary)]">
-            VOL. 1
+          <span className="paren-label text-[#6B6862]">
+            Vol. 01 · Colombo &amp; Galle
           </span>
-          <div className="mt-2 flex flex-col items-center leading-[0.88]">
-            <span className="font-sans text-2xl font-light tracking-[-0.02em] text-[var(--text-primary)] sm:text-4xl">
-              Minindu
-            </span>
-            <h1
-              className="mt-0.5 text-5xl font-bold tracking-[-0.03em] text-[var(--text-primary)] sm:text-7xl lg:text-[7.2rem]"
-              style={{ fontFamily: 'var(--font-editorial-bold)' }}
-            >
-              Vithanage
-            </h1>
-            <span
-              className="mt-2 text-2xl text-[var(--text-secondary)] sm:text-4xl"
-              style={{ fontFamily: 'var(--font-script)' }}
-            >
-              Every frame tells a story.
-            </span>
+          <h1 className="mt-2 text-[clamp(2.5rem,5.8vw,5.25rem)] font-medium leading-[0.88] tracking-[-0.03em] text-[#0A0A0A]">
+            Minindu<br />Vithanage
+          </h1>
+          <p className="mt-2.5 max-w-xs text-[clamp(0.9375rem,1.1vw,1.0625rem)] font-normal leading-[1.4] tracking-[-0.01em] text-[#6B6862]">
+            Brands, products &amp; optical stories.
+          </p>
+          <div className="mt-3.5 flex max-w-xs flex-wrap gap-1.5 sm:max-w-sm">
+            {['Brand Design', 'UI/UX', 'Art Direction', 'Southframe', 'Photography'].map(
+              (chip) => (
+                <span key={chip} className="chip-pamidor !px-2.5 !py-1 !text-[10px]">
+                  {chip}
+                </span>
+              )
+            )}
           </div>
         </div>
 
@@ -1080,26 +1078,21 @@ export function ExplodedCameraStage() {
           {/* BEAT 1: Camera Upper-Right, Portrait Center, Bio Left */}
           {story.beat1Opacity > 0.01 && (
             <div
-              className="pointer-events-none absolute inset-x-0 bottom-10 mx-auto max-w-[440px] border border-[var(--border-subtle)] bg-[#e4e4e2]/88 p-4 backdrop-blur-md md:inset-x-auto md:bottom-auto md:left-0 md:-mt-6 md:max-w-[430px] md:border-0 md:bg-transparent md:p-0 md:pr-6 md:backdrop-blur-none lg:max-w-[460px]"
+              className="pointer-events-none absolute inset-x-0 bottom-10 mx-auto max-w-[440px] border border-[#CCC9C4] bg-[#EFEEEB]/94 p-5 backdrop-blur-md md:inset-x-auto md:bottom-auto md:left-0 md:-mt-6 md:max-w-[440px] md:border-0 md:bg-transparent md:p-0 md:pr-6 md:backdrop-blur-none lg:max-w-[480px]"
               style={{
                 opacity: story.beat1Opacity,
                 transform: `translateY(${(1 - story.beat1Opacity) * 20}px)`,
               }}
             >
-              <div className="relative">
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -left-2 -top-5 text-5xl text-[var(--text-primary)]/12 sm:-top-7 sm:text-7xl"
-                  style={{ fontFamily: 'var(--font-script)' }}
-                >
-                  Minindu,
-                </span>
-                <h2 className="relative font-display text-3xl font-bold tracking-[0.06em] uppercase text-[var(--text-primary)] sm:text-5xl">
-                  MININDU,
-                </h2>
-              </div>
+              <span className="paren-label mb-3 text-[#6B6862]">
+                Creative Director · Photographer
+              </span>
 
-              <div className="mt-3 space-y-2.5 text-xs leading-relaxed text-[var(--text-secondary)] sm:mt-5 sm:space-y-4 sm:text-sm">
+              <h2 className="font-display text-[clamp(2.25rem,4.5vw,3.75rem)] font-medium leading-[0.95] tracking-[-0.03em] uppercase text-[#0A0A0A]">
+                Minindu<span className="text-[var(--accent-primary)]">.</span>
+              </h2>
+
+              <div className="mt-4 space-y-2.5 text-xs leading-relaxed text-[#6B6862] sm:mt-5 sm:space-y-4 sm:text-[15px]">
                 <p>
                   Working at the intersection of structured visual design and optical storytelling,
                   Minindu Vithanage crafts brand identity systems, tactile packaging, and digital
@@ -1115,7 +1108,7 @@ export function ExplodedCameraStage() {
                 </p>
               </div>
 
-              <div className="mt-3 font-mono text-[10px] tracking-[0.14em] text-[var(--text-muted)] sm:mt-6 sm:text-[11px]">
+              <div className="mt-4 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[#0A0A0A] sm:mt-6">
                 @minindu01
               </div>
             </div>
@@ -1133,11 +1126,11 @@ export function ExplodedCameraStage() {
               }}
             >
               <div className="mb-2.5 flex items-center justify-between sm:mb-4">
-                <span className="font-mono text-[9px] sm:text-[10px] tracking-[0.22em] uppercase text-[var(--accent-bright)]">
-                  01 · TWO PHOTOGRAPHY DIVISIONS
+                <span className="paren-label text-[var(--accent-primary)]">
+                  01 · Two Photography Divisions
                 </span>
-                <span className="hidden sm:inline font-mono text-[10px] tracking-[0.16em] uppercase text-[var(--text-muted)]">
-                  SELECT TO ENTER GALLERY
+                <span className="hidden sm:inline font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                  Select to enter gallery
                 </span>
               </div>
 
@@ -1146,20 +1139,20 @@ export function ExplodedCameraStage() {
                 <Link
                   to="/photography/southframe"
                   data-cursor="SOUTHFRAME"
-                  className="group flex flex-col justify-between border border-[var(--border-subtle)] bg-[#f8f8f6] p-3 shadow-[0_20px_48px_rgba(20,20,23,0.12)] transition-all duration-400 hover:-translate-y-1 hover:border-[var(--accent-primary)] sm:p-5"
+                  className="group flex flex-col justify-between border-[1.5px] border-[#CCC9C4] bg-[#FFFFFF] p-3 shadow-[0_18px_40px_-12px_rgba(10,10,10,0.16)] transition-all duration-300 hover:-translate-y-1 hover:border-[#0A0A0A] sm:p-5"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-[8px] tracking-[0.16em] uppercase text-[#141417] sm:text-[9px] sm:tracking-[0.22em]">
+                    <span className="font-archivo text-[8px] font-medium tracking-[0.12em] uppercase text-[#0A0A0A] sm:text-[10px]">
                       SOUTHFRAME
                     </span>
                     <div className="hidden sm:flex items-center gap-1.5">
-                      <span className="h-1 w-1 rounded-full bg-[#141417]" />
-                      <span className="h-1 w-1 rounded-full bg-[#141417]" />
-                      <span className="h-1 w-1 rounded-full bg-[#141417]" />
+                      <span className="h-1 w-1 bg-[var(--accent-primary)]" />
+                      <span className="h-1 w-1 bg-[#0A0A0A]" />
+                      <span className="h-1 w-1 bg-[#0A0A0A]" />
                     </div>
                   </div>
 
-                  <div className="mt-2.5 aspect-[4/3] w-full overflow-hidden bg-[#16161a] sm:mt-4">
+                  <div className="mt-2.5 aspect-[4/3] w-full overflow-hidden bg-[#0D0D0B] sm:mt-4">
                     <img
                       src={SOUTHFRAME_PHOTOS[0].src}
                       alt={SOUTHFRAME_PHOTOS[0].alt}
@@ -1168,20 +1161,20 @@ export function ExplodedCameraStage() {
                   </div>
 
                   <div className="mt-2.5 sm:mt-4">
-                    <h3 className="font-display text-sm font-bold leading-tight text-[#8b1e2d] sm:text-xl">
+                    <h3 className="font-display text-sm font-medium leading-tight tracking-[-0.02em] text-[var(--accent-primary)] sm:text-xl">
                       Southframe Studio.
                     </h3>
-                    <p className="mt-1 hidden text-[11px] leading-relaxed text-[#4c4a46] sm:block">
+                    <p className="mt-1 hidden text-[12px] leading-relaxed text-[#6B6862] sm:block">
                       Commercial campaigns, architecture, and flagship live events.
                     </p>
                   </div>
 
-                  <div className="mt-3 flex items-end justify-between border-t border-black/10 pt-2 sm:mt-5 sm:pt-3">
+                  <div className="mt-3 flex items-end justify-between border-t border-[#CCC9C4] pt-2 sm:mt-5 sm:pt-3">
                     <div>
-                      <div className="font-sans text-[10px] font-medium text-[#141417] sm:text-xs">
+                      <div className="font-sans text-[10px] font-medium text-[#0A0A0A] sm:text-xs">
                         01 Commercial
                       </div>
-                      <div className="hidden sm:block font-mono text-[9px] text-[#52504c]">
+                      <div className="hidden sm:block font-archivo text-[9px] uppercase tracking-[0.06em] text-[#6B6862]">
                         southframe.lk
                       </div>
                     </div>
@@ -1195,20 +1188,20 @@ export function ExplodedCameraStage() {
                 <Link
                   to="/photography/minindu"
                   data-cursor="FINE ART"
-                  className="group flex flex-col justify-between border border-[var(--border-subtle)] bg-[#f8f8f6] p-3 shadow-[0_20px_48px_rgba(20,20,23,0.12)] transition-all duration-400 hover:-translate-y-1 hover:border-[var(--accent-primary)] sm:p-5"
+                  className="group flex flex-col justify-between border-[1.5px] border-[#CCC9C4] bg-[#FFFFFF] p-3 shadow-[0_18px_40px_-12px_rgba(10,10,10,0.16)] transition-all duration-300 hover:-translate-y-1 hover:border-[#0A0A0A] sm:p-5"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-[8px] tracking-[0.16em] uppercase text-[#141417] sm:text-[9px] sm:tracking-[0.22em]">
+                    <span className="font-archivo text-[8px] font-medium tracking-[0.12em] uppercase text-[#0A0A0A] sm:text-[10px]">
                       PERSONAL
                     </span>
                     <div className="hidden sm:flex items-center gap-1.5">
-                      <span className="h-1 w-1 rounded-full bg-[#141417]" />
-                      <span className="h-1 w-1 rounded-full bg-[#141417]" />
-                      <span className="h-1 w-1 rounded-full bg-[#141417]" />
+                      <span className="h-1 w-1 bg-[#0A0A0A]" />
+                      <span className="h-1 w-1 bg-[#0A0A0A]" />
+                      <span className="h-1 w-1 bg-[#0A0A0A]" />
                     </div>
                   </div>
 
-                  <div className="mt-2.5 aspect-[4/3] w-full overflow-hidden bg-[#16161a] sm:mt-4">
+                  <div className="mt-2.5 aspect-[4/3] w-full overflow-hidden bg-[#0D0D0B] sm:mt-4">
                     <img
                       src={MININDU_PHOTOS[0].src}
                       alt={MININDU_PHOTOS[0].alt}
@@ -1217,20 +1210,20 @@ export function ExplodedCameraStage() {
                   </div>
 
                   <div className="mt-2.5 sm:mt-4">
-                    <h3 className="font-display text-sm font-bold leading-tight text-[#141417] sm:text-xl">
+                    <h3 className="font-display text-sm font-medium leading-tight tracking-[-0.02em] text-[#0A0A0A] transition-colors group-hover:text-[var(--accent-primary)] sm:text-xl">
                       Minindu Vithanage.
                     </h3>
-                    <p className="mt-1 hidden text-[11px] leading-relaxed text-[#4c4a46] sm:block">
+                    <p className="mt-1 hidden text-[12px] leading-relaxed text-[#6B6862] sm:block">
                       Portraiture, silver-gelatin street monochrome &amp; fine-art studies.
                     </p>
                   </div>
 
-                  <div className="mt-3 flex items-end justify-between border-t border-black/10 pt-2 sm:mt-5 sm:pt-3">
+                  <div className="mt-3 flex items-end justify-between border-t border-[#CCC9C4] pt-2 sm:mt-5 sm:pt-3">
                     <div>
-                      <div className="font-sans text-[10px] font-medium text-[#141417] sm:text-xs">
+                      <div className="font-sans text-[10px] font-medium text-[#0A0A0A] sm:text-xs">
                         02 Fine-Art
                       </div>
-                      <div className="hidden sm:block font-mono text-[9px] text-[#52504c]">
+                      <div className="hidden sm:block font-archivo text-[9px] uppercase tracking-[0.06em] text-[#6B6862]">
                         minindu.studio
                       </div>
                     </div>
@@ -1591,10 +1584,11 @@ export function ExplodedCameraStage() {
                         opacity: boxP,
                         transform: `translate3d(${slideX}px, ${slideY}px, 0) scale(${0.95 + boxP * 0.05})`,
                         backgroundColor: isActive
-                          ? 'rgba(139, 30, 45, 0.12)'
-                          : 'rgba(255, 255, 255, 0.92)',
-                        borderColor: isActive ? 'var(--accent-bright)' : 'var(--border-medium)',
-                        backdropFilter: 'blur(10px)',
+                          ? 'rgba(209, 36, 36, 0.1)'
+                          : 'rgba(255, 255, 255, 0.94)',
+                        borderColor: isActive ? 'var(--accent-primary)' : '#CCC9C4',
+                        borderWidth: '1.5px',
+                        backdropFilter: 'blur(8px)',
                       }}
                     >
                       <div className="flex items-center justify-between">
@@ -1669,7 +1663,7 @@ export function ExplodedCameraStage() {
                 >
                   {story.progress < 0.85
                     ? 'Keep scrolling to follow the story'
-                    : 'Full assembly detached · Scroll down to Contact'}
+                    : 'Full assembly detached · Scroll down to Selected Projects'}
                 </span>
               )}
             </div>

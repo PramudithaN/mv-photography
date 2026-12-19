@@ -1,49 +1,62 @@
 /* ==========================================================================
-   MININDU VITHANAGE PORTFOLIO — STUDIO LIGHT WHITE + CHARCOAL + BURGUNDY
-   Centralized color tokens: update here to adjust the entire site palette.
+   MININDU VITHANAGE PORTFOLIO : PAMIDOR SWISS-EDITORIAL SYSTEM
+   Warm studio canvas (#EFEEEB), night contrast (#0D0D0B), crimson (#D12424).
+   Strict 0px rectilinear geometry with 1.5px hairline dividers.
    ========================================================================== */
 
 :root {
-  /* Clean Studio Paper-White / Soft Neutral Backdrop */
-  --bg-primary: #e4e4e2;
-  --bg-elevated: #efefed;
+  /* Pamidor Studio Palette */
+  --bg-primary: #efeeeb;
+  --bg-elevated: #e7e5e0;
   --bg-surface: #ffffff;
-  --bg-surface-hover: #f7f7f5;
-  --bg-overlay: rgba(239, 239, 237, 0.92);
+  --bg-surface-hover: #f6f5f2;
+  --bg-overlay: rgba(239, 238, 235, 0.94);
+  --bg-night: #0d0d0b;
 
   /* Typography Families */
-  --font-display: 'Jost', 'Plus Jakarta Sans', sans-serif;
+  --font-display: 'Funnel Display', 'Space Grotesk', -apple-system, sans-serif;
+  --font-sans: 'Funnel Display', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-archivo: 'Archivo', 'Funnel Display', sans-serif;
+  --font-space: 'Space Grotesk', 'Funnel Display', sans-serif;
   --font-serif: 'Cormorant Garamond', Georgia, serif;
-  --font-editorial-bold: 'Playfair Display', Georgia, serif;
+  --font-editorial-bold: 'Space Grotesk', 'Funnel Display', sans-serif;
   --font-script: 'Mrs Saint Delafield', cursive;
-  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
-  /* Hairline Borders & Architectural Grid */
-  --border-subtle: rgba(20, 20, 23, 0.1);
-  --border-medium: rgba(20, 20, 23, 0.2);
-  --border-strong: rgba(20, 20, 23, 0.36);
-  --grid-line: rgba(20, 20, 23, 0.045);
+  /* Hairline Borders & Rules */
+  --border-subtle: rgba(10, 10, 10, 0.12);
+  --border-medium: #b8b5b0;
+  --border-strong: #0a0a0a;
+  --border-rule: #ccc9c4;
+  --border-chip: #b8b5b0;
+  --grid-line: rgba(10, 10, 10, 0.045);
 
-  /* Crisp Charcoal Ink Typography */
-  --text-primary: #141417;
-  --text-secondary: #4c4a46;
-  --text-muted: #7a7670;
+  /* Ink & Night Typography */
+  --text-primary: #0a0a0a;
+  --text-secondary: #6b6862;
+  --text-muted: #6b6862;
+  --night-body: #bfbab2;
+  --night-muted: #9e9991;
 
   /* Blueprint / CAD Linework */
-  --line-primary: rgba(20, 20, 23, 0.82);
-  --line-secondary: rgba(20, 20, 23, 0.35);
-  --line-guide: rgba(20, 20, 23, 0.14);
+  --line-primary: rgba(10, 10, 10, 0.85);
+  --line-secondary: rgba(10, 10, 10, 0.35);
+  --line-guide: rgba(10, 10, 10, 0.14);
 
-  /* Burgundy / Maroon Signature Accent System */
-  --accent-primary: #8b1e2d;         /* Deep Burgundy / Maroon */
-  --accent-bright: #b82438;          /* Crisp Crimson Highlight */
-  --accent-soft: #a62a3d;
-  --accent-dark: #5e111d;
-  --accent-tint: rgba(139, 30, 45, 0.1);
-  --accent-glow: rgba(184, 36, 56, 0.22);
-  --accent-line: rgba(184, 36, 56, 0.72);
+  /* Pamidor Crimson Accent System */
+  --accent-primary: #d12424;
+  --accent-bright: #d12424;
+  --accent-soft: #e03a3a;
+  --accent-dark: #8f1515;
+  --accent-tint: rgba(209, 36, 36, 0.08);
+  --accent-glow: rgba(209, 36, 36, 0.24);
+  --accent-line: rgba(209, 36, 36, 0.78);
+
+  /* Elevation (used sparingly on floating/tilted elements) */
+  --shadow-editorial: 0 18px 40px -12px rgba(10, 10, 10, 0.28);
+  --shadow-night: 0 14px 32px -10px rgba(0, 0, 0, 0.55);
 
   /* Easing */
   --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-reveal: cubic-bezier(0.16, 1, 0.3, 1);
 }

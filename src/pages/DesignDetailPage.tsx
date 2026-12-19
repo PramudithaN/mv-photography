@@ -13,35 +13,38 @@ export function DesignDetailPage() {
     <main className="min-h-screen bg-[var(--bg-primary)] pt-24 pb-24">
       <article className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
         {/* Top Back Navigation */}
-        <div className="flex flex-col items-start gap-2 border-b border-[var(--border-subtle)] pb-5 pt-4 sm:flex-row sm:items-center sm:justify-between sm:pb-6">
+        <div className="flex flex-col items-start gap-2 border-b-[1.5px] border-[#CCC9C4] pb-5 pt-4 sm:flex-row sm:items-center sm:justify-between sm:pb-6">
           <Link
-            to="/#design"
+            to="/#projects"
             data-cursor="BACK"
-            className="inline-flex min-h-[44px] items-center gap-2 font-mono text-[11px] tracking-[0.2em] uppercase text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+            className="inline-flex min-h-[44px] items-center gap-2 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[#6B6862] transition-colors hover:text-[var(--accent-primary)]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             All Design Case Studies
           </Link>
-          <span className="font-mono text-[10px] tracking-[0.24em] uppercase text-[var(--accent-bright)]">
-            CASE STUDY {project.index} · {project.category}
+          <span className="paren-label text-[var(--accent-primary)]">
+            Case Study {project.index} · {project.category}
           </span>
         </div>
 
         {/* Title & Metadata Grid */}
         <header className="mt-12 grid grid-cols-1 gap-10 lg:grid-cols-12">
           <div className="lg:col-span-7">
-            <h1 className="font-display text-4xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-6xl">
+            <h1
+              className="text-[clamp(2.5rem,7.2vw,6.25rem)] font-medium leading-[0.92] tracking-[-0.03em] text-[#0A0A0A]"
+              style={{ fontFamily: 'var(--font-space)' }}
+            >
               {project.title}
             </h1>
-            <p className="mt-3 font-serif text-2xl italic text-[var(--text-secondary)]">
+            <p className="mt-4 text-xl font-normal text-[#6B6862] sm:text-2xl">
               {project.subtitle}
             </p>
-            <p className="mt-6 max-w-2xl text-base leading-relaxed text-[var(--text-secondary)]">
+            <p className="mt-6 max-w-2xl text-base leading-relaxed text-[#6B6862]">
               {project.summary}
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-6 border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 lg:col-span-5">
+          <div className="grid grid-cols-2 gap-6 border-[1.5px] border-[#CCC9C4] bg-[#EFEEEB] p-6 lg:col-span-5">
             <div>
               <div className="font-mono text-[9px] tracking-[0.2em] uppercase text-[var(--text-muted)]">
                 Client

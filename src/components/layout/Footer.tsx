@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-import { ArrowUpRight } from 'lucide-react';
 import { SITE_INFO } from '../../data/site';
 import { SocialIcon } from '../ui/SocialIcon';
 
@@ -8,96 +7,78 @@ export function Footer() {
 
   return (
     <footer
-      className="border-t bg-[var(--bg-primary)]"
-      style={{ borderColor: 'var(--border-subtle)' }}
+      data-cursor-invert="true"
+      className="relative z-20 bg-[#0D0D0B] text-white"
     >
-      <div className="mx-auto max-w-[1440px] px-5 py-14 sm:px-8 lg:px-12">
-        <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
-          <div className="md:col-span-5">
-            <div className="flex items-center gap-3">
-              <span className="h-2 w-2 rounded-full bg-[var(--accent-bright)]" />
-              <span className="font-display text-sm font-semibold tracking-[0.24em] uppercase">
-                {SITE_INFO.name}
-              </span>
-            </div>
-            <p className="mt-4 max-w-md text-sm leading-relaxed text-[var(--text-secondary)]">
-              {SITE_INFO.tagline} Operating globally from Colombo across brand design, Southframe
-              commercial production, and personal photographic studies.
-            </p>
-          </div>
+      <div className="h-px w-full bg-white/10" />
 
-          <div className="md:col-span-3">
-            <div className="font-mono text-[10px] tracking-[0.24em] uppercase text-[var(--text-muted)]">
-              Divisions
-            </div>
-            <ul className="mt-4 space-y-1 text-sm">
-              <li>
-                <Link
-                  to="/design"
-                  className="inline-flex min-h-[44px] items-center text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
-                >
-                  Design Moodboards
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/#design"
-                  className="inline-flex min-h-[44px] items-center text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
-                >
-                  Design Showcase (3D Story)
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/photography/southframe"
-                  className="inline-flex min-h-[44px] items-center gap-1.5 text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-bright)]"
-                >
-                  Southframe Studio <ArrowUpRight className="h-3.5 w-3.5" />
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/photography/minindu"
-                  className="inline-flex min-h-[44px] items-center gap-1.5 text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-bright)]"
-                >
-                  Minindu Vithanage Photography <ArrowUpRight className="h-3.5 w-3.5" />
-                </Link>
-              </li>
-            </ul>
-          </div>
+      <div className="mx-auto max-w-[1440px] px-6 pt-16 pb-10 sm:px-10 lg:px-16 lg:pt-24">
+        {/* Oversized Pamidor-style Full-Width Wordmark */}
+        <div className="pr-2">
+          <Link
+            to="/"
+            className="block select-none whitespace-nowrap text-[clamp(2rem,8.8vw,8.25rem)] font-medium leading-[0.88] tracking-[-0.04em] uppercase text-white transition-colors duration-300 hover:text-[var(--accent-primary)]"
+            data-cursor="HOME"
+          >
+            MININDU.STUDIO<sup className="ml-1 align-top text-[0.26em] font-normal">®</sup>
+          </Link>
+        </div>
 
-          <div className="md:col-span-4">
-            <div className="font-mono text-[10px] tracking-[0.24em] uppercase text-[var(--text-muted)]">
-              Channels
-            </div>
-            <ul className="mt-4 space-y-1 text-sm">
+        {/* Middle Split Row */}
+        <div className="mt-14 flex flex-col justify-between gap-10 border-t border-white/10 pt-10 lg:mt-20 lg:flex-row lg:items-end">
+          <p className="max-w-xl text-[clamp(1.25rem,2.6vw,2.25rem)] font-medium leading-[1.15] tracking-[-0.015em] uppercase text-white">
+            Somewhere between structure and instinct.
+          </p>
+
+          <div className="flex flex-col items-start gap-5 lg:items-end">
+            <a
+              href={`mailto:${SITE_INFO.email}`}
+              className="border-b border-white/25 pb-0.5 font-archivo text-xs font-medium tracking-[0.08em] uppercase text-white transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] sm:text-sm"
+            >
+              {SITE_INFO.email}
+            </a>
+
+            {/* Social Icons */}
+            <div className="flex flex-wrap items-center gap-4">
               {SITE_INFO.socials.map((social) => (
-                <li key={social.label}>
-                  <a
-                    href={social.href}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="group flex min-h-[44px] items-center justify-between border-b border-[var(--border-subtle)] py-2 text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]"
-                  >
-                    <span className="inline-flex items-center gap-2.5">
-                      <SocialIcon id={social.id} className="h-3.5 w-3.5 shrink-0 opacity-80 group-hover:text-[var(--accent-bright)] group-hover:opacity-100" />
-                      <span>{social.label}</span>
-                    </span>
-                    <span className="font-mono text-[11px] text-[var(--text-muted)] group-hover:text-[var(--accent-bright)]">
-                      {social.handle}
-                    </span>
-                  </a>
-                </li>
+                <a
+                  key={social.id}
+                  href={social.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={social.label}
+                  className="inline-flex h-10 w-10 items-center justify-center border border-white/15 text-white transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
+                >
+                  <SocialIcon id={social.id} className="h-4 w-4" />
+                </a>
               ))}
-            </ul>
+            </div>
+
+            {/* Utility Links */}
+            <div className="flex flex-wrap items-center gap-5 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[#9E9991]">
+              <Link to="/design" className="transition-colors hover:text-[var(--accent-primary)]">
+                Design
+              </Link>
+              <Link
+                to="/photography/southframe"
+                className="transition-colors hover:text-[var(--accent-primary)]"
+              >
+                Southframe
+              </Link>
+              <Link
+                to="/photography/minindu"
+                className="transition-colors hover:text-[var(--accent-primary)]"
+              >
+                Photography
+              </Link>
+            </div>
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-[var(--border-subtle)] pt-6 font-mono text-[11px] text-[var(--text-muted)] sm:flex-row sm:items-center">
+        {/* Bottom Legal Bar */}
+        <div className="mt-14 flex flex-col items-start justify-between gap-3 border-t border-white/10 pt-6 font-archivo text-[11px] tracking-[0.05em] text-[#9E9991] sm:flex-row sm:items-center">
           <span>© {year} Minindu Vithanage · Southframe. All rights reserved.</span>
-          <span className="tracking-[0.16em] uppercase">
-            35MM · FULL FRAME · DESIGNED WITH PRECISION
-          </span>
+          <span className="uppercase">Galle &amp; Colombo, Sri Lanka · Available Worldwide</span>
         </div>
       </div>
     </footer>

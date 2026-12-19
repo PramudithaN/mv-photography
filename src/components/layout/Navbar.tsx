@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Menu, X, ChevronDown, ArrowUpRight } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, ChevronDown } from 'lucide-react';
 import { SITE_INFO } from '../../data/site';
 import { scrollToHomeSection } from '../../utils/scrollToSection';
 
@@ -12,7 +12,7 @@ export function Navbar() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 32);
+    const onScroll = () => setScrolled(window.scrollY > 36);
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
     return () => window.removeEventListener('scroll', onScroll);
@@ -31,9 +31,7 @@ export function Navbar() {
     document.documentElement.style.overflow = 'hidden';
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setMobileOpen(false);
-      }
+      if (e.key === 'Escape') setMobileOpen(false);
     };
     window.addEventListener('keydown', onKeyDown);
 
@@ -46,64 +44,64 @@ export function Navbar() {
 
   const scrollToSection = (sectionId: string) => {
     setMobileOpen(false);
+    setPhotoDropdown(false);
     if (location.pathname !== '/') {
       navigate(`/#${sectionId}`);
       return;
     }
-
     scrollToHomeSection(sectionId, 'smooth');
   };
 
   return (
     <>
       <header
-        className="fixed inset-x-0 top-0 z-50 transition-all duration-500"
+        className="fixed inset-x-0 top-0 z-50 transition-all duration-300"
         style={{
-          backgroundColor: scrolled ? 'rgba(243, 243, 241, 0.88)' : 'transparent',
-          backdropFilter: scrolled ? 'blur(14px)' : 'none',
-          borderBottom: scrolled ? '1px solid var(--border-subtle)' : '1px solid transparent',
+          backgroundColor: scrolled ? 'rgba(239, 238, 235, 0.92)' : 'transparent',
+          backdropFilter: scrolled ? 'blur(10px)' : 'none',
+          borderBottom: scrolled ? '1.5px solid #CCC9C4' : '1.5px solid transparent',
         }}
       >
-        <div className="mx-auto flex h-18 max-w-[1440px] items-center justify-between px-5 sm:px-8 lg:px-12">
-          {/* Brand Wordmark */}
+        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between px-6 sm:px-10 lg:h-[72px] lg:px-16">
+          {/* Pamidor-style minimal wordmark */}
           <Link
             to="/"
-            className="group flex items-center gap-3"
+            className="group inline-flex items-baseline gap-0.5 text-[15px] font-semibold tracking-[-0.02em] uppercase text-[var(--text-primary)] transition-colors hover:text-[var(--accent-primary)] sm:text-[17px]"
             data-cursor="HOME"
           >
-            <span className="relative flex h-7 w-7 items-center justify-center border border-[var(--border-medium)] text-[11px] font-mono tracking-wider transition-colors group-hover:border-[var(--accent-bright)]">
-              {SITE_INFO.monogram}
-            </span>
-            <div className="flex flex-col">
-              <span className="font-display text-xs font-medium tracking-[0.24em] uppercase text-[var(--text-primary)]">
-                Minindu Vithanage
-              </span>
-              <span className="font-mono text-[9px] tracking-[0.2em] uppercase text-[var(--text-muted)]">
-                Design · Photography
-              </span>
-            </div>
+            <span>MININDU.STUDIO</span>
+            <span className="font-archivo text-[9px] font-medium align-top">®</span>
           </Link>
 
-          {/* Desktop Navigation */}
-          <nav className="hidden md:flex items-center gap-8">
+          {/* Subtle Inline Desktop Navigation (Pamidor aesthetic: crisp Archivo, 0px) */}
+          <nav aria-label="Primary" className="hidden items-center gap-7 md:flex lg:gap-8">
             <button
               type="button"
               onClick={() => scrollToSection('camera-blueprint')}
-              className="font-mono text-[11px] tracking-[0.18em] uppercase text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
-              data-cursor="SCROLL"
+              className="font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)]"
+              data-cursor="OPTICS"
             >
               Optics
             </button>
+
             <button
               type="button"
-              onClick={() => scrollToSection('design')}
-              className="font-mono text-[11px] tracking-[0.18em] uppercase text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
-              data-cursor="VIEW"
+              onClick={() => scrollToSection('projects')}
+              className="font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)]"
+              data-cursor="WORK"
             >
-              Design
+              Work
             </button>
 
-            {/* Photography Dropdown Split */}
+            <Link
+              to="/design"
+              className="font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)]"
+              data-cursor="DESIGN"
+            >
+              Design
+            </Link>
+
+            {/* Photography Dropdown */}
             <div
               className="relative"
               onMouseEnter={() => setPhotoDropdown(true)}
@@ -111,65 +109,54 @@ export function Navbar() {
             >
               <button
                 type="button"
-                onClick={() => scrollToSection('photography')}
-                className="flex items-center gap-1.5 py-2 font-mono text-[11px] tracking-[0.18em] uppercase text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
-                data-cursor="EXPLORE"
+                onClick={() => scrollToSection('skillset')}
+                className="flex items-center gap-1 py-2 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)]"
+                data-cursor="PHOTO"
               >
                 Photography
                 <ChevronDown
-                  className={`h-3.5 w-3.5 transition-transform duration-300 ${
-                    photoDropdown ? 'rotate-180 text-[var(--accent-bright)]' : ''
+                  className={`h-3 w-3 transition-transform duration-300 ${
+                    photoDropdown ? 'rotate-180 text-[var(--accent-primary)]' : ''
                   }`}
                 />
               </button>
 
               {photoDropdown && (
                 <div
-                  className="absolute right-0 top-full w-72 border p-2 shadow-2xl"
-                  style={{
-                    backgroundColor: 'rgba(243, 243, 241, 0.96)',
-                    borderColor: 'var(--border-medium)',
-                    backdropFilter: 'blur(16px)',
-                  }}
+                  className="absolute right-0 top-full w-72 border border-[#CCC9C4] bg-[#EFEEEB] p-2 shadow-[0_18px_40px_-12px_rgba(10,10,10,0.22)]"
                 >
                   <Link
                     to="/photography/southframe"
-                    className="group/item flex items-start justify-between border border-transparent p-3 transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--bg-surface)]"
+                    className="group/item flex items-start justify-between p-3 transition-colors hover:bg-[#0A0A0A] hover:text-white"
                     data-cursor="OPEN"
                   >
                     <div>
-                      <div className="flex items-center gap-2">
-                        <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-bright)]" />
-                        <span className="font-display text-xs font-semibold tracking-[0.16em] uppercase text-[var(--text-primary)]">
-                          Southframe
-                        </span>
+                      <div className="font-sans text-sm font-medium tracking-[-0.01em]">
+                        Southframe Studio
                       </div>
-                      <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
-                        Commercial, Brand & Event Studio
+                      <p className="mt-0.5 font-archivo text-[10px] tracking-[0.06em] uppercase opacity-70">
+                        Commercial · Brand · Events
                       </p>
                     </div>
-                    <ArrowUpRight className="h-3.5 w-3.5 text-[var(--text-muted)] transition-transform group-hover/item:-translate-y-0.5 group-hover/item:translate-x-0.5 group-hover/item:text-[var(--accent-bright)]" />
+                    <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 transition-transform group-hover/item:-translate-y-0.5 group-hover/item:translate-x-0.5 group-hover/item:text-[var(--accent-primary)]" />
                   </Link>
 
-                  <div className="my-1 h-px bg-[var(--border-subtle)]" />
+                  <div className="my-1 h-px bg-[#CCC9C4]" />
 
                   <Link
                     to="/photography/minindu"
-                    className="group/item flex items-start justify-between border border-transparent p-3 transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--bg-surface)]"
+                    className="group/item flex items-start justify-between p-3 transition-colors hover:bg-[#0A0A0A] hover:text-white"
                     data-cursor="OPEN"
                   >
                     <div>
-                      <div className="flex items-center gap-2">
-                        <span className="h-1.5 w-1.5 rounded-full bg-[var(--text-primary)]" />
-                        <span className="font-serif text-sm italic tracking-wide text-[var(--text-primary)]">
-                          Minindu Vithanage Photography
-                        </span>
+                      <div className="font-sans text-sm font-medium tracking-[-0.01em]">
+                        Minindu Photography
                       </div>
-                      <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
-                        Personal, Editorial, Portrait & Fine-Art
+                      <p className="mt-0.5 font-archivo text-[10px] tracking-[0.06em] uppercase opacity-70">
+                        Personal · Editorial · Fine-Art
                       </p>
                     </div>
-                    <ArrowUpRight className="h-3.5 w-3.5 text-[var(--text-muted)] transition-transform group-hover/item:-translate-y-0.5 group-hover/item:translate-x-0.5 group-hover/item:text-[var(--accent-bright)]" />
+                    <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 transition-transform group-hover/item:-translate-y-0.5 group-hover/item:translate-x-0.5 group-hover/item:text-[var(--accent-primary)]" />
                   </Link>
                 </div>
               )}
@@ -178,145 +165,123 @@ export function Navbar() {
             <button
               type="button"
               onClick={() => scrollToSection('contact')}
-              className="border px-4 py-2 font-mono text-[11px] tracking-[0.18em] uppercase text-[var(--text-primary)] transition-all duration-300 hover:border-[var(--accent-bright)] hover:bg-[var(--accent-primary)] hover:text-white"
-              style={{
-                borderColor: 'var(--accent-primary)',
-              }}
+              className="group/btn inline-flex items-center gap-2 border border-[#0A0A0A] bg-[#0A0A0A] px-3.5 py-2 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-white transition-colors duration-300 hover:bg-transparent hover:text-[#0A0A0A]"
               data-cursor="INQUIRE"
             >
               Contact
+              <ArrowRight className="pamidor-arrow h-3 w-3" />
             </button>
           </nav>
 
-          {/* Mobile Menu Trigger */}
+          {/* Pamidor Minimal 2-Line Hamburger (Mobile) */}
           <button
             type="button"
             onClick={() => setMobileOpen((v) => !v)}
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileOpen}
-            aria-controls="mobile-nav-drawer"
-            className="flex h-11 w-11 items-center justify-center border border-[var(--border-medium)] text-[var(--text-primary)] md:hidden"
+            aria-controls="site-menu"
+            className="relative z-[60] flex h-11 w-11 flex-col items-end justify-center gap-[8px] md:hidden"
           >
-            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            <span
+              className={`block h-[2px] w-8 bg-[#0A0A0A] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                mobileOpen ? 'translate-y-[5px] rotate-45' : ''
+              }`}
+            />
+            <span
+              className={`block h-[2px] w-8 bg-[#0A0A0A] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                mobileOpen ? '-translate-y-[5px] -rotate-45' : ''
+              }`}
+            />
           </button>
         </div>
       </header>
 
-      {/* Mobile Fullscreen Architectural Overlay */}
-      {mobileOpen && (
+      {/* Pamidor Full-Screen Slide-Over Mobile Drawer */}
+      <div
+        className={`fixed inset-0 z-40 transition-opacity duration-300 md:hidden ${
+          mobileOpen ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
+        }`}
+      >
+        {/* Scrim */}
         <div
-          id="mobile-nav-drawer"
+          className="absolute inset-0 bg-[#0A0A0A]/25"
+          onClick={() => setMobileOpen(false)}
+          aria-hidden="true"
+        />
+
+        {/* Slide-over panel */}
+        <div
+          id="site-menu"
           role="dialog"
           aria-modal="true"
           aria-label="Mobile navigation"
           data-lenis-prevent
-          className="fixed inset-0 z-40 flex flex-col justify-between gap-8 overflow-y-auto overscroll-contain px-6 pt-24 pb-[max(2.5rem,env(safe-area-inset-bottom))] md:hidden"
-          style={{ backgroundColor: 'var(--bg-primary)' }}
+          className={`absolute inset-0 flex flex-col justify-between overflow-y-auto overscroll-contain bg-[#EFEEEB] px-6 pt-28 pb-10 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            mobileOpen ? 'translate-x-0' : 'translate-x-full'
+          }`}
         >
-          <div className="flex flex-col gap-5">
-            <span className="font-mono text-[10px] tracking-[0.26em] uppercase text-[var(--accent-bright)]">
-              Navigation // Index
-            </span>
+          <div className="flex flex-col">
+            <span className="paren-label mb-6 text-[var(--text-secondary)]">Navigation</span>
 
             <button
               type="button"
               onClick={() => scrollToSection('camera-blueprint')}
-              className="flex min-h-[44px] items-baseline justify-between border-b border-[var(--border-subtle)] pb-3.5 text-left"
+              className="border-t border-[#CCC9C4] py-4 text-left text-[clamp(2rem,8vw,2.75rem)] font-medium leading-[1.08] tracking-[-0.02em] text-[#0A0A0A] transition-colors hover:text-[var(--accent-primary)]"
             >
-              <span className="font-display text-2xl font-medium tracking-tight text-[var(--text-primary)]">
-                Optics &amp; 3D Story
-              </span>
-              <span className="font-mono text-xs text-[var(--text-muted)]">01</span>
+              Optics
             </button>
 
-            <div className="flex flex-col gap-2.5 border-b border-[var(--border-subtle)] pb-4">
-              <button
-                type="button"
-                onClick={() => scrollToSection('design')}
-                className="flex min-h-[44px] items-baseline justify-between text-left"
-              >
-                <span className="font-display text-2xl font-medium tracking-tight text-[var(--text-primary)]">
-                  Design
-                </span>
-                <span className="font-mono text-xs text-[var(--text-muted)]">02</span>
-              </button>
-              <div className="pl-3">
-                <Link
-                  to="/design"
-                  className="flex min-h-[44px] items-center justify-between border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2.5"
-                >
-                  <div>
-                    <div className="font-display text-sm font-semibold uppercase tracking-[0.14em]">
-                      Design Moodboards
-                    </div>
-                    <div className="font-mono text-[10px] text-[var(--text-secondary)]">
-                      Manipulations · Flyers · Logos &amp; Case Studies
-                    </div>
-                  </div>
-                  <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--accent-bright)]" />
-                </Link>
-              </div>
-            </div>
+            <button
+              type="button"
+              onClick={() => scrollToSection('projects')}
+              className="border-t border-[#CCC9C4] py-4 text-left text-[clamp(2rem,8vw,2.75rem)] font-medium leading-[1.08] tracking-[-0.02em] text-[#0A0A0A] transition-colors hover:text-[var(--accent-primary)]"
+            >
+              Work
+            </button>
 
-            <div className="flex flex-col gap-3 border-b border-[var(--border-subtle)] pb-4">
-              <button
-                type="button"
-                onClick={() => scrollToSection('photography')}
-                className="flex min-h-[44px] items-baseline justify-between text-left"
-              >
-                <span className="font-display text-2xl font-medium tracking-tight text-[var(--text-primary)]">
-                  Photography
-                </span>
-                <span className="font-mono text-xs text-[var(--text-muted)]">03</span>
-              </button>
-              <div className="grid grid-cols-1 gap-2.5 pl-3">
-                <Link
-                  to="/photography/southframe"
-                  className="flex min-h-[44px] items-center justify-between border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3"
-                >
-                  <div>
-                    <div className="font-display text-sm font-semibold uppercase tracking-[0.14em]">
-                      Southframe
-                    </div>
-                    <div className="font-mono text-[10px] text-[var(--text-secondary)]">
-                      Commercial · Brand · Events
-                    </div>
-                  </div>
-                  <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--accent-bright)]" />
-                </Link>
-                <Link
-                  to="/photography/minindu"
-                  className="flex min-h-[44px] items-center justify-between border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3"
-                >
-                  <div>
-                    <div className="font-serif text-lg italic">Minindu Vithanage Photography</div>
-                    <div className="font-mono text-[10px] text-[var(--text-secondary)]">
-                      Personal · Editorial · Fine-Art
-                    </div>
-                  </div>
-                  <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--accent-bright)]" />
-                </Link>
-              </div>
-            </div>
+            <Link
+              to="/design"
+              className="border-t border-[#CCC9C4] py-4 text-[clamp(2rem,8vw,2.75rem)] font-medium leading-[1.08] tracking-[-0.02em] text-[#0A0A0A] transition-colors hover:text-[var(--accent-primary)]"
+            >
+              Design Archive
+            </Link>
+
+            <Link
+              to="/photography/southframe"
+              className="border-t border-[#CCC9C4] py-4 text-[clamp(2rem,8vw,2.75rem)] font-medium leading-[1.08] tracking-[-0.02em] text-[#0A0A0A] transition-colors hover:text-[var(--accent-primary)]"
+            >
+              Southframe
+            </Link>
+
+            <Link
+              to="/photography/minindu"
+              className="border-t border-[#CCC9C4] py-4 text-[clamp(2rem,8vw,2.75rem)] font-medium leading-[1.08] tracking-[-0.02em] text-[#0A0A0A] transition-colors hover:text-[var(--accent-primary)]"
+            >
+              Photography
+            </Link>
 
             <button
               type="button"
               onClick={() => scrollToSection('contact')}
-              className="flex min-h-[44px] items-baseline justify-between border-b border-[var(--border-subtle)] pb-3.5 text-left"
+              className="border-y border-[#CCC9C4] py-4 text-left text-[clamp(2rem,8vw,2.75rem)] font-medium leading-[1.08] tracking-[-0.02em] text-[#0A0A0A] transition-colors hover:text-[var(--accent-primary)]"
             >
-              <span className="font-display text-2xl font-medium tracking-tight text-[var(--text-primary)]">
-                About &amp; Contact
-              </span>
-              <span className="font-mono text-xs text-[var(--text-muted)]">04</span>
+              Contact
             </button>
           </div>
 
-          <div className="font-mono text-[11px] text-[var(--text-muted)]">
-            <div>{SITE_INFO.location}</div>
-            <div className="mt-1 text-[var(--text-secondary)]">{SITE_INFO.email}</div>
+          <div className="mt-10 flex flex-col gap-2">
+            <a
+              href={`mailto:${SITE_INFO.email}`}
+              className="w-fit border-b border-[#0A0A0A]/30 pb-0.5 font-archivo text-xs font-medium tracking-[0.06em] uppercase text-[#6B6862] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
+            >
+              {SITE_INFO.email}
+            </a>
+            <span className="font-archivo text-[11px] tracking-[0.06em] uppercase text-[#6B6862]">
+              {SITE_INFO.location}
+            </span>
           </div>
         </div>
-      )}
+      </div>
     </>
   );
 }

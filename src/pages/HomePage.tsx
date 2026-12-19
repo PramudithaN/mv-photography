@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import { ExplodedCameraStage } from '../components/camera/ExplodedCameraStage';
-import { AboutContactSection } from '../components/home/AboutContactSection';
+import { UnifiedCameraHome } from '../components/home/UnifiedCameraHome';
 import { scrollToHomeSection } from '../utils/scrollToSection';
 
 export function HomePage() {
@@ -18,8 +17,7 @@ export function HomePage() {
 
   return (
     <main>
-      <ExplodedCameraStage />
-      <AboutContactSection />
+      <UnifiedCameraHome />
     </main>
   );
 }

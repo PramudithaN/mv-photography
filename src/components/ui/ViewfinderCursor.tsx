@@ -7,9 +7,9 @@ export function ViewfinderCursor() {
   const dotRef = useRef<HTMLDivElement | null>(null);
   const [label, setLabel] = useState<string>('');
   const [active, setActive] = useState(false);
+  const [inverted, setInverted] = useState(false);
   const [visible, setVisible] = useState(false);
 
-  // Reset sticky cursor badges whenever route changes
   useEffect(() => {
     setLabel('');
     setActive(false);
@@ -34,10 +34,11 @@ export function ViewfinderCursor() {
       setVisible(true);
 
       const target = e.target as HTMLElement | null;
+      setInverted(Boolean(target?.closest('[data-cursor-invert="true"]')));
+
       const interactive = target?.closest<HTMLElement>('[data-cursor], a, button, [role="button"]');
       if (interactive) {
-        const customLabel = interactive.getAttribute('data-cursor') || '';
-        setLabel(customLabel);
+        setLabel(interactive.getAttribute('data-cursor') || '');
         setActive(true);
       } else {
         setLabel('');
@@ -83,53 +84,55 @@ export function ViewfinderCursor() {
   }, []);
 
   const hasLabel = Boolean(label);
+  const bracketColor = active
+    ? 'var(--accent-primary)'
+    : inverted
+      ? 'rgba(239, 238, 235, 0.55)'
+      : 'rgba(10, 10, 10, 0.45)';
 
   return (
     <>
-      {/* Outer viewfinder corner bracket frame */}
+      {/* Sharp 0px viewfinder bracket frame */}
       <div
         ref={reticleRef}
         aria-hidden="true"
-        className="pointer-events-none fixed left-0 top-0 z-[90] hidden md:flex items-center justify-center transition-opacity duration-200"
-        style={{
-          opacity: visible ? 1 : 0,
-        }}
+        className="pointer-events-none fixed left-0 top-0 z-[90] hidden items-center justify-center transition-opacity duration-200 md:flex"
+        style={{ opacity: visible ? 1 : 0 }}
       >
         <div
           className="relative flex items-center justify-center transition-all duration-300"
           style={{
-            width: hasLabel ? 92 : active ? 46 : 30,
-            height: hasLabel ? 36 : active ? 46 : 30,
-            backgroundColor: hasLabel ? 'rgba(139, 30, 45, 0.14)' : 'transparent',
-            backdropFilter: hasLabel ? 'blur(6px)' : 'none',
-            borderRadius: hasLabel ? '2px' : '0px',
+            width: hasLabel ? 92 : active ? 42 : 28,
+            height: hasLabel ? 32 : active ? 42 : 28,
+            backgroundColor: hasLabel
+              ? inverted
+                ? 'rgba(209, 36, 36, 0.24)'
+                : 'rgba(209, 36, 36, 0.12)'
+              : 'transparent',
+            borderRadius: '0px',
           }}
         >
-          {/* Top-left viewfinder bracket */}
           <span
             className="absolute left-0 top-0 h-2.5 w-2.5 border-l border-t transition-colors duration-200"
-            style={{ borderColor: active ? 'var(--accent-bright)' : 'rgba(20,20,23,0.45)' }}
+            style={{ borderColor: bracketColor }}
           />
-          {/* Top-right viewfinder bracket */}
           <span
             className="absolute right-0 top-0 h-2.5 w-2.5 border-r border-t transition-colors duration-200"
-            style={{ borderColor: active ? 'var(--accent-bright)' : 'rgba(20,20,23,0.45)' }}
+            style={{ borderColor: bracketColor }}
           />
-          {/* Bottom-left viewfinder bracket */}
           <span
             className="absolute bottom-0 left-0 h-2.5 w-2.5 border-b border-l transition-colors duration-200"
-            style={{ borderColor: active ? 'var(--accent-bright)' : 'rgba(20,20,23,0.45)' }}
+            style={{ borderColor: bracketColor }}
           />
-          {/* Bottom-right viewfinder bracket */}
           <span
             className="absolute bottom-0 right-0 h-2.5 w-2.5 border-b border-r transition-colors duration-200"
-            style={{ borderColor: active ? 'var(--accent-bright)' : 'rgba(20,20,23,0.45)' }}
+            style={{ borderColor: bracketColor }}
           />
 
           {hasLabel && (
             <span
-              className="font-mono text-[10px] tracking-[0.22em] uppercase"
-              style={{ color: 'var(--text-primary)' }}
+              className="font-archivo text-[10px] font-medium tracking-[0.14em] uppercase"
+              style={{ color: inverted ? '#EFEEEB' : '#0A0A0A' }}
             >
               {label}
             </span>
@@ -137,17 +140,20 @@ export function ViewfinderCursor() {
         </div>
       </div>
 
-      {/* Crisp center focus dot */}
+      {/* Crisp square center focus dot (0px radius) */}
       <div
         ref={dotRef}
         aria-hidden="true"
-        className="pointer-events-none fixed left-0 top-0 z-[91] hidden md:block rounded-full transition-opacity duration-200"
+        className="pointer-events-none fixed left-0 top-0 z-[91] hidden transition-opacity duration-200 md:block"
         style={{
-          width: hasLabel ? 0 : 5,
-          height: hasLabel ? 0 : 5,
+          width: hasLabel ? 0 : 4,
+          height: hasLabel ? 0 : 4,
           opacity: visible && !hasLabel ? 1 : 0,
-          backgroundColor: active ? 'var(--accent-bright)' : 'var(--text-primary)',
-          boxShadow: active ? '0 0 8px var(--accent-glow)' : 'none',
+          backgroundColor: active
+            ? 'var(--accent-primary)'
+            : inverted
+              ? '#EFEEEB'
+              : '#0A0A0A',
         }}
       />
     </>

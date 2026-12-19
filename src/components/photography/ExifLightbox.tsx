@@ -78,7 +78,8 @@ export function ExifLightbox({
       aria-modal="true"
       aria-label={`${current.title} full screen inspection`}
       data-lenis-prevent
-      className="fixed inset-0 z-[80] flex flex-col justify-between overscroll-contain bg-[#08080a]/96 text-[#f2efe9] backdrop-blur-xl"
+      data-cursor-invert="true"
+      className="fixed inset-0 z-[80] flex flex-col justify-between overscroll-contain bg-[#0D0D0B]/98 text-[#EFEEEB] backdrop-blur-xl"
     >
       {/* Top Bar */}
       <div className="flex items-center justify-between gap-3 border-b border-white/15 px-4 py-3 sm:px-8 sm:py-4">
