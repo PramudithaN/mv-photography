@@ -40,6 +40,17 @@
     color: var(--text-primary);
     overflow-x: clip;
     min-height: 100vh;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  a,
+  button,
+  [role='button'],
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
   }
 
   ::selection {

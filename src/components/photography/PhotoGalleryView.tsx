@@ -228,7 +228,7 @@ export function PhotoGalleryView({
               type="button"
               onClick={() => setViewMode('grid')}
               data-cursor="GRID"
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 font-archivo text-[10px] font-medium tracking-[0.1em] uppercase transition-colors ${
+              className={`inline-flex min-h-[44px] items-center gap-1.5 px-4 py-2 font-archivo text-[10px] font-medium tracking-[0.1em] uppercase transition-colors active:opacity-80 ${
                 viewMode === 'grid'
                   ? 'bg-[#D12424] text-white'
                   : 'bg-transparent text-[#0A0A0A] hover:bg-[#0A0A0A]/5'
@@ -241,7 +241,7 @@ export function PhotoGalleryView({
               type="button"
               onClick={() => setViewMode('albums')}
               data-cursor="ALBUMS"
-              className={`inline-flex items-center gap-1.5 border-l border-[#0A0A0A] px-3.5 py-2 font-archivo text-[10px] font-medium tracking-[0.1em] uppercase transition-colors ${
+              className={`inline-flex min-h-[44px] items-center gap-1.5 border-l border-[#0A0A0A] px-4 py-2 font-archivo text-[10px] font-medium tracking-[0.1em] uppercase transition-colors active:opacity-80 ${
                 viewMode === 'albums'
                   ? 'bg-[#D12424] text-white'
                   : 'bg-transparent text-[#0A0A0A] hover:bg-[#0A0A0A]/5'
@@ -319,7 +319,7 @@ export function PhotoGalleryView({
                 }
               }}
               data-cursor="INSPECT"
-              className="gallery-plate group relative w-full cursor-pointer overflow-hidden bg-[#0D0D0B]"
+              className="gallery-plate group relative w-full cursor-pointer overflow-hidden bg-[#0D0D0B] active:scale-[0.99]"
             >
               <div className={isSouthframe ? 'aspect-[4/3] w-full overflow-hidden' : 'aspect-[4/5] w-full overflow-hidden'}>
                 <img
@@ -330,7 +330,7 @@ export function PhotoGalleryView({
                   className="h-full w-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-[1.04]"
                 />
               </div>
-              <div className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/75 via-transparent to-transparent p-5 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+              <div className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/75 via-transparent to-transparent p-4 opacity-100 transition-opacity duration-300 sm:p-5 sm:opacity-0 sm:group-hover:opacity-100">
                 <div className="flex items-end justify-between gap-3 text-white">
                   <div className="min-w-0">
                     <div className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#FF6B6B]">

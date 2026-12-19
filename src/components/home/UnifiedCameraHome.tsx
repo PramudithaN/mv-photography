@@ -296,17 +296,24 @@ export function UnifiedCameraHome() {
     };
     handleResize();
 
-    // Gentle desktop mouse parallax target for tactile interactive feel
+    // Smooth interactive parallax for both desktop mouse and mobile touch drag (non-blocking)
     let mouseX = 0;
     let mouseY = 0;
     let curMouseX = 0;
     let curMouseY = 0;
     const onPointerMove = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse') return;
-      mouseX = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
-      mouseY = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
+      if (e.pointerType !== 'mouse' && e.pointerType !== 'touch') return;
+      const scale = e.pointerType === 'touch' ? 0.65 : 1;
+      mouseX = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2 * scale;
+      mouseY = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2 * scale;
+    };
+    const onPointerEnd = () => {
+      mouseX = 0;
+      mouseY = 0;
     };
     window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('pointerup', onPointerEnd, { passive: true });
+    window.addEventListener('pointercancel', onPointerEnd, { passive: true });
 
     // Current smoothed camera pose
     const cur: CameraPose = {
@@ -633,6 +640,8 @@ export function UnifiedCameraHome() {
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerEnd);
+      window.removeEventListener('pointercancel', onPointerEnd);
       dracoLoader.dispose();
       edgeMat.dispose();
       wireframeMat.dispose();
@@ -945,7 +954,7 @@ export function UnifiedCameraHome() {
                   onMouseLeave={() => setActiveLayer(null)}
                   onClick={() => handleNavigate(part.craftLink.to)}
                   data-cursor="OPEN"
-                  className="group border-[1.5px] p-4 text-left backdrop-blur-md transition-colors duration-300"
+                  className="group border-[1.5px] p-4 text-left backdrop-blur-md transition-all duration-200 active:scale-[0.985]"
                   style={{
                     backgroundColor: isActive ? 'rgba(209, 36, 36, 0.14)' : 'rgba(239, 238, 235, 0.94)',
                     borderColor: isActive ? 'var(--accent-primary)' : '#CCC9C4',

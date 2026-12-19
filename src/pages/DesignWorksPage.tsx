@@ -190,7 +190,7 @@ export function DesignWorksPage() {
                       }
                     }}
                     data-cursor="INSPECT"
-                    className={`group relative w-full cursor-pointer overflow-hidden ${
+                    className={`group relative w-full cursor-pointer overflow-hidden active:scale-[0.99] ${
                       group.id === 'logos'
                         ? 'border border-[#CCC9C4]/50 bg-[#FFFFFF]'
                         : 'bg-[#0D0D0B]'
@@ -207,7 +207,7 @@ export function DesignWorksPage() {
                     </div>
 
                     {/* Clean hover info scrim */}
-                    <div className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/75 via-black/15 to-transparent p-5 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                    <div className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/75 via-black/15 to-transparent p-4 opacity-100 transition-opacity duration-300 sm:p-5 sm:opacity-0 sm:group-hover:opacity-100">
                       <div className="flex items-end justify-between gap-3 text-white">
                         <div className="min-w-0">
                           <div className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-white/75">
