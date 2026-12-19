@@ -287,14 +287,26 @@ export function UnifiedCameraHome() {
     };
     handleResize();
 
+    // Gentle desktop mouse parallax target for tactile interactive feel
+    let mouseX = 0;
+    let mouseY = 0;
+    let curMouseX = 0;
+    let curMouseY = 0;
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return;
+      mouseX = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
+      mouseY = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
+    };
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+
     // Current smoothed camera pose
     const cur: CameraPose = {
       px: 1.85,
       py: 0.02,
       pz: 0,
-      rx: 0.22,
-      ry: -0.46,
-      rz: 0,
+      rx: 0.92,
+      ry: -0.22,
+      rz: 0.06,
       scale: 1.52,
       camX: 0,
       camY: 0.1,
@@ -382,50 +394,67 @@ export function UnifiedCameraHome() {
         return smoothstep(clamp01(t * 1.15));
       })();
 
-      // Per-section curated camera placements (best negative-space framing for each layout)
+      // Local scroll progress inside each key section for continuous live rotation
+      const localProgressOf = (el: HTMLElement | null) => {
+        if (!el) return 0;
+        const r = el.getBoundingClientRect();
+        return clamp01((vh - r.top) / (r.height + vh));
+      };
+      const pHero = localProgressOf(heroSecRef.current);
+      const pBio = localProgressOf(bioSecRef.current);
+      const pSkill = localProgressOf(skillsetWrapRef.current);
+      const pDis = localProgressOf(disassemblySecRef.current);
+      const designLocalP = (() => {
+        const el = designSecRef.current;
+        if (!el) return 0;
+        const r = el.getBoundingClientRect();
+        return clamp01(-r.top / Math.max(1, r.height - vh));
+      })();
+
+      // Per-section curated cinematic camera angles + continuous scroll-driven sweeps
       const poses: Array<{ w: number; p: Omit<CameraPose, 'redBlend' | 'canvasOpacity'> }> = [
         {
-          // HERO: Monumental 3/4 optical portrait on right-center (desktop) & cleanly below text stack (mobile)
+          // HERO: Dramatic high top-down tilt sweeping down into 3/4 optical profile as you scroll
           w: wHero,
           p: isMobile
-            ? { px: 0, py: -1.28, pz: 0, rx: 0.22, ry: -0.34, rz: 0, scale: 1.12, camX: 0, camY: 0.08, camZ: 8.8, wireAmount: 0, solidAlpha: 1, explode: 0 }
-            : { px: 1.85, py: 0.02, pz: 0, rx: 0.22, ry: -0.46, rz: 0.02, scale: 1.52, camX: 0, camY: 0.1, camZ: 8.4, wireAmount: 0, solidAlpha: 1, explode: 0 },
+            ? { px: 0, py: -1.28, pz: 0, rx: lerp(0.88, 0.22, pHero), ry: lerp(-0.2, -0.58, pHero), rz: lerp(0.06, -0.02, pHero), scale: 1.12, camX: 0, camY: 0.08, camZ: 8.8, wireAmount: 0, solidAlpha: 1, explode: 0 }
+            : { px: 1.85, py: 0.04, pz: 0, rx: lerp(0.92, 0.16, pHero), ry: lerp(-0.22, -0.62, pHero), rz: lerp(0.06, -0.02, pHero), scale: 1.52, camX: 0, camY: 0.1, camZ: 8.4, wireAmount: 0, solidAlpha: 1, explode: 0 },
         },
         {
-          // PRACTICE & BIO: Straight-on studio front 3/4 on right side opposite left editorial bio
+          // PRACTICE & BIO: Heroic low-angle lens sweep rotating cleanly opposite left editorial bio
           w: wBio,
           p: isMobile
-            ? { px: 0, py: 0.95, pz: 0, rx: 0.1, ry: -0.18, rz: 0, scale: 0.88, camX: 0, camY: 0.1, camZ: 9.2, wireAmount: 0, solidAlpha: 1, explode: 0 }
-            : { px: 2.15, py: 0.08, pz: 0.1, rx: 0.08, ry: -0.22, rz: 0, scale: 1.15, camX: 0, camY: 0.1, camZ: 8.8, wireAmount: 0, solidAlpha: 1, explode: 0 },
+            ? { px: 0, py: 0.95, pz: 0, rx: lerp(0.08, -0.1, pBio), ry: lerp(-0.42, 0.45, pBio), rz: lerp(-0.04, 0.04, pBio), scale: 0.88, camX: 0, camY: 0.1, camZ: 9.2, wireAmount: 0, solidAlpha: 1, explode: 0 }
+            : { px: 2.1, py: 0.08, pz: 0.1, rx: lerp(0.02, -0.12, pBio), ry: lerp(-0.35, 0.52, pBio), rz: lerp(-0.05, 0.04, pBio), scale: 1.18, camX: 0, camY: 0.1, camZ: 8.8, wireAmount: 0, solidAlpha: 1, explode: 0 },
         },
         {
-          // SELECTED PROJECTS: Clean studio rest behind solid #EFEEEB accordion (camera stays subtly parked)
+          // SELECTED PROJECTS: Dramatic full side-profile optical barrel sweeping behind the section
           w: wProjects,
-          p: { px: -2.2, py: 0.0, pz: -0.4, rx: 0.12, ry: 1.25, rz: 0, scale: 1.05, camX: 0, camY: 0.1, camZ: 9.2, wireAmount: 0, solidAlpha: 0.12, explode: 0 },
+          p: { px: -2.15, py: 0.0, pz: -0.3, rx: 0.08, ry: Math.PI / 2 - 0.08, rz: 0.03, scale: 1.08, camX: 0, camY: 0.1, camZ: 9.2, wireAmount: 0, solidAlpha: 1, explode: 0 },
         },
         {
-          // DESIGN DIRECTION (DEEP STUDIO RED): Crisp white wireframe in upper space (mobile) / right (desktop)
+          // DESIGN DIRECTION (PINNED WIREFRAME MORPH): Live cinematic orbit revolving while transforming to CAD wireframe!
           w: wDesign,
           p: isMobile
-            ? { px: 0, py: 1.48, pz: 0, rx: 0.22, ry: -0.36, rz: 0.02, scale: 1.06, camX: 0, camY: 0.05, camZ: 9.0, wireAmount: 1.0, solidAlpha: 0.04, explode: 0 }
-            : { px: 2.0, py: 0.05, pz: 0.1, rx: 0.16, ry: -0.38, rz: 0.04, scale: 1.2, camX: 0, camY: 0.05, camZ: 8.6, wireAmount: 1.0, solidAlpha: 0.04, explode: 0 },
+            ? { px: 0, py: 1.48, pz: 0, rx: lerp(0.42, -0.08, designLocalP), ry: lerp(-0.82, 0.52, designLocalP), rz: lerp(0.06, -0.04, designLocalP), scale: 1.06, camX: 0, camY: 0.05, camZ: 9.0, wireAmount: 1.0, solidAlpha: 0.04, explode: 0 }
+            : { px: 2.0, py: 0.05, pz: 0.1, rx: lerp(0.4, -0.1, designLocalP), ry: lerp(-0.88, 0.56, designLocalP), rz: lerp(0.07, -0.04, designLocalP), scale: 1.24, camX: 0, camY: 0.05, camZ: 8.5, wireAmount: 1.0, solidAlpha: 0.04, explode: 0 },
         },
         {
-          // SKILLSET (DARK #0D0D0B): Sculptural faint wireframe on far right edge flanking dark titles
+          // SKILLSET (DARK #0D0D0B): High rear-3/4 sculptural orbit showing backplate & EVF as you scroll down
           w: wSkillset,
           p: isMobile
-            ? { px: 0, py: 0, pz: -0.5, rx: 0.25, ry: 0.45, rz: 0, scale: 0.85, camX: 0, camY: 0, camZ: 9.5, wireAmount: 0.5, solidAlpha: 0.08, explode: 0 }
-            : { px: 2.55, py: 0.0, pz: -0.3, rx: 0.22, ry: -0.62, rz: 0, scale: 1.1, camX: 0, camY: 0, camZ: 9.2, wireAmount: 0.55, solidAlpha: 0.1, explode: 0 },
+            ? { px: 0, py: 0, pz: -0.5, rx: lerp(0.58, 0.18, pSkill), ry: lerp(2.2, 2.95, pSkill), rz: 0, scale: 0.88, camX: 0, camY: 0, camZ: 9.5, wireAmount: 0.5, solidAlpha: 0.08, explode: 0 }
+            : { px: 2.5, py: 0.0, pz: -0.3, rx: lerp(0.56, 0.14, pSkill), ry: lerp(2.15, 2.95, pSkill), rz: -0.04, scale: 1.14, camX: 0, camY: 0, camZ: 9.0, wireAmount: 0.55, solidAlpha: 0.1, explode: 0 },
         },
         {
-          // DISASSEMBLY: Isometric centered-upper exploded 11-part showcase clearly above the 4 bottom cards
+          // DISASSEMBLY: Sweeping isometric orbit rotating across the floating 11 exploded parts
           w: wDisassembly,
           p: isMobile
-            ? { px: 0, py: 0.45, pz: 0, rx: 0.34, ry: -0.62, rz: 0.1, scale: 0.72, camX: -0.3, camY: 0.9, camZ: 10.6, wireAmount: 0, solidAlpha: 1, explode: targetExplode }
-            : { px: 0.0, py: 0.56, pz: 0, rx: 0.34, ry: -0.66, rz: 0.1, scale: 1.0, camX: -0.85, camY: 1.18, camZ: 10.4, wireAmount: 0, solidAlpha: 1, explode: targetExplode },
+            ? { px: 0, py: 0.45, pz: 0, rx: lerp(0.52, 0.24, pDis), ry: lerp(-0.98, -0.38, pDis), rz: lerp(0.14, 0.04, pDis), scale: 0.72, camX: -0.3, camY: 0.9, camZ: 10.6, wireAmount: 0, solidAlpha: 1, explode: targetExplode }
+            : { px: 0.0, py: 0.56, pz: 0, rx: lerp(0.48, 0.24, pDis), ry: lerp(-1.02, -0.35, pDis), rz: lerp(0.14, 0.04, pDis), scale: 1.02, camX: -0.85, camY: 1.18, camZ: 10.4, wireAmount: 0, solidAlpha: 1, explode: targetExplode },
         },
         {
-          // CONTACT: Clean fade-out right before the dark floating card
+          // CONTACT: Graceful upward settle fading out behind the dark floating card
           w: wContact * 0.8,
           p: { px: 0.0, py: 0.65, pz: -0.5, rx: 0.3, ry: -0.5, rz: 0.05, scale: 0.95, camX: -0.6, camY: 1.1, camZ: 10.6, wireAmount: 0, solidAlpha: 0.8, explode: 0.2 },
         },
@@ -513,10 +542,16 @@ export function UnifiedCameraHome() {
       cur.explode = lerp(cur.explode, tgt.explode, k);
       cur.canvasOpacity = lerp(cur.canvasOpacity, tgt.canvasOpacity, k);
 
-      // Gentle alive breathing float
+      // Gentle alive breathing float + subtle interactive desktop mouse parallax
+      curMouseX = lerp(curMouseX, mouseX, 0.05);
+      curMouseY = lerp(curMouseY, mouseY, 0.05);
       const t = prefersReduced ? 0 : timeMs * 0.0007;
-      driftGroup.position.set(0, Math.sin(t) * 0.035, 0);
-      driftGroup.rotation.set(Math.sin(t * 0.8) * 0.02, Math.cos(t * 0.65) * 0.035, 0);
+      driftGroup.position.set(curMouseX * 0.08, Math.sin(t) * 0.035 - curMouseY * 0.05, 0);
+      driftGroup.rotation.set(
+        Math.sin(t * 0.8) * 0.025 + curMouseY * 0.09,
+        Math.cos(t * 0.65) * 0.04 + curMouseX * 0.14,
+        0
+      );
 
       pivotRoot.position.set(cur.px, cur.py, cur.pz);
       pivotRoot.rotation.set(cur.rx, cur.ry, cur.rz);
@@ -588,6 +623,7 @@ export function UnifiedCameraHome() {
       disposed = true;
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', handleResize);
+      window.removeEventListener('pointermove', onPointerMove);
       dracoLoader.dispose();
       edgeMat.dispose();
       wireframeMat.dispose();
