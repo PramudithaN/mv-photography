@@ -5,52 +5,44 @@
 ![Vite](https://img.shields.io/badge/Vite-6.3-646CFF?style=for-the-badge&logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4.1-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)
 ![Three.js](https://img.shields.io/badge/Three.js-0.187-000000?style=for-the-badge&logo=threedotjs&logoColor=white)
-![GitHub Pages](https://img.shields.io/badge/GitHub_Pages-Live-222222?style=for-the-badge&logo=githubpages&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-2.120-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)
+![Cloudflare Workers](https://img.shields.io/badge/Cloudflare_Workers-Live-F38020?style=for-the-badge&logo=cloudflare&logoColor=white)
 
-> Official portfolio website for Minindu Vithanage, showcasing brand design, UI/UX systems, Southframe commercial photography, and personal editorial photography through an interactive 3D optical experience.
-
----
-
-## Live Demo
-
-- Portfolio: [https://pramudithan.github.io/mv-photography/](https://pramudithan.github.io/mv-photography/)
-- Design Archive: [https://pramudithan.github.io/mv-photography/design](https://pramudithan.github.io/mv-photography/design)
-- Southframe Studio: [https://pramudithan.github.io/mv-photography/photography/southframe](https://pramudithan.github.io/mv-photography/photography/southframe)
-- Personal Photography: [https://pramudithan.github.io/mv-photography/photography/minindu](https://pramudithan.github.io/mv-photography/photography/minindu)
+> Interactive portfolio and live CMS for Minindu Vithanage, showcasing brand design, photo manipulations, Southframe commercial photography, and personal editorial photography through a scroll-driven 3D optical experience.
 
 ---
 
-## What This Project Is
+## Live Site
 
-This portfolio serves as a unified digital showcase for Minindu Vithanage, a visual designer and photographer based in Galle and Colombo, Sri Lanka. It brings three distinct creative practices together under one cohesive Swiss-editorial identity:
-
-- **Visual Design:** Brand identity systems, packaging, UI/UX platforms, photo manipulations, flyers, posters, and logos.
-- **Southframe Studio:** Dedicated commercial photography division focused on campaigns, products, architecture, and live events.
-- **Minindu Vithanage Photography:** Personal archive featuring editorial portraiture, monochrome street studies, and fine-art frames.
-
-The site is designed for prospective clients, collaborators, and studios to explore finished work, review creative case studies, inspect photographic metadata, and send commission inquiries directly.
+- **Portfolio:** [https://mv-photography.pramudithanadun.workers.dev](https://mv-photography.pramudithanadun.workers.dev)
+- **Design Archive:** [https://mv-photography.pramudithanadun.workers.dev/design](https://mv-photography.pramudithanadun.workers.dev/design)
+- **Southframe Studio:** [https://mv-photography.pramudithanadun.workers.dev/photography/southframe](https://mv-photography.pramudithanadun.workers.dev/photography/southframe)
+- **Personal Photography:** [https://mv-photography.pramudithanadun.workers.dev/photography/minindu](https://mv-photography.pramudithanadun.workers.dev/photography/minindu)
+- **Studio Admin:** [https://mv-photography.pramudithanadun.workers.dev/admin](https://mv-photography.pramudithanadun.workers.dev/admin)
 
 ---
 
-## Key Highlights
+## About This Project
 
-- **Interactive 3D Camera Scroll:** A live Three.js medium-format camera model remains integrated across the homepage, transitioning through curated angles, a white CAD wireframe morph inside the Design Direction band, and an 11-part exploded disassembly view.
-- **Editorial Visual System:** Built around warm studio off-white (`#EFEEEB`), stone (`#E2DFD9`), crisp white (`#FFFFFF`), deep studio red (`#8D0B14`), night black (`#0D0D0B`), and signature crimson accents (`#D12424`) with sharp rectilinear geometry.
-- **Selected Projects Accordion:** Expandable project rows presenting key metadata and preview imagery with direct links to full case studies.
-- **Full-Width Photography Galleries:** Both Southframe and Minindu Vithanage Photography feature edge-to-edge seamless photo walls alongside an alternative Albums view and a full-screen EXIF lightbox inspector.
-- **Organized Design Archive:** Filterable visual moodboards separating Photo Manipulations, Flyers and Posters, and Logos and Identities, paired with dedicated Case Study pages.
-- **Optical Interaction Details:** Rotating concentric lens-ring loader, live 3D autofocus viewfinder loading indicator, frosted translucent viewfinder cursor, back-to-top navigation, and responsive touch support for mobile devices.
+This portfolio brings three creative practices together under one Swiss-editorial visual system built around warm studio off-white (`#EFEEEB`), crisp white (`#FFFFFF`), deep studio crimson (`#8D0B14`), night black (`#0A0A0A` / `#0D0D0B`), and signature red accents (`#D12424`):
+
+- **Visual Design:** Photo manipulations, flyers and posters, logos and identities, and full case studies.
+- **Southframe Studio:** Commercial photography covering campaigns, products, architecture, and live events.
+- **Minindu Vithanage Photography:** Personal archive of editorial portraiture, monochrome studies, and coastal light.
+
+It runs as a React 19 single-page app hosted on Cloudflare Workers Static Assets, backed by a live Supabase database, authentication, and public media storage bucket (`portfolio-media`). When Supabase environment variables are omitted, the site falls back seamlessly to local mock data (`localStorage`).
 
 ---
 
-## How It Is Built
+## Features
 
-The application is engineered as a fast, single-page React and TypeScript web app bundled with Vite and styled with Tailwind CSS.
-
-- **3D Graphics and Motion:** The Poliphemus MKII camera model is loaded via Three.js with Draco compression and driven by real-time DOM section tracking, ensuring camera angles, wireframe transitions, and exploded parts stay synchronized across desktop and mobile viewports. Smooth scrolling and micro-interactions are powered by Lenis and Anime.js.
-- **Responsive Experience:** Every layout, gallery wall, lightbox, and touch gesture is tuned for both desktop displays and mobile touch screens.
-- **Content Architecture:** Structured datasets power the galleries, moodboards, case studies, and contact information, with an integrated studio management layer designed to connect directly to Supabase.
-- **Automated Deployment:** Production builds are compiled and published automatically to GitHub Pages via GitHub Actions.
+- **Interactive 3D Camera Scroll:** A live Three.js Poliphemus MKII camera model (Draco-compressed GLB) stays synchronized to DOM sections with continuous angle choreography, a 3-stop right-left-right sweep across the Visual Archive, a white CAD wireframe morph inside the Design band, and an 11-part exploded disassembly view.
+- **Hero Optical Glass Lens:** A circular 280px liquid-glass lens dome tracks the desktop cursor over a blurred full-bleed mosaic behind the 3D camera, featuring spherical displacement refraction, optical edge blur falloff, chromatic fringe, and dual curved specular arcs. Mobile renders a calm 3-frame contact-sheet preview.
+- **Editorial About Spread:** Full-bleed dark editorial layout with an edge-to-edge grayscale-to-color portrait, frosted dark glass panel revealing the blurred 3D camera behind it, masked kinetic typography reveals, numbered discipline index, and live portfolio counters.
+- **Visual Archive & Clients Strip:** Dual opposing sideways-scrolling marquees (photography and design works) with CSS hover grayscale focus on sibling frames, featured showcase cards, and a Supabase-managed clients and collaborators strip supporting uploaded logos.
+- **Borderless Design Archive Grid:** Edge-to-edge 3-column grid with zero gaps, theme-matched Adobe tool badges (`Ps`, `Ai`, `Ae`, `Pr`), hover grayscale sibling dimming, and dynamic dominant-color palette extraction on uploaded works.
+- **Albums & EXIF Lightbox:** Strict album-scoped photo viewing, dynamic category filters derived from actual photos, preloading frames with centered spinners, and full-screen EXIF metadata inspection.
+- **Live Supabase Admin CMS (`/admin`):** Authenticated management console for site details, social links, client logos (add, edit, replace, remove), gear cards, 2-step photography album uploads with dual WebP optimization, organized design work categories with color swatches, and case studies with a styled 16:9 cover uploader.
 
 ---
 
@@ -63,11 +55,111 @@ The application is engineered as a fast, single-page React and TypeScript web ap
 | Build Tool | [Vite 6.3](https://vite.dev/) |
 | Styling | [Tailwind CSS 4.1](https://tailwindcss.com/) |
 | 3D Rendering | [Three.js 0.187](https://threejs.org/) |
+| Backend & Storage | [Supabase JS 2.120](https://supabase.com/) (Postgres, Auth, Storage) |
 | Routing | [React Router DOM 7.6](https://reactrouter.com/) |
 | Smooth Scrolling | [Lenis 1.3](https://lenis.darkroom.engineering/) |
 | Motion | [Anime.js 4.0](https://animejs.com/) |
+| Metadata | [exifr 7.1](https://github.com/MikeKovarik/exifr) |
 | Icons | [Lucide React 0.511](https://lucide.dev/) |
-| Deployment | [GitHub Pages](https://pages.github.com/) via GitHub Actions |
+| Deployment | [Cloudflare Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/) |
+
+---
+
+## Prerequisites
+
+- [Bun](https://bun.sh/) (recommended, matches `bun.lock` and npm scripts) or [Node.js](https://nodejs.org/) v18 or higher
+- [Git](https://git-scm.com/)
+- A [Supabase](https://supabase.com/) project (optional, required only for live CMS persistence and media uploads)
+
+---
+
+## Getting Started
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/PramudithaN/mv-photography.git
+cd minindu-vithanage-portfolio
+```
+
+### 2. Install dependencies
+
+```bash
+bun install
+```
+
+### 3. Set up environment variables
+
+Copy `.env.example` to `.env` and fill in your Supabase project credentials (leave blank to run in local mock mode):
+
+```env
+VITE_SUPABASE_URL=Your Supabase project URL
+VITE_SUPABASE_ANON_KEY=Your Supabase publishable/anon key
+```
+
+To initialize the database schema, Row-Level Security policies, and the public `portfolio-media` storage bucket, run [`supabase/schema.sql`](supabase/schema.sql) in the Supabase SQL Editor.
+
+### 4. Start the development server
+
+```bash
+bun run dev
+```
+
+Open [http://localhost:5173](http://localhost:5173) in your browser.
+
+---
+
+## Available Scripts
+
+| Command | Description |
+|---------|-------------|
+| `bun run dev` | Starts the Vite development server |
+| `bun run build` | Type-checks with `tsc -b` and builds production assets into `dist/` |
+| `bun run preview` | Serves the production build locally for inspection |
+| `bun run typecheck` | Runs TypeScript type-checking (`tsc --noEmit`) without emitting files |
+
+---
+
+## Deployment
+
+Production builds are configured for **Cloudflare Workers Static Assets** via `wrangler.jsonc` (`directory: "./dist"`, `not_found_handling: "single-page-application"`).
+
+When deploying in Cloudflare:
+- **Build command:** `bun run build`
+- **Build output directory:** `dist`
+- **Environment variables:** Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` under **Settings > Build > Variables and secrets**
+
+---
+
+## Project Structure
+
+```
+minindu-vithanage-portfolio/
+├── public/                    # Static assets served from root
+│   ├── draco/                 # Draco 3D mesh decoder files (WASM & JS)
+│   ├── images/                # Bundled default photography and design artwork
+│   └── models/                # Compressed Poliphemus MKII 3D camera GLB
+├── src/
+│   ├── components/
+│   │   ├── home/              # Unified 3D camera stage, Visual Archive, Skillset band
+│   │   ├── layout/            # Navigation bar, footer, and page shells
+│   │   ├── photography/       # Photo gallery grid/albums views & EXIF lightbox
+│   │   └── ui/                # Viewfinder cursor, loaders, and shared UI primitives
+│   ├── context/               # PortfolioContext (Supabase live sync + local fallback)
+│   ├── data/                  # Default studio content, camera parts, clients, gear
+│   ├── hooks/                 # Custom React hooks (Lenis smooth scrolling)
+│   ├── lib/                   # Supabase client, UUID helpers, and media upload utility
+│   ├── pages/                 # Home, Design Works, Case Study, Photo Divisions, Admin
+│   ├── styles/                # Theme tokens and editorial color variables
+│   ├── types/                 # Shared TypeScript interfaces
+│   └── utils/                 # Image WebP compression, palette extractor, upload queue
+├── supabase/
+│   └── schema.sql             # Database tables, RLS policies, and storage bucket setup
+├── .env.example               # Example environment variable keys
+├── package.json               # Project dependencies and scripts
+├── vite.config.ts             # Vite build configuration (base '/')
+└── wrangler.jsonc             # Cloudflare Workers Static Assets configuration
+```
 
 ---
 
@@ -85,4 +177,4 @@ All rights reserved. This repository and its source code, design assets, and pho
 
 ---
 
-*Developed by Pramuditha Nadun.*
+*Developed with ❤️ by Pramuditha Nadun.*
