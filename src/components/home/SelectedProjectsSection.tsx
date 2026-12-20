@@ -301,7 +301,7 @@ export function SelectedProjectsSection() {
           })}
         </div>
 
-        {/* Dual CTA Pair */}
+        {/* Archive CTA Trio */}
         <div className="mt-12 flex flex-wrap items-center gap-4 lg:mt-16">
           <Link to="/design" className="btn-pamidor-dark" data-cursor="ARCHIVE">
             <span>Explore Design Archive</span>
@@ -313,6 +313,14 @@ export function SelectedProjectsSection() {
             data-cursor="SOUTHFRAMES"
           >
             <span>Southframes Studio</span>
+            <ArrowRight className="pamidor-arrow h-4 w-4" />
+          </Link>
+          <Link
+            to="/photography/minindu"
+            className="btn-pamidor-outline"
+            data-cursor="FINE ART"
+          >
+            <span>Fine Art Archive</span>
             <ArrowRight className="pamidor-arrow h-4 w-4" />
           </Link>
         </div>
