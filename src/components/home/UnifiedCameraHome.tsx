@@ -255,10 +255,10 @@ export function UnifiedCameraHome() {
   });
   const [lensWarpUrl, setLensWarpUrl] = useState<string>('');
 
-  // Generate a high-precision Snell's-law spherical displacement map for realistic thick glass / water refraction
+  // Generate a smooth, gentle radial spherical displacement map (convex magnifying glass, zero tearing)
   useEffect(() => {
     try {
-      const size = 512;
+      const size = 256;
       const canvas = document.createElement('canvas');
       canvas.width = size;
       canvas.height = size;
@@ -275,12 +275,10 @@ export function UnifiedCameraHome() {
           let r = 128;
           let g = 128;
           if (dist < 1 && dist > 0.001) {
-            // Real convex liquid-glass curve: razor-clear center, steep Snell refraction right around the outer rim
-            const edgeFeather = dist > 0.96 ? (1 - dist) / 0.04 : 1;
-            const z = Math.sqrt(Math.max(0.01, 1 - dist * dist));
-            const snell = ((1 - z) * 0.65 + Math.pow(dist, 2.6) * 0.95) * edgeFeather;
-            r = Math.round(128 - (dx / dist) * snell * 118);
-            g = Math.round(128 - (dy / dist) * snell * 118);
+            // Smooth convex curve matching original clean magnifying glass feel
+            const strength = Math.pow(dist, 1.85) * (1 - Math.pow(dist, 4) * 0.35);
+            r = Math.round(128 + (dx / dist) * strength * 96);
+            g = Math.round(128 + (dy / dist) * strength * 96);
           }
           const i = (y * size + x) * 4;
           data[i] = Math.max(0, Math.min(255, r));
@@ -412,7 +410,7 @@ export function UnifiedCameraHome() {
 
     dome.style.opacity = String(visAlpha.toFixed(3));
 
-    const zoom = 1.38;
+    const zoom = 1.28;
     const cy = lerp(y, peakY + height * 0.5, pull);
     const offsetX = x - x * zoom;
     const offsetY = cy - cy * zoom;
@@ -424,13 +422,13 @@ export function UnifiedCameraHome() {
       inner.style.transform = `translate3d(${offsetX.toFixed(1)}px, ${offsetY.toFixed(1)}px, 0) scale(${zoom})`;
     }
 
-    // Localized Snell-law spherical fisheye warp centered right on the droplet
-    const warpAlpha = clamp01(1 - spread * 1.1);
+    // Smoothly fade circular optics BEFORE the meniscus spreads so a circle NEVER shows inside the bell-curve
+    const circleOpticsAlpha = clamp01(1 - pull * 1.35);
     const boxLeft = x - R;
     const boxTop = cy - R;
     if (warpBox) {
       warpBox.style.transform = `translate3d(${boxLeft.toFixed(1)}px, ${boxTop.toFixed(1)}px, 0)`;
-      warpBox.style.opacity = String(warpAlpha.toFixed(3));
+      warpBox.style.opacity = String(circleOpticsAlpha.toFixed(3));
     }
     if (warpGrid) {
       warpGrid.style.width = `${vw}px`;
@@ -439,14 +437,13 @@ export function UnifiedCameraHome() {
       warpGrid.style.transform = `translate3d(${(offsetX - boxLeft).toFixed(1)}px, ${(offsetY - boxTop).toFixed(1)}px, 0) scale(${zoom})`;
     }
 
-    // Curved-glass edge blur ring & specular optical highlights tracking the exact droplet center
     if (edgeBlurEl) {
       edgeBlurEl.style.transform = `translate3d(${boxLeft.toFixed(1)}px, ${boxTop.toFixed(1)}px, 0)`;
-      edgeBlurEl.style.opacity = String(clamp01(1 - spread * 0.55).toFixed(3));
+      edgeBlurEl.style.opacity = String(circleOpticsAlpha.toFixed(3));
     }
     if (opticsEl) {
       opticsEl.style.transform = `translate3d(${boxLeft.toFixed(1)}px, ${boxTop.toFixed(1)}px, 0)`;
-      opticsEl.style.opacity = String(clamp01(1 - spread * 0.45).toFixed(3));
+      opticsEl.style.opacity = String(circleOpticsAlpha.toFixed(3));
     }
   };
 
@@ -1147,7 +1144,7 @@ export function UnifiedCameraHome() {
                 <feDisplacementMap
                   in="SourceGraphic"
                   in2="dispMap"
-                  scale="84"
+                  scale="28"
                   xChannelSelector="R"
                   yChannelSelector="G"
                 />
@@ -1266,36 +1263,33 @@ export function UnifiedCameraHome() {
                 </div>
               </div>
 
-              {/* Thick Curved-Glass Edge Blur Ring (razor-sharp center, rich bent glass softening at rim) */}
+              {/* Subtle Curved-Glass Edge Blur Ring (razor-sharp center, gentle optical softening at rim) */}
               <div
                 ref={lensEdgeBlurRef}
                 className="pointer-events-none absolute left-0 top-0 h-[288px] w-[288px] rounded-full"
                 style={{
-                  backdropFilter: 'blur(11px) saturate(1.38) contrast(1.04)',
-                  WebkitBackdropFilter: 'blur(11px) saturate(1.38) contrast(1.04)',
+                  backdropFilter: 'blur(5.5px) saturate(1.25)',
+                  WebkitBackdropFilter: 'blur(5.5px) saturate(1.25)',
                   maskImage:
-                    'radial-gradient(circle, transparent 0%, transparent 52%, rgba(0,0,0,0.4) 70%, rgba(0,0,0,0.88) 88%, black 100%)',
+                    'radial-gradient(circle, transparent 0%, transparent 62%, rgba(0,0,0,0.35) 80%, rgba(0,0,0,0.85) 96%, black 100%)',
                   WebkitMaskImage:
-                    'radial-gradient(circle, transparent 0%, transparent 52%, rgba(0,0,0,0.4) 70%, rgba(0,0,0,0.88) 88%, black 100%)',
+                    'radial-gradient(circle, transparent 0%, transparent 62%, rgba(0,0,0,0.35) 80%, rgba(0,0,0,0.85) 96%, black 100%)',
                   willChange: 'transform, opacity',
                 }}
               />
 
-              {/* Curved Liquid-Glass Concavity Vignette, Specular Dome Arc & Prism Dispersion Rim */}
+              {/* Clean Curved Liquid-Glass Specular Arc & Soft Rim Depth */}
               <div
                 ref={lensOpticsRef}
                 className="pointer-events-none absolute left-0 top-0 h-[288px] w-[288px] rounded-full"
                 style={{
                   background: [
-                    'radial-gradient(ellipse 56% 32% at 32% 18%, rgba(255,255,255,0.52) 0%, rgba(255,255,255,0.14) 55%, transparent 100%)',
-                    'radial-gradient(circle at 74% 80%, rgba(255,255,255,0.22) 0%, transparent 34%)',
-                    'radial-gradient(circle at 50% 50%, transparent 54%, rgba(10,10,10,0.16) 78%, rgba(10,10,10,0.42) 100%)',
+                    'radial-gradient(ellipse 52% 28% at 32% 19%, rgba(255,255,255,0.38) 0%, rgba(255,255,255,0.08) 55%, transparent 100%)',
+                    'radial-gradient(circle at 50% 50%, transparent 62%, rgba(10,10,10,0.08) 84%, rgba(10,10,10,0.24) 100%)',
                   ].join(', '),
                   boxShadow: [
-                    'inset 0 3px 16px rgba(255,255,255,0.62)',
-                    'inset 0 -14px 30px rgba(10,10,10,0.34)',
-                    'inset 6px 0 18px rgba(110,210,255,0.24)',
-                    'inset -6px 0 18px rgba(255,130,130,0.22)',
+                    'inset 0 2px 12px rgba(255,255,255,0.48)',
+                    'inset 0 -8px 20px rgba(10,10,10,0.2)',
                   ].join(', '),
                   willChange: 'transform, opacity',
                 }}
