@@ -248,7 +248,7 @@ export function ExifLightbox({
                 type="button"
                 onClick={goPrev}
                 aria-label="Previous photograph"
-                className="flex h-11 w-11 items-center justify-center border border-[var(--border-medium)] bg-white text-[var(--text-primary)]"
+                className="flex h-11 w-11 items-center justify-center border border-[var(--border-medium)] bg-[var(--bg-card)] text-[var(--text-primary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
               >
                 <ChevronLeft className="h-5 w-5" />
               </button>
@@ -259,7 +259,7 @@ export function ExifLightbox({
                 type="button"
                 onClick={goNext}
                 aria-label="Next photograph"
-                className="flex h-11 w-11 items-center justify-center border border-[var(--border-medium)] bg-white text-[var(--text-primary)]"
+                className="flex h-11 w-11 items-center justify-center border border-[var(--border-medium)] bg-[var(--bg-card)] text-[var(--text-primary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
               >
                 <ChevronRight className="h-5 w-5" />
               </button>
@@ -273,7 +273,7 @@ export function ExifLightbox({
               type="button"
               onClick={() => setExifExpanded((v) => !v)}
               aria-expanded={exifExpanded}
-              className="inline-flex min-h-[44px] items-center gap-1.5 border border-[var(--border-medium)] bg-white px-3 py-2 font-mono text-[10px] tracking-[0.16em] uppercase text-[var(--text-primary)]"
+              className="inline-flex min-h-[44px] items-center gap-1.5 border border-[var(--border-medium)] bg-[var(--bg-card)] px-3 py-2 font-mono text-[10px] tracking-[0.16em] uppercase text-[var(--text-primary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
             >
               <span>{exifExpanded ? 'Hide EXIF' : 'EXIF Info'}</span>
               <ChevronDown

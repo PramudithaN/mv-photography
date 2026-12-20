@@ -1358,9 +1358,10 @@ export function UnifiedCameraHome() {
           </div>
 
           <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col items-start pt-4 lg:my-auto lg:pt-0">
-            <div data-lens-hide="true" className="w-fit max-w-full">
+            <div className="w-fit max-w-full">
               <div
-                className="hero-rise flex flex-wrap items-center gap-x-2.5 gap-y-1.5 font-archivo text-[11px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)]"
+                data-lens-hide="true"
+                className="hero-rise flex w-fit flex-wrap items-center gap-x-2.5 gap-y-1.5 font-archivo text-[11px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)]"
                 style={{ animationDelay: '60ms' }}
               >
                 <span className="whitespace-nowrap border border-[var(--border-rule)] bg-[var(--bg-card)] px-2 py-0.5 text-[10px] tracking-[0.12em] text-[var(--text-primary)]">
@@ -1373,7 +1374,7 @@ export function UnifiedCameraHome() {
               </div>
 
               <h1
-                className="hero-rise mt-4 text-[clamp(3rem,8vw,7.25rem)] font-medium leading-[0.86] tracking-[-0.04em] text-[var(--text-primary)]"
+                className="hero-rise mt-4 w-fit text-[clamp(3rem,8vw,7.25rem)] font-medium leading-[0.86] tracking-[-0.04em] text-[var(--text-primary)]"
                 style={{ animationDelay: '160ms' }}
               >
                 Minindu<br />Vithanage<span className="text-[var(--accent-primary)]">.</span>
