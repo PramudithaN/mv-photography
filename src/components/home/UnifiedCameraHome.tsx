@@ -275,10 +275,10 @@ export function UnifiedCameraHome() {
           let r = 128;
           let g = 128;
           if (dist < 1 && dist > 0.001) {
-            // Smooth convex curve matching original clean magnifying glass feel
-            const strength = Math.pow(dist, 1.85) * (1 - Math.pow(dist, 4) * 0.35);
-            r = Math.round(128 + (dx / dist) * strength * 96);
-            g = Math.round(128 + (dy / dist) * strength * 96);
+            // Balanced radial fisheye barrel curve: clear zoomed center, smooth curved outer pull
+            const strength = Math.pow(dist, 1.45) * (1 - Math.pow(dist, 4) * 0.2);
+            r = Math.round(128 + (dx / dist) * strength * 116);
+            g = Math.round(128 + (dy / dist) * strength * 116);
           }
           const i = (y * size + x) * 4;
           data[i] = Math.max(0, Math.min(255, r));
@@ -1144,7 +1144,7 @@ export function UnifiedCameraHome() {
                 <feDisplacementMap
                   in="SourceGraphic"
                   in2="dispMap"
-                  scale="28"
+                  scale="56"
                   xChannelSelector="R"
                   yChannelSelector="G"
                 />
@@ -1263,33 +1263,36 @@ export function UnifiedCameraHome() {
                 </div>
               </div>
 
-              {/* Subtle Curved-Glass Edge Blur Ring (razor-sharp center, gentle optical softening at rim) */}
+              {/* Visible Curved-Glass Edge Blur Ring (crisp center, dreamy optical falloff at rim) */}
               <div
                 ref={lensEdgeBlurRef}
                 className="pointer-events-none absolute left-0 top-0 h-[288px] w-[288px] rounded-full"
                 style={{
-                  backdropFilter: 'blur(5.5px) saturate(1.25)',
-                  WebkitBackdropFilter: 'blur(5.5px) saturate(1.25)',
+                  backdropFilter: 'blur(9.5px) saturate(1.32)',
+                  WebkitBackdropFilter: 'blur(9.5px) saturate(1.32)',
                   maskImage:
-                    'radial-gradient(circle, transparent 0%, transparent 62%, rgba(0,0,0,0.35) 80%, rgba(0,0,0,0.85) 96%, black 100%)',
+                    'radial-gradient(circle, transparent 0%, transparent 54%, rgba(0,0,0,0.45) 72%, rgba(0,0,0,0.92) 90%, black 100%)',
                   WebkitMaskImage:
-                    'radial-gradient(circle, transparent 0%, transparent 62%, rgba(0,0,0,0.35) 80%, rgba(0,0,0,0.85) 96%, black 100%)',
+                    'radial-gradient(circle, transparent 0%, transparent 54%, rgba(0,0,0,0.45) 72%, rgba(0,0,0,0.92) 90%, black 100%)',
                   willChange: 'transform, opacity',
                 }}
               />
 
-              {/* Clean Curved Liquid-Glass Specular Arc & Soft Rim Depth */}
+              {/* Clean Curved Fisheye Glass Specular Arc & Lifted Optical Rim */}
               <div
                 ref={lensOpticsRef}
                 className="pointer-events-none absolute left-0 top-0 h-[288px] w-[288px] rounded-full"
                 style={{
                   background: [
-                    'radial-gradient(ellipse 52% 28% at 32% 19%, rgba(255,255,255,0.38) 0%, rgba(255,255,255,0.08) 55%, transparent 100%)',
-                    'radial-gradient(circle at 50% 50%, transparent 62%, rgba(10,10,10,0.08) 84%, rgba(10,10,10,0.24) 100%)',
+                    'radial-gradient(ellipse 56% 30% at 30% 18%, rgba(255,255,255,0.46) 0%, rgba(255,255,255,0.12) 55%, transparent 100%)',
+                    'radial-gradient(circle at 72% 82%, rgba(255,255,255,0.18) 0%, transparent 34%)',
+                    'radial-gradient(circle at 50% 50%, transparent 56%, rgba(10,10,10,0.12) 80%, rgba(10,10,10,0.34) 100%)',
                   ].join(', '),
                   boxShadow: [
-                    'inset 0 2px 12px rgba(255,255,255,0.48)',
-                    'inset 0 -8px 20px rgba(10,10,10,0.2)',
+                    'inset 0 2px 14px rgba(255,255,255,0.58)',
+                    'inset 0 -10px 26px rgba(10,10,10,0.28)',
+                    'inset 4px 0 12px rgba(120,210,255,0.18)',
+                    'inset -4px 0 12px rgba(255,140,140,0.18)',
                   ].join(', '),
                   willChange: 'transform, opacity',
                 }}
