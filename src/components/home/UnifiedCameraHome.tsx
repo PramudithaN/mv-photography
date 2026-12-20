@@ -306,27 +306,20 @@ export function UnifiedCameraHome() {
     const x = ptr.x;
     const y = ptr.y;
 
-    // Surface-tension droplet suction physics when approaching the Hero bottom boundary
+    // Surface-tension droplet dissolve: stays crisp and spherical, softly flattens a hair & dissolves into the edge
     const overlap = y + lensHalf - heroBottom;
-    const suction = Math.max(0, Math.min(1, overlap / (lensHalf * 1.15)));
-    const sx = 1 + suction * 0.24; // spreads wider along the glass edge
-    const sy = 1 - suction * 0.22; // squashes softly against the seam
+    const suction = Math.max(0, Math.min(1, overlap / (lensHalf * 1.1)));
+    const sx = 1 + suction * 0.08;
+    const sy = 1 - suction * 0.12;
+    const pullY = y - lensHalf - Math.max(0, overlap * 0.2);
 
-    // Keep bottom rim pressed gently along the boundary as it suctions
-    const pullY = y - lensHalf - Math.max(0, overlap * 0.34);
-
-    // Flatten bottom corners into a meniscus water-droplet profile
-    const bottomCornerX = Math.round(50 - suction * 36);
-    const bottomCornerY = Math.round(50 - suction * 42);
-    const topCornerY = Math.round(50 + suction * 8);
-
-    dome.style.borderRadius = `50% 50% ${bottomCornerX}% ${bottomCornerX}% / ${topCornerY}% ${topCornerY}% ${bottomCornerY}% ${bottomCornerY}%`;
+    // Keep corners smooth and organic (never hard boxy cutoff)
+    const bottomCornerX = Math.round(50 - suction * 14);
+    const bottomCornerY = Math.round(50 - suction * 18);
+    dome.style.borderRadius = `50% 50% ${bottomCornerX}% ${bottomCornerX}% / 50% 50% ${bottomCornerY}% ${bottomCornerY}%`;
     dome.style.transform = `translate3d(${x - lensHalf}px, ${pullY}px, 0) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
-    dome.style.opacity = ptr.overCopy
-      ? '0.08'
-      : suction >= 0.98
-        ? '0'
-        : String((1 - Math.pow(suction, 2.6)).toFixed(2));
+    const fadeOpacity = Math.pow(1 - suction, 1.8);
+    dome.style.opacity = ptr.overCopy ? '0.08' : suction >= 0.96 ? '0' : fadeOpacity.toFixed(2);
 
     if (inner) {
       const zoom = vw < 1024 ? 1.28 : 1.3;
@@ -439,7 +432,6 @@ export function UnifiedCameraHome() {
   const [progress, setProgress] = useState(0);
   const [redBlend, setRedBlend] = useState(0);
   const [heroGridOpacity, setHeroGridOpacity] = useState(1);
-  const [disassemblyPhase, setDisassemblyPhase] = useState<'solid' | 'wireframe' | 'exploded'>('solid');
   const [canvasOpacity, setCanvasOpacity] = useState(1);
   const [cameraModelOpacity, setCameraModelOpacity] = useState(1);
 
@@ -658,7 +650,6 @@ export function UnifiedCameraHome() {
       designLocalP: number;
       heroMosaicFade: number;
       cameraModelFade: number;
-      disPhase: 'solid' | 'wireframe' | 'exploded';
     } => {
       const vh = window.innerHeight || 800;
       const isMobile = window.innerWidth < 768;
@@ -680,44 +671,25 @@ export function UnifiedCameraHome() {
         const el = designSecRef.current;
         if (!el) return { red: 0, wire: 0 };
         const r = el.getBoundingClientRect();
-        const travel = Math.max(1, r.height - vh);
-        const localP = clamp01(-r.top / travel);
         // Red sweeps in smoothly as #design approaches top (prevents white-on-beige flash at 00:12!)
         const redEnter = smoothstep(1 - (r.top - vh * 0.12) / (vh * 0.62));
         const redExit = smoothstep((r.bottom - vh * 0.05) / (vh * 0.4));
         const red = clamp01(Math.min(redEnter, redExit));
-        // Wireframe morph happens strictly inside pinned runway (localP: 0.08 -> 0.58)
-        const wireIn = smoothstep(clamp01((localP - 0.08) / 0.5));
-        const wire = r.top <= 0 ? clamp01(Math.min(wireIn, redExit)) : 0;
+        // Wireframe morph sweeps in smoothly as #design enters & holds crisp white wireframe on red
+        const wireIn = smoothstep(1 - (r.top - vh * 0.28) / (vh * 0.55));
+        const wire = clamp01(Math.min(wireIn, redExit));
         return { red, wire };
       })();
       const targetRedBlend = designMorph.red;
 
-      // Dedicated pinned runway inside #disassembly (Gear & Tools) so BOTH transitions are 100% visible:
-      // 0.00 -> 0.16: Solid  |  0.16 -> 0.40: Solid -> Wireframe  |  0.40 -> 0.58: Hold Wireframe
-      // 0.58 -> 0.82: Wireframe -> Back to Solid (exploded)  |  0.82 -> 1.00: Solid Exploded
-      const disLocalP = (() => {
-        const el = disassemblySecRef.current;
-        if (!el) return 0;
-        const r = el.getBoundingClientRect();
-        const travel = Math.max(1, r.height - vh);
-        return clamp01(-r.top / travel);
-      })();
-
-      const disWireIn = smoothstep(clamp01((disLocalP - 0.16) / 0.24));
-      const disWireOut = 1 - smoothstep(clamp01((disLocalP - 0.58) / 0.24));
-      const targetDisassemblyWire = clamp01(Math.min(disWireIn, disWireOut));
-
-      const targetWireAmount = targetDisassemblyWire;
+      // Wireframe morph plays prominently INSIDE #design (deep crimson canvas -> crisp white wireframe!)
+      const targetWireAmount = designMorph.wire;
       const targetSolidAlpha = (() => {
         if (targetWireAmount > 0.01) {
           return lerp(1, 0.04, smoothstep(clamp01(targetWireAmount * 1.15)));
         }
         return 1;
       })();
-
-      const disPhase: 'solid' | 'wireframe' | 'exploded' =
-        targetWireAmount > 0.45 ? 'wireframe' : disLocalP > 0.65 ? 'exploded' : 'solid';
 
       // Contact smoothly fades camera out so the dark contact card & footer are crisp
       const contactFade = (() => {
@@ -727,13 +699,14 @@ export function UnifiedCameraHome() {
         return smoothstep((r.top - vh * 0.18) / (vh * 0.55));
       })();
 
-      // Disassembly explodes smoothly across the pinned runway (peaks as wireframe resolves back to solid)
+      // Disassembly explodes ONLY while #disassembly is actually framed on screen (original clean behavior)
       const targetExplode = (() => {
         const el = disassemblySecRef.current;
         if (!el) return 0;
         const r = el.getBoundingClientRect();
-        if (r.top >= vh || r.bottom <= 0) return 0;
-        return smoothstep(clamp01((disLocalP - 0.38) / 0.42));
+        const center = r.top + r.height * 0.5;
+        const t = 1 - Math.abs(center - vh * 0.5) / (r.height * 0.6 + vh * 0.35);
+        return smoothstep(clamp01(t * 1.15));
       })();
 
       // Local scroll progress inside each key section for continuous live rotation
@@ -851,15 +824,13 @@ export function UnifiedCameraHome() {
         Object.assign(out, poses[0].p);
       }
 
-      // Smoothly fade ONLY the 3D camera out inside #design (keeping the red background 100% solid)
-      const designHideFade = 1 - smoothstep(clamp01((targetRedBlend - 0.12) / 0.55));
+      // Keep 3D camera VISIBLE inside #design with the crisp white wireframe morph!
       const heroMosaicFade = smoothstep(clamp01(wHero * 1.15));
       return {
         pagePct,
         designLocalP,
         heroMosaicFade,
-        cameraModelFade: designHideFade,
-        disPhase,
+        cameraModelFade: 1,
         pose: {
           ...out,
           redBlend: targetRedBlend,
@@ -872,7 +843,7 @@ export function UnifiedCameraHome() {
 
     let rafId = 0;
     const tick = (timeMs: number) => {
-      const { pose: tgt, pagePct, heroMosaicFade, cameraModelFade, disPhase } = computeTargetPose();
+      const { pose: tgt, pagePct, heroMosaicFade, cameraModelFade } = computeTargetPose();
       const k = prefersReduced ? 1 : 0.085;
 
       cur.px = lerp(cur.px, tgt.px, k);
@@ -967,7 +938,6 @@ export function UnifiedCameraHome() {
       setCameraModelOpacity((prev) =>
         Math.abs(prev - cameraModelFade) < 0.01 ? prev : cameraModelFade
       );
-      setDisassemblyPhase((prev) => (prev === disPhase ? prev : disPhase));
       setCanvasOpacity((prev) => (Math.abs(prev - cur.canvasOpacity) < 0.01 ? prev : cur.canvasOpacity));
 
       rafId = requestAnimationFrame(tick);
@@ -1171,11 +1141,12 @@ export function UnifiedCameraHome() {
           </div>
         )}
 
-        {/* Deep Studio Red Layer — strictly locked to #design DOM bounds */}
+        {/* Deep Studio Red Layer — smooth curtain wipe reveal locked to #design */}
         <div
           className="pointer-events-none absolute inset-0"
           style={{
-            opacity: redBlend,
+            opacity: redBlend > 0.01 ? 1 : 0,
+            clipPath: `inset(${Math.round((1 - Math.min(1, redBlend * 1.2)) * 100)}% 0% 0% 0%)`,
             background: 'radial-gradient(circle at 52% 45%, #8d0b14 0%, #68040b 48%, #2e0004 100%)',
           }}
         />
@@ -1375,16 +1346,19 @@ export function UnifiedCameraHome() {
           <SelectedProjectsSection />
         </div>
 
-        {/* 4. DESIGN DIRECTION (Header above + edge-to-edge borderless image grid below on deep studio red) */}
+        {/* 4. DESIGN DIRECTION (Visible wireframe camera + header above + zero-gap borderless image grid below) */}
         <section
           id="design"
           ref={designSecRef}
           data-cursor-invert="true"
-          className="relative overflow-x-clip py-24 text-white lg:py-28"
+          className="relative overflow-x-clip pt-24 pb-0 text-white lg:pt-28 lg:pb-0"
         >
           <div
-            className="mx-auto max-w-[1440px] px-6 pb-12 transition-opacity duration-300 sm:px-10 lg:px-16"
-            style={{ opacity: Math.max(0, Math.min(1, (redBlend - 0.1) / 0.45)) }}
+            className="relative z-10 mx-auto max-w-[1440px] px-6 pb-14 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-10 lg:px-16"
+            style={{
+              opacity: Math.max(0, Math.min(1, (redBlend - 0.08) / 0.45)),
+              transform: `translate3d(0, ${Math.round((1 - Math.min(1, (redBlend - 0.05) / 0.5)) * 26)}px, 0)`,
+            }}
           >
             <span className="paren-label text-white/80">Visual Craft · Design Archive</span>
 
@@ -1415,36 +1389,41 @@ export function UnifiedCameraHome() {
             </div>
           </div>
 
-          {/* Edge-to-Edge Borderless Design Works Grid (0px gap, 0px borders) */}
+          {/* Edge-to-Edge Borderless Design Works Grid (0px gap, 0px borders, flush against next section) */}
           {designMoodboards.length > 0 && (
-            <div
-              className="grid w-full grid-cols-1 gap-0 sm:grid-cols-2 lg:grid-cols-3 transition-opacity duration-300"
-              style={{ opacity: Math.max(0, Math.min(1, (redBlend - 0.1) / 0.45)) }}
-            >
-              {designMoodboards.slice(0, 9).map((item) => (
-                <Link
-                  key={item.id}
-                  to="/design"
-                  data-cursor="OPEN"
-                  className="group relative block aspect-[4/3] w-full overflow-hidden bg-black/40"
-                >
-                  <img
-                    src={item.thumbSrc || item.src}
-                    alt={item.alt}
-                    loading="lazy"
-                    decoding="async"
-                    className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
-                  />
-                  <div className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/80 via-black/15 to-transparent p-5 opacity-100 transition-opacity duration-300 sm:opacity-0 sm:group-hover:opacity-100">
-                    <span className="font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[#ff8a8a]">
-                      {item.categoryLabel} · {item.year}
-                    </span>
-                    <span className="mt-1 truncate text-base font-medium leading-tight text-white">
-                      {item.title}
-                    </span>
-                  </div>
-                </Link>
-              ))}
+            <div className="relative z-10 grid w-full grid-cols-1 gap-0 sm:grid-cols-2 lg:grid-cols-3">
+              {designMoodboards.slice(0, 9).map((item, idx) => {
+                const revealed = redBlend > 0.18;
+                return (
+                  <Link
+                    key={item.id}
+                    to="/design"
+                    data-cursor="OPEN"
+                    style={{
+                      transitionDelay: `${idx * 70}ms`,
+                      opacity: revealed ? 1 : 0,
+                      transform: revealed ? 'translate3d(0,0,0)' : 'translate3d(0,22px,0)',
+                    }}
+                    className="group relative block aspect-[4/3] w-full overflow-hidden bg-black/40 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  >
+                    <img
+                      src={item.thumbSrc || item.src}
+                      alt={item.alt}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                    />
+                    <div className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/80 via-black/15 to-transparent p-5 opacity-100 transition-opacity duration-300 sm:opacity-0 sm:group-hover:opacity-100">
+                      <span className="font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[#ff8a8a]">
+                        {item.categoryLabel} · {item.year}
+                      </span>
+                      <span className="mt-1 truncate text-base font-medium leading-tight text-white">
+                        {item.title}
+                      </span>
+                    </div>
+                  </Link>
+                );
+              })}
             </div>
           )}
         </section>
@@ -1454,83 +1433,67 @@ export function UnifiedCameraHome() {
           <SkillsetBandSection />
         </div>
 
-        {/* 6. GEAR & TOOLS (Pinned runway showcasing Solid -> Wireframe -> Solid Exploded transitions) */}
+        {/* 6. GEAR & TOOLS (Restored clean layout paired with exploded 3D camera) */}
         <section
           id="disassembly"
           ref={disassemblySecRef}
-          className="relative h-[260vh] border-t-[1.5px] border-[#CCC9C4]"
+          className="relative flex min-h-[108svh] flex-col justify-between border-t-[1.5px] border-[#CCC9C4] px-6 pt-24 pb-16 sm:px-10 lg:px-16"
         >
-          <div className="sticky top-0 flex h-[100svh] flex-col justify-between overflow-hidden px-6 pt-20 pb-6 sm:px-10 sm:pt-24 sm:pb-10 lg:px-16">
-            <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-end justify-between gap-4">
-              <div className="flex flex-col items-start">
-                <span className="paren-label text-[var(--accent-primary)]">
-                  Kit &amp; Workflow · {(site.gear ?? []).length} Categories
-                </span>
-                <h2 className="mt-2 text-[clamp(1.75rem,4.5vw,3.75rem)] font-medium leading-[0.95] tracking-[-0.03em] text-[#0A0A0A] sm:mt-3">
-                  Gear &amp; Tools<span className="text-[var(--accent-primary)]">.</span>
-                </h2>
-              </div>
+          <div className="mx-auto flex w-full max-w-[1440px] flex-col items-start">
+            <span className="paren-label text-[var(--accent-primary)]">
+              Kit &amp; Workflow · {(site.gear ?? []).length} Categories
+            </span>
+            <h2 className="mt-3 text-[clamp(2rem,4.5vw,3.75rem)] font-medium leading-[0.95] tracking-[-0.03em] text-[#0A0A0A]">
+              Gear &amp; Tools<span className="text-[var(--accent-primary)]">.</span>
+            </h2>
+          </div>
 
-              {/* Subtle Live Transition Phase Indicator */}
-              <div className="inline-flex items-center gap-2 border border-[#CCC9C4] bg-[#EFEEEB]/90 px-3 py-1.5 font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-[#0A0A0A] backdrop-blur-sm">
-                <span className="h-1.5 w-1.5 bg-[var(--accent-primary)]" />
-                <span>
-                  {disassemblyPhase === 'solid'
-                    ? '01 · Solid Assembly'
-                    : disassemblyPhase === 'wireframe'
-                      ? '02 · Blueprint Wireframe'
-                      : '03 · Exploded View'}
-                </span>
-              </div>
-            </div>
-
-            <div className="relative z-10 mx-auto mt-auto grid w-full max-w-[1440px] grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
-              {(site.gear ?? []).map((gear) => {
-                const isActive = activeLayer === gear.cameraPart;
-                return (
-                  <button
-                    key={gear.id}
-                    type="button"
-                    onMouseEnter={() => setActiveLayer(gear.cameraPart)}
-                    onMouseLeave={() => setActiveLayer(null)}
-                    onClick={() => handleNavigate(gear.linkTo)}
-                    data-cursor="OPEN"
-                    className="group flex flex-col justify-between border-[1.5px] p-3 text-left shadow-[0_8px_24px_-16px_rgba(10,10,10,0.28)] transition-colors duration-200 active:scale-[0.985] sm:p-4 lg:p-5"
-                    style={{
-                      backgroundColor: isActive ? '#FFFFFF' : '#EFEEEB',
-                      borderColor: isActive ? 'var(--accent-primary)' : '#CCC9C4',
-                    }}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="truncate font-archivo text-[9px] font-medium tracking-[0.1em] uppercase text-[var(--accent-primary)] sm:text-[10px]">
-                          {gear.code}
-                        </span>
-                        <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#6B6862] transition-colors group-hover:text-[var(--accent-primary)]" />
-                      </div>
-                      <div className="mt-1.5 font-sans text-xs font-medium leading-tight text-[#0A0A0A] sm:mt-2 sm:text-base">
-                        {gear.title}
-                      </div>
-                      <div className="mt-1 hidden text-xs leading-relaxed text-[#6B6862] lg:block">
-                        {gear.subtitle}
-                      </div>
-                      {gear.items.length > 0 && (
-                        <ul className="mt-2 hidden space-y-0.5 border-t border-[#CCC9C4]/70 pt-2 text-[11px] leading-snug text-[#0A0A0A]/85 sm:block">
-                          {gear.items.slice(0, 3).map((entry, idx) => (
-                            <li key={`${gear.id}-item-${idx}`} className="truncate">
-                              {entry}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
+          <div className="relative z-10 mx-auto mt-auto grid w-full max-w-[1440px] grid-cols-2 gap-3 pt-56 sm:gap-4 sm:pt-60 lg:grid-cols-4 lg:pt-72">
+            {(site.gear ?? []).map((gear) => {
+              const isActive = activeLayer === gear.cameraPart;
+              return (
+                <button
+                  key={gear.id}
+                  type="button"
+                  onMouseEnter={() => setActiveLayer(gear.cameraPart)}
+                  onMouseLeave={() => setActiveLayer(null)}
+                  onClick={() => handleNavigate(gear.linkTo)}
+                  data-cursor="OPEN"
+                  className="group flex flex-col justify-between border-[1.5px] p-3.5 text-left shadow-[0_8px_24px_-16px_rgba(10,10,10,0.28)] transition-colors duration-200 active:scale-[0.985] sm:p-5"
+                  style={{
+                    backgroundColor: isActive ? '#FFFFFF' : '#EFEEEB',
+                    borderColor: isActive ? 'var(--accent-primary)' : '#CCC9C4',
+                  }}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate font-archivo text-[9px] font-medium tracking-[0.1em] uppercase text-[var(--accent-primary)] sm:text-[10px]">
+                        {gear.code}
+                      </span>
+                      <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#6B6862] transition-colors group-hover:text-[var(--accent-primary)]" />
                     </div>
-                    <div className="mt-2.5 border-t border-[#CCC9C4] pt-2 font-archivo text-[9px] font-medium tracking-[0.08em] uppercase text-[#0A0A0A] transition-colors group-hover:text-[var(--accent-primary)] sm:mt-3 sm:pt-2.5 sm:text-[10px]">
-                      {gear.linkLabel}
+                    <div className="mt-2 font-sans text-sm font-medium leading-tight text-[#0A0A0A] sm:text-base">
+                      {gear.title}
                     </div>
-                  </button>
-                );
-              })}
-            </div>
+                    <div className="mt-1 hidden text-xs leading-relaxed text-[#6B6862] sm:block">
+                      {gear.subtitle}
+                    </div>
+                    {gear.items.length > 0 && (
+                      <ul className="mt-2.5 space-y-1 border-t border-[#CCC9C4]/70 pt-2.5 text-[11px] leading-snug text-[#0A0A0A]/85 sm:text-xs">
+                        {gear.items.map((entry, idx) => (
+                          <li key={`${gear.id}-item-${idx}`} className="truncate">
+                            {entry}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                  <div className="mt-3 border-t border-[#CCC9C4] pt-2.5 font-archivo text-[9px] font-medium tracking-[0.08em] uppercase text-[#0A0A0A] transition-colors group-hover:text-[var(--accent-primary)] sm:text-[10px]">
+                    {gear.linkLabel}
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </section>
 
