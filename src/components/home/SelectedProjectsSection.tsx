@@ -329,31 +329,41 @@ export function SelectedProjectsSection() {
             </span>
           </div>
 
-          <div className="mt-8 grid grid-cols-2 gap-x-8 gap-y-6 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="mt-8 grid grid-cols-2 gap-x-8 gap-y-8 sm:grid-cols-3 lg:grid-cols-6">
             {clients.map((client) => (
               <div
                 key={client.id}
-                className="group flex flex-col justify-center border-l border-[#CCC9C4] pl-4 transition-colors hover:border-[#0A0A0A]"
+                className="group flex flex-col justify-center gap-2 border-l border-[#CCC9C4] pl-4 transition-colors hover:border-[#0A0A0A]"
               >
                 {client.logo ? (
-                  <img
-                    src={client.logo}
-                    alt={client.name}
-                    className="h-7 w-auto object-contain grayscale opacity-70 transition-all group-hover:grayscale-0 group-hover:opacity-100"
-                  />
+                  <div className="flex h-10 w-full items-center">
+                    <img
+                      src={client.logo}
+                      alt={client.name}
+                      loading="lazy"
+                      className="max-h-10 max-w-[140px] w-auto object-contain object-left grayscale opacity-80 transition-all duration-300 group-hover:grayscale-0 group-hover:opacity-100"
+                    />
+                  </div>
                 ) : (
                   <span
-                    className="text-base font-medium tracking-[-0.02em] text-[#0A0A0A]/55 transition-colors group-hover:text-[#0A0A0A] sm:text-lg"
+                    className="text-base font-medium tracking-[-0.02em] text-[#0A0A0A]/65 transition-colors group-hover:text-[#0A0A0A] sm:text-lg"
                     style={{ fontFamily: 'var(--font-space)' }}
                   >
                     {client.name}
                   </span>
                 )}
-                {client.sector && (
-                  <span className="mt-0.5 font-archivo text-[9px] font-medium tracking-[0.1em] uppercase text-[#6B6862]/80">
-                    {client.sector}
-                  </span>
-                )}
+                <div className="min-w-0">
+                  {client.logo && (
+                    <div className="truncate text-xs font-medium text-[#0A0A0A]/80 transition-colors group-hover:text-[#0A0A0A]">
+                      {client.name}
+                    </div>
+                  )}
+                  {client.sector && (
+                    <div className="truncate font-archivo text-[9px] font-medium tracking-[0.1em] uppercase text-[#6B6862]/85">
+                      {client.sector}
+                    </div>
+                  )}
+                </div>
               </div>
             ))}
           </div>

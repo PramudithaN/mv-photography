@@ -6,6 +6,7 @@ import {
   Check,
   ImagePlus,
   LogOut,
+  Pencil,
   Plus,
   RotateCcw,
   Star,
@@ -137,6 +138,9 @@ export function AdminPage() {
     sector: '',
     logo: '',
   });
+  const [editingClientIndex, setEditingClientIndex] = useState<number | null>(null);
+  const [clientLogoUploading, setClientLogoUploading] = useState(false);
+  const clientLogoInputRef = useRef<HTMLInputElement | null>(null);
   const [newGear, setNewGear] = useState({
     code: '',
     title: '',
@@ -267,6 +271,7 @@ export function AdminPage() {
   };
 
   const handleClientLogoUpload = async (file: File) => {
+    setClientLogoUploading(true);
     try {
       let logoUrl: string;
       if (supabase) {
@@ -280,31 +285,76 @@ export function AdminPage() {
         logoUrl = await compressImageFile(file, 480, 0.85);
       }
       setNewClient((prev) => ({ ...prev, logo: logoUrl }));
-      showToast('Client logo ready. Click Add Client to save.');
+      showToast(editingClientIndex !== null ? 'Logo updated. Click Save to apply.' : 'Logo ready. Click Add to save.');
     } catch {
       showToast('Could not upload client logo.');
+    } finally {
+      setClientLogoUploading(false);
+      if (clientLogoInputRef.current) clientLogoInputRef.current.value = '';
     }
   };
 
-  const handleAddClient = () => {
+  const handleSaveClient = () => {
     if (!newClient.name.trim()) return;
+    const baseList = siteDraft.clients ?? [];
+    if (editingClientIndex !== null && baseList[editingClientIndex]) {
+      const updated: ClientItem = {
+        id: baseList[editingClientIndex].id,
+        name: newClient.name.trim(),
+        sector: newClient.sector.trim(),
+        ...(newClient.logo ? { logo: newClient.logo } : {}),
+      };
+      const nextClients = baseList.map((c, i) => (i === editingClientIndex ? updated : c));
+      setSiteDraft({ ...siteDraft, clients: nextClients });
+      cms.updateSite({ clients: nextClients });
+      setEditingClientIndex(null);
+      setNewClient({ id: '', name: '', sector: '', logo: '' });
+      if (clientLogoInputRef.current) clientLogoInputRef.current.value = '';
+      showToast('Client updated live.');
+      return;
+    }
+
     const item: ClientItem = {
       id: newClient.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || `client-${Date.now()}`,
       name: newClient.name.trim(),
       sector: newClient.sector.trim(),
       ...(newClient.logo ? { logo: newClient.logo } : {}),
     };
-    const nextClients = [...(siteDraft.clients ?? []), item];
+    const nextClients = [...baseList, item];
     setSiteDraft({ ...siteDraft, clients: nextClients });
     cms.updateSite({ clients: nextClients });
     setNewClient({ id: '', name: '', sector: '', logo: '' });
+    if (clientLogoInputRef.current) clientLogoInputRef.current.value = '';
     showToast('Client added.');
+  };
+
+  const handleStartEditClient = (index: number) => {
+    const target = (siteDraft.clients ?? [])[index];
+    if (!target) return;
+    setEditingClientIndex(index);
+    setNewClient({
+      id: target.id,
+      name: target.name,
+      sector: target.sector || '',
+      logo: target.logo || '',
+    });
+  };
+
+  const handleCancelEditClient = () => {
+    setEditingClientIndex(null);
+    setNewClient({ id: '', name: '', sector: '', logo: '' });
+    if (clientLogoInputRef.current) clientLogoInputRef.current.value = '';
   };
 
   const handleDeleteClient = (index: number) => {
     const nextClients = (siteDraft.clients ?? []).filter((_, i) => i !== index);
     setSiteDraft({ ...siteDraft, clients: nextClients });
     cms.updateSite({ clients: nextClients });
+    if (editingClientIndex === index) {
+      handleCancelEditClient();
+    } else if (editingClientIndex !== null && index < editingClientIndex) {
+      setEditingClientIndex(editingClientIndex - 1);
+    }
     showToast('Client removed.');
   };
 
@@ -1036,102 +1086,199 @@ export function AdminPage() {
 
               {(siteDraft.clients ?? []).length > 0 && (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {(siteDraft.clients ?? []).map((client, idx) => (
-                    <div
-                      key={`${client.id}-${idx}`}
-                      className="flex items-center justify-between gap-3 border border-[#CCC9C4] bg-[#EFEEEB]/40 p-3.5"
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        {client.logo ? (
-                          <img
-                            src={client.logo}
-                            alt={client.name}
-                            className="h-8 w-12 shrink-0 object-contain grayscale"
-                          />
-                        ) : null}
-                        <div className="min-w-0">
-                          <div className="truncate text-sm font-medium text-[#0A0A0A]">
-                            {client.name}
-                          </div>
-                          {client.sector && (
-                            <div className="truncate font-archivo text-[10px] uppercase text-[#6B6862]">
-                              {client.sector}
+                  {(siteDraft.clients ?? []).map((client, idx) => {
+                    const isEditing = editingClientIndex === idx;
+                    return (
+                      <div
+                        key={`${client.id}-${idx}`}
+                        className={`flex items-center justify-between gap-3 border p-3.5 transition-colors ${
+                          isEditing
+                            ? 'border-[var(--accent-primary)] bg-[var(--accent-tint)]'
+                            : 'border-[#CCC9C4] bg-[#EFEEEB]/40'
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          {client.logo ? (
+                            <div className="flex h-10 w-14 shrink-0 items-center justify-center border border-[#CCC9C4]/70 bg-[#FFFFFF] p-1">
+                              <img
+                                src={client.logo}
+                                alt={client.name}
+                                className="max-h-full max-w-full object-contain"
+                              />
+                            </div>
+                          ) : (
+                            <div className="flex h-10 w-14 shrink-0 items-center justify-center border border-dashed border-[#CCC9C4] bg-[#FFFFFF]/60 font-archivo text-[9px] uppercase text-[#6B6862]">
+                              No logo
                             </div>
                           )}
+                          <div className="min-w-0">
+                            <div className="truncate text-sm font-medium text-[#0A0A0A]">
+                              {client.name}
+                            </div>
+                            {client.sector && (
+                              <div className="truncate font-archivo text-[10px] uppercase text-[#6B6862]">
+                                {client.sector}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleStartEditClient(idx)}
+                            aria-label={`Edit ${client.name}`}
+                            title={`Edit ${client.name}`}
+                            className="p-2 text-[#6B6862] transition-colors hover:text-[#0A0A0A]"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              requestConfirm({
+                                title: `Remove ${client.name}?`,
+                                message: `Remove "${client.name}" from the Trusted Clients strip?`,
+                                confirmLabel: 'Remove Client',
+                                onConfirm: () => handleDeleteClient(idx),
+                              })
+                            }
+                            aria-label={`Remove ${client.name}`}
+                            title={`Remove ${client.name}`}
+                            className="p-2 text-[#6B6862] transition-colors hover:text-[var(--accent-primary)]"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          requestConfirm({
-                            title: `Remove ${client.name}?`,
-                            message: `Remove "${client.name}" from the Trusted Clients strip?`,
-                            confirmLabel: 'Remove Client',
-                            onConfirm: () => handleDeleteClient(idx),
-                          })
-                        }
-                        aria-label={`Remove ${client.name}`}
-                        className="shrink-0 p-2 text-[#6B6862] transition-colors hover:text-[var(--accent-primary)]"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
 
-              <div className="grid grid-cols-1 gap-3 border-t border-[#CCC9C4] pt-5 sm:grid-cols-12 sm:items-end">
-                <div className="sm:col-span-4">
-                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
-                    Client / Brand Name
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Cinnamon Grand"
-                    value={newClient.name}
-                    onChange={(e) => setNewClient({ ...newClient, name: e.target.value })}
-                    className="mt-1 w-full border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
-                  />
-                </div>
-                <div className="sm:col-span-3">
-                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
-                    Sector (optional)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Hospitality"
-                    value={newClient.sector}
-                    onChange={(e) => setNewClient({ ...newClient, sector: e.target.value })}
-                    className="mt-1 w-full border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
-                  />
-                </div>
-                <div className="sm:col-span-3">
-                  <label className="inline-flex h-[38px] w-full cursor-pointer items-center justify-center gap-2 border border-dashed border-[#B8B5B0] bg-[#EFEEEB]/50 px-3 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#0A0A0A] transition-colors hover:border-[#0A0A0A]">
-                    <Upload className="h-3.5 w-3.5" />
-                    <span className="truncate">
-                      {newClient.logo ? 'Logo Added' : 'Upload Logo (optional)'}
+              <div className="space-y-4 border-t border-[#CCC9C4] pt-5">
+                {editingClientIndex !== null && (
+                  <div className="flex items-center justify-between gap-2 bg-[var(--accent-tint)] px-3 py-2 text-xs">
+                    <span className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--accent-primary)]">
+                      Editing: {(siteDraft.clients ?? [])[editingClientIndex]?.name}
                     </span>
+                    <button
+                      type="button"
+                      onClick={handleCancelEditClient}
+                      className="font-archivo text-[10px] font-medium uppercase text-[#0A0A0A] underline-offset-2 hover:underline"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-12 sm:items-end">
+                  <div className="sm:col-span-4">
+                    <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                      Client / Brand Name
+                    </label>
                     <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) void handleClientLogoUpload(file);
-                        e.target.value = '';
-                      }}
+                      type="text"
+                      placeholder="e.g. Cinnamon Grand"
+                      value={newClient.name}
+                      onChange={(e) => setNewClient({ ...newClient, name: e.target.value })}
+                      className="mt-1 w-full border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
                     />
-                  </label>
-                </div>
-                <div className="sm:col-span-2">
-                  <button
-                    type="button"
-                    onClick={handleAddClient}
-                    className="btn-pamidor-dark h-[38px] w-full !py-0 !text-xs"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    <span>Add</span>
-                  </button>
+                  </div>
+                  <div className="sm:col-span-3">
+                    <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                      Sector (optional)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Hospitality"
+                      value={newClient.sector}
+                      onChange={(e) => setNewClient({ ...newClient, sector: e.target.value })}
+                      className="mt-1 w-full border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                    />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                      Client Logo (optional)
+                    </label>
+                    {newClient.logo ? (
+                      <div className="mt-1 flex h-[38px] items-center justify-between gap-2 border border-[#CCC9C4] bg-[#FFFFFF] px-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <img
+                            src={newClient.logo}
+                            alt="Client logo preview"
+                            className="h-6 w-8 shrink-0 object-contain"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => clientLogoInputRef.current?.click()}
+                            className="truncate font-archivo text-[10px] font-medium uppercase text-[#0A0A0A] hover:underline"
+                          >
+                            Replace
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setNewClient((prev) => ({ ...prev, logo: '' }));
+                            if (clientLogoInputRef.current) clientLogoInputRef.current.value = '';
+                          }}
+                          aria-label="Remove logo"
+                          className="p-1 text-[#6B6862] hover:text-[var(--accent-primary)]"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <label className="mt-1 inline-flex h-[38px] w-full cursor-pointer items-center justify-center gap-2 border border-dashed border-[#B8B5B0] bg-[#EFEEEB]/50 px-3 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#0A0A0A] transition-colors hover:border-[#0A0A0A]">
+                        <Upload className="h-3.5 w-3.5" />
+                        <span className="truncate">
+                          {clientLogoUploading ? 'Uploading...' : 'Upload Logo'}
+                        </span>
+                        <input
+                          ref={clientLogoInputRef}
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) void handleClientLogoUpload(file);
+                          }}
+                        />
+                      </label>
+                    )}
+                    {newClient.logo && (
+                      <input
+                        ref={clientLogoInputRef}
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) void handleClientLogoUpload(file);
+                        }}
+                      />
+                    )}
+                  </div>
+                  <div className="sm:col-span-2">
+                    <button
+                      type="button"
+                      onClick={handleSaveClient}
+                      disabled={clientLogoUploading || !newClient.name.trim()}
+                      className="btn-pamidor-dark h-[38px] w-full !py-0 !text-xs disabled:opacity-50"
+                    >
+                      {editingClientIndex !== null ? (
+                        <>
+                          <Check className="h-3.5 w-3.5" />
+                          <span>Save</span>
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="h-3.5 w-3.5" />
+                          <span>Add</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
