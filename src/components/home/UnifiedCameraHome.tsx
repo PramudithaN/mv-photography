@@ -6,6 +6,11 @@ import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { ArrowDown, ArrowRight, ArrowUpRight, Check, Copy, Globe, Phone } from 'lucide-react';
 import { type CameraLayerId } from '../../data/cameraParts';
 import { usePortfolio } from '../../context/PortfolioContext';
+import {
+  extractPaletteFromUrl,
+  isDefaultFallbackSwatches,
+  mergeDistinctSwatches,
+} from '../../utils/extractPalette';
 import { MININDU_PHOTOS } from '../../data/minindu';
 import { SOUTHFRAME_PHOTOS } from '../../data/southframe';
 import { assetUrl } from '../../utils/assetPath';
@@ -187,35 +192,91 @@ export function UnifiedCameraHome() {
       ? [...reelSource, ...reelSource, ...reelSource]
       : reelSource;
   const filmReelFrames = [...reelBase, ...reelBase];
-  const heroPlates = [
-    southframePhotos[0]
-      ? {
-          id: `hero-sf-${southframePhotos[0].id}`,
-          src: southframePhotos[0].thumbSrc || southframePhotos[0].src,
-          alt: southframePhotos[0].alt,
+  const heroStripItems = (() => {
+    const items: Array<{ id: string; src: string; alt: string; label: string; to: string }> = [];
+    const maxLen = Math.max(southframePhotos.length, designMoodboards.length, mininduPhotos.length);
+    for (let i = 0; i < maxLen && items.length < 16; i++) {
+      if (southframePhotos[i]) {
+        items.push({
+          id: `hs-sf-${southframePhotos[i].id}`,
+          src: southframePhotos[i].thumbSrc || southframePhotos[i].src,
+          alt: southframePhotos[i].alt,
           label: 'Southframe',
           to: '/photography/southframe',
-        }
-      : null,
-    designMoodboards[0]
-      ? {
-          id: `hero-dw-${designMoodboards[0].id}`,
-          src: designMoodboards[0].thumbSrc || designMoodboards[0].src,
-          alt: designMoodboards[0].alt,
+        });
+      }
+      if (designMoodboards[i] && items.length < 16) {
+        items.push({
+          id: `hs-dw-${designMoodboards[i].id}`,
+          src: designMoodboards[i].thumbSrc || designMoodboards[i].src,
+          alt: designMoodboards[i].alt,
           label: 'Design',
           to: '/design',
-        }
-      : null,
-    mininduPhotos[0]
-      ? {
-          id: `hero-mv-${mininduPhotos[0].id}`,
-          src: mininduPhotos[0].thumbSrc || mininduPhotos[0].src,
-          alt: mininduPhotos[0].alt,
+        });
+      }
+      if (mininduPhotos[i] && items.length < 16) {
+        items.push({
+          id: `hs-mv-${mininduPhotos[i].id}`,
+          src: mininduPhotos[i].thumbSrc || mininduPhotos[i].src,
+          alt: mininduPhotos[i].alt,
           label: 'Archive',
           to: '/photography/minindu',
+        });
+      }
+    }
+    if (items.length === 0) return [];
+    const base = items.length < 8 ? [...items, ...items] : items;
+    return [...base, ...base];
+  })();
+
+  const [signaturePalette, setSignaturePalette] = useState<string[]>([
+    '#0A0A0A',
+    '#D12424',
+    '#3B5949',
+    '#D6CFC7',
+    '#EFEEEB',
+  ]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const sampleItems = [
+      ...designMoodboards.slice(0, 4).map((d) => ({
+        url: d.thumbSrc || d.src,
+        swatches: d.swatches,
+      })),
+      ...southframePhotos.slice(0, 3).map((p) => ({
+        url: p.thumbSrc || p.src,
+        swatches: undefined as string[] | undefined,
+      })),
+      ...mininduPhotos.slice(0, 2).map((p) => ({
+        url: p.thumbSrc || p.src,
+        swatches: undefined as string[] | undefined,
+      })),
+    ];
+    if (sampleItems.length === 0) return;
+
+    void Promise.all(
+      sampleItems.map(async (entry) => {
+        if (entry.swatches && !isDefaultFallbackSwatches(entry.swatches)) {
+          return entry.swatches;
         }
-      : null,
-  ].filter((item): item is NonNullable<typeof item> => Boolean(item));
+        return extractPaletteFromUrl(entry.url, 3);
+      })
+    ).then((lists) => {
+      if (cancelled) return;
+      const merged = mergeDistinctSwatches(
+        lists.filter((l) => l.length > 0),
+        5
+      );
+      if (merged.length >= 3) {
+        setSignaturePalette(merged);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [designMoodboards, southframePhotos, mininduPhotos]);
   const storyRef = useRef<HTMLDivElement | null>(null);
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
   const navigate = useNavigate();
@@ -877,69 +938,6 @@ export function UnifiedCameraHome() {
             </div>
           </div>
 
-          {/* Live Softly Drifting Preview Frames Framing the 3D Camera (Desktop) */}
-          <div className="pointer-events-none absolute inset-0 z-10 hidden lg:block">
-            {heroPlates[0] && (
-              <Link
-                to={heroPlates[0].to}
-                data-cursor="OPEN"
-                style={{ '--float-rot': '-4deg' } as React.CSSProperties}
-                className="hero-float-a pointer-events-auto group absolute right-[6%] top-[16%] w-28 overflow-hidden border border-[#0A0A0A]/15 bg-[#FFFFFF] p-1 shadow-[0_20px_44px_-14px_rgba(10,10,10,0.28)] transition-shadow duration-300 hover:z-30 hover:shadow-[0_26px_54px_-12px_rgba(209,36,36,0.3)] xl:w-36"
-              >
-                <div className="aspect-[4/3] w-full overflow-hidden bg-[#0D0D0B]">
-                  <img
-                    src={heroPlates[0].src}
-                    alt={heroPlates[0].alt}
-                    className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                  />
-                </div>
-                <span className="mt-1 block px-0.5 font-archivo text-[8px] font-medium tracking-[0.12em] uppercase text-[#6B6862]">
-                  {heroPlates[0].label}
-                </span>
-              </Link>
-            )}
-
-            {heroPlates[1] && (
-              <Link
-                to={heroPlates[1].to}
-                data-cursor="OPEN"
-                style={{ '--float-rot': '5deg' } as React.CSSProperties}
-                className="hero-float-b pointer-events-auto group absolute bottom-[15%] right-[5%] w-28 overflow-hidden border border-[#0A0A0A]/15 bg-[#FFFFFF] p-1 shadow-[0_20px_44px_-14px_rgba(10,10,10,0.28)] transition-shadow duration-300 hover:z-30 hover:shadow-[0_26px_54px_-12px_rgba(209,36,36,0.3)] xl:w-32"
-              >
-                <div className="aspect-[4/5] w-full overflow-hidden bg-[#0D0D0B]">
-                  <img
-                    src={heroPlates[1].src}
-                    alt={heroPlates[1].alt}
-                    className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                  />
-                </div>
-                <span className="mt-1 block px-0.5 font-archivo text-[8px] font-medium tracking-[0.12em] uppercase text-[#6B6862]">
-                  {heroPlates[1].label}
-                </span>
-              </Link>
-            )}
-
-            {heroPlates[2] && (
-              <Link
-                to={heroPlates[2].to}
-                data-cursor="OPEN"
-                style={{ '--float-rot': '-2deg' } as React.CSSProperties}
-                className="hero-float-c pointer-events-auto group absolute bottom-[14%] right-[36%] w-24 overflow-hidden border border-[#0A0A0A]/15 bg-[#FFFFFF] p-1 shadow-[0_20px_44px_-14px_rgba(10,10,10,0.28)] transition-shadow duration-300 hover:z-30 hover:shadow-[0_26px_54px_-12px_rgba(209,36,36,0.3)] xl:w-28"
-              >
-                <div className="aspect-[4/3] w-full overflow-hidden bg-[#0D0D0B]">
-                  <img
-                    src={heroPlates[2].src}
-                    alt={heroPlates[2].alt}
-                    className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                  />
-                </div>
-                <span className="mt-1 block px-0.5 font-archivo text-[8px] font-medium tracking-[0.12em] uppercase text-[#6B6862]">
-                  {heroPlates[2].label}
-                </span>
-              </Link>
-            )}
-          </div>
-
           <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col items-start pt-4 lg:my-auto lg:pt-0">
             <div
               className="hero-rise flex items-center gap-2 font-archivo text-[11px] font-medium tracking-[0.1em] uppercase text-[#6B6862]"
@@ -987,10 +985,55 @@ export function UnifiedCameraHome() {
                 <ArrowRight className="pamidor-arrow h-3.5 w-3.5" />
               </button>
             </div>
+
+            {/* Subtle Dynamic Signature Palette Extracted from Live Work */}
+            <div
+              className="hero-rise mt-8 flex items-center gap-3"
+              style={{ animationDelay: '490ms' }}
+            >
+              <span className="font-archivo text-[9px] font-medium tracking-[0.14em] uppercase text-[#6B6862]">
+                Signature Palette
+              </span>
+              <div className="flex items-center gap-1">
+                {signaturePalette.map((hex) => (
+                  <span
+                    key={hex}
+                    title={hex}
+                    className="h-3.5 w-6 border border-black/15 transition-transform duration-200 hover:scale-y-125"
+                    style={{ backgroundColor: hex }}
+                  />
+                ))}
+              </div>
+            </div>
           </div>
 
-          {/* Grounded Bottom Hero Bar */}
-          <div className="relative z-10 mx-auto flex w-full max-w-[1440px] items-center justify-between border-t-[1.5px] border-[#CCC9C4] pt-4">
+          {/* Crisp Full-Width Mini Contact-Sheet Strip + Grounded Bottom Hero Bar */}
+          <div className="relative z-10 w-full space-y-3 pt-6">
+            {heroStripItems.length > 0 && (
+              <div className="hero-strip -mx-6 w-screen overflow-hidden border-y border-[#CCC9C4]/80 bg-[#FFFFFF]/55 py-2 backdrop-blur-sm sm:-mx-10 lg:-mx-16">
+                <div className="hero-strip-track flex w-max items-center gap-2 px-2">
+                  {heroStripItems.map((item, idx) => (
+                    <Link
+                      key={`${item.id}-${idx}`}
+                      to={item.to}
+                      data-cursor="OPEN"
+                      title={item.label}
+                      className="group relative h-12 w-20 shrink-0 overflow-hidden bg-[#0D0D0B] sm:h-14 sm:w-24"
+                    >
+                      <img
+                        src={item.src}
+                        alt={item.alt}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-full w-full object-cover object-top grayscale-[35%] transition-all duration-500 group-hover:scale-105 group-hover:grayscale-0"
+                      />
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="mx-auto flex w-full max-w-[1440px] items-center justify-between pt-1">
             <button
               type="button"
               onClick={() => scrollToHomeSection('about-intro', 'smooth')}
@@ -1021,6 +1064,7 @@ export function UnifiedCameraHome() {
             <span className="hidden font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[#6B6862] sm:inline">
               {Math.round(progress * 100)}% · Story Progress
             </span>
+            </div>
           </div>
         </section>
 
