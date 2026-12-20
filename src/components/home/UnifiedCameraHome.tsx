@@ -126,14 +126,11 @@ function SocialIcon({ id, label }: { id?: string; label: string }) {
   return <Globe className={cls} aria-hidden="true" />;
 }
 
-const ADOBE_TOOLS: Record<
-  'Ps' | 'Ai' | 'Ae' | 'Pr',
-  { name: string; bg: string; fg: string; border: string }
-> = {
-  Ps: { name: 'Photoshop', bg: '#001E36', fg: '#31A8FF', border: '#31A8FF' },
-  Ai: { name: 'Illustrator', bg: '#330000', fg: '#FF9A00', border: '#FF9A00' },
-  Ae: { name: 'After Effects', bg: '#00005B', fg: '#9999FF', border: '#9999FF' },
-  Pr: { name: 'Premiere Pro', bg: '#00005B', fg: '#9999FF', border: '#9999FF' },
+const ADOBE_TOOLS: Record<'Ps' | 'Ai' | 'Ae' | 'Pr', { name: string }> = {
+  Ps: { name: 'Photoshop' },
+  Ai: { name: 'Illustrator' },
+  Ae: { name: 'After Effects' },
+  Pr: { name: 'Premiere Pro' },
 };
 
 function AdobeToolBadge({ code }: { code: 'Ps' | 'Ai' | 'Ae' | 'Pr' }) {
@@ -141,12 +138,7 @@ function AdobeToolBadge({ code }: { code: 'Ps' | 'Ai' | 'Ae' | 'Pr' }) {
   return (
     <div
       title={tool.name}
-      style={{
-        backgroundColor: tool.bg,
-        color: tool.fg,
-        borderColor: `${tool.border}66`,
-      }}
-      className="group relative flex h-11 w-11 items-center justify-center rounded-[6px] border-[1.5px] font-sans text-[15px] font-bold tracking-tight transition-transform duration-200 hover:-translate-y-0.5 hover:scale-105"
+      className="group relative flex h-11 w-11 items-center justify-center border border-white/35 bg-white/[0.08] font-sans text-[14px] font-semibold tracking-tight text-white backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-white hover:bg-white hover:text-[#7A0909]"
     >
       <span>{code}</span>
       <span className="pointer-events-none absolute -bottom-7 left-1/2 -translate-x-1/2 whitespace-nowrap bg-[#0A0A0A] px-2 py-0.5 font-archivo text-[9px] font-medium tracking-[0.08em] uppercase text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100">
@@ -715,6 +707,7 @@ export function UnifiedCameraHome() {
       };
       const pHero = localProgressOf(heroSecRef.current);
       const pBio = localProgressOf(bioSecRef.current);
+      const pProjects = localProgressOf(projectsWrapRef.current);
       const pSkill = localProgressOf(skillsetWrapRef.current);
       const pDis = localProgressOf(disassemblySecRef.current);
       const designLocalP = (() => {
@@ -741,9 +734,39 @@ export function UnifiedCameraHome() {
             : { px: 2.1, py: 0.08, pz: 0.1, rx: lerp(0.02, -0.12, pBio), ry: lerp(-0.35, 0.52, pBio), rz: lerp(-0.05, 0.04, pBio), scale: 1.18, camX: 0, camY: 0.1, camZ: 8.8, wireAmount: 0, solidAlpha: 1, explode: 0 },
         },
         {
-          // SELECTED PROJECTS: Dramatic full side-profile optical barrel sweeping behind the section
+          // SELECTED PROJECTS (VISUAL ARCHIVE): Continuous scroll-driven optical sweep behind the section
           w: wProjects,
-          p: { px: -2.15, py: 0.0, pz: -0.3, rx: 0.08, ry: Math.PI / 2 - 0.08, rz: 0.03, scale: 1.08, camX: 0, camY: 0.1, camZ: 9.2, wireAmount: 0, solidAlpha: 1, explode: 0 },
+          p: isMobile
+            ? {
+                px: lerp(-0.65, 0.55, pProjects),
+                py: lerp(0.55, -0.45, pProjects),
+                pz: -0.35,
+                rx: lerp(0.3, -0.12, pProjects),
+                ry: lerp(Math.PI / 2 - 0.6, Math.PI / 2 + 0.35, pProjects),
+                rz: lerp(0.06, -0.04, pProjects),
+                scale: lerp(0.84, 0.92, pProjects),
+                camX: 0,
+                camY: 0.1,
+                camZ: 9.2,
+                wireAmount: 0,
+                solidAlpha: 1,
+                explode: 0,
+              }
+            : {
+                px: lerp(-2.35, -1.75, pProjects),
+                py: lerp(0.42, -0.32, pProjects),
+                pz: lerp(-0.4, -0.15, pProjects),
+                rx: lerp(0.28, -0.14, pProjects),
+                ry: lerp(Math.PI / 2 - 0.58, Math.PI / 2 + 0.42, pProjects),
+                rz: lerp(0.08, -0.06, pProjects),
+                scale: lerp(1.04, 1.18, pProjects),
+                camX: 0,
+                camY: 0.1,
+                camZ: 9.2,
+                wireAmount: 0,
+                solidAlpha: 1,
+                explode: 0,
+              },
         },
         {
           // DESIGN DIRECTION (PINNED WIREFRAME MORPH): Hold high on mobile so it never drops behind manifesto text on exit
