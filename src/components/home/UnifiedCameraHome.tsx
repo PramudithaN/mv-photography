@@ -1459,14 +1459,14 @@ export function UnifiedCameraHome() {
           data-cursor-invert="true"
           className="relative z-10 overflow-hidden border-t-[1.5px] border-[#0A0A0A] bg-transparent text-white"
         >
-          <div className="grid w-full grid-cols-1 lg:min-h-[calc(100svh-72px)] lg:grid-cols-12">
-            {/* Left: True Edge-to-Edge Full-Bleed Portrait (zero side strip, zero mobile overlap) */}
-            <div className="group relative aspect-[4/5] w-full overflow-hidden bg-[#141414] sm:aspect-[16/10] lg:col-span-5 lg:aspect-auto lg:h-full lg:min-h-[580px]">
+          <div className="grid w-full grid-cols-1 lg:h-[calc(100svh-72px)] lg:min-h-[600px] lg:max-h-[820px] lg:grid-cols-12">
+            {/* Left: True Edge-to-Edge Full-Bleed Portrait (clamped to viewport height so nothing pushes off-screen) */}
+            <div className="group relative aspect-[4/5] w-full overflow-hidden bg-[#141414] sm:aspect-[16/10] lg:col-span-5 lg:aspect-auto lg:h-full">
               <img
                 src={site.authorImage || MININDU_PHOTOS[3].src}
                 alt={site.name}
                 loading="lazy"
-                className="h-full w-full object-cover object-top grayscale-[30%] transition-all duration-700 ease-out group-hover:scale-[1.03] group-hover:grayscale-0"
+                className="h-full w-full object-cover object-top grayscale-[30%] transition-all duration-700 ease-out group-hover:scale-[1.03] group-hover:grayscale-0 lg:absolute lg:inset-0"
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
               <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between gap-4 sm:bottom-7 sm:left-7 sm:right-7">
