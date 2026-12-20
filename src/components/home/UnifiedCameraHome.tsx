@@ -276,8 +276,6 @@ export function UnifiedCameraHome() {
     }
   }, []);
 
-  const getLensSize = () => (window.innerWidth < 1024 ? 180 : 280);
-
   const updateLensDroplet = () => {
     const dome = lensDomeRef.current;
     const inner = lensInnerGridRef.current;
@@ -287,18 +285,23 @@ export function UnifiedCameraHome() {
 
     const vh = window.innerHeight || 900;
     const vw = window.innerWidth || 1440;
-    const lensSize = getLensSize();
+    const isDesktop = vw >= 1024;
+    const lensSize = 280;
     const lensHalf = lensSize / 2;
     const heroRect = heroEl?.getBoundingClientRect();
     const heroBottom = heroRect ? heroRect.bottom : vh;
 
-    // Clip the Hero mosaic & lens cleanly at the #about-intro hairline boundary
+    // Clip Hero mosaic & lens cleanly at the #about-intro section divider
     if (container) {
       const bottomInset = Math.max(0, vh - heroBottom);
       container.style.clipPath = `inset(0px 0px ${bottomInset}px 0px)`;
     }
 
-    if (!dome || !ptr.active) return;
+    if (!dome) return;
+    if (!isDesktop || !ptr.active) {
+      dome.style.opacity = '0';
+      return;
+    }
 
     dome.style.width = `${lensSize}px`;
     dome.style.height = `${lensSize}px`;
@@ -306,23 +309,38 @@ export function UnifiedCameraHome() {
     const x = ptr.x;
     const y = ptr.y;
 
-    // Surface-tension droplet dissolve: stays crisp and spherical, softly flattens a hair & dissolves into the edge
-    const overlap = y + lensHalf - heroBottom;
-    const suction = Math.max(0, Math.min(1, overlap / (lensHalf * 1.1)));
-    const sx = 1 + suction * 0.08;
-    const sy = 1 - suction * 0.12;
-    const pullY = y - lensHalf - Math.max(0, overlap * 0.2);
+    // Magnetic edge pull zone: within 90px of the bottom border, gently attract toward the seam
+    const distToEdge = heroBottom - (y + lensHalf);
+    const magnetZone = 95;
+    const magnetPull =
+      distToEdge < magnetZone && distToEdge > 0
+        ? Math.pow(1 - distToEdge / magnetZone, 2) * 24
+        : 0;
 
-    // Keep corners smooth and organic (never hard boxy cutoff)
-    const bottomCornerX = Math.round(50 - suction * 14);
-    const bottomCornerY = Math.round(50 - suction * 18);
-    dome.style.borderRadius = `50% 50% ${bottomCornerX}% ${bottomCornerX}% / 50% 50% ${bottomCornerY}% ${bottomCornerY}%`;
-    dome.style.transform = `translate3d(${x - lensHalf}px, ${pullY}px, 0) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
-    const fadeOpacity = Math.pow(1 - suction, 1.8);
-    dome.style.opacity = ptr.overCopy ? '0.08' : suction >= 0.96 ? '0' : fadeOpacity.toFixed(2);
+    // Flatten-into-a-line physics once droplet touches/crosses the seam (NO fade out!)
+    const overlap = Math.max(0, y + lensHalf + magnetPull - heroBottom);
+    const flatten = Math.max(0, Math.min(1, overlap / (lensHalf * 1.15)));
+    const easeFlat = flatten * flatten * (3 - 2 * flatten); // smoothstep
+
+    const sx = 1 + easeFlat * 1.35; // spreads horizontally along the section line
+    const sy = Math.max(0.02, 1 - easeFlat * 0.98); // squashes flat into a razor-thin line
+
+    // Anchor bottom edge flush on heroBottom as it breaks flat into the hairline divider
+    const anchoredTop =
+      flatten > 0
+        ? heroBottom - lensSize
+        : y - lensHalf + magnetPull;
+
+    const topRadius = Math.round(50 - easeFlat * 20);
+    const bottomRadius = Math.round(50 * (1 - easeFlat));
+    dome.style.borderRadius = `${topRadius}% ${topRadius}% ${bottomRadius}% ${bottomRadius}% / ${topRadius}% ${topRadius}% ${bottomRadius}% ${bottomRadius}%`;
+    dome.style.transformOrigin = 'center bottom';
+    dome.style.transform = `translate3d(${x - lensHalf}px, ${anchoredTop}px, 0) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
+    // Keep FULL opacity while flattening into a line (only dim quietly behind text/CTAs)
+    dome.style.opacity = ptr.overCopy ? '0.08' : '1';
 
     if (inner) {
-      const zoom = vw < 1024 ? 1.28 : 1.3;
+      const zoom = 1.3;
       const offsetX = lensHalf - x * zoom;
       const offsetY = lensHalf - y * zoom;
       inner.style.width = `${vw}px`;
@@ -336,71 +354,21 @@ export function UnifiedCameraHome() {
     const onScroll = () => updateLensDroplet();
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll, { passive: true });
-
-    // On mobile/touch viewports, gently auto-glide the liquid-glass droplet behind the 3D camera
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let rafId = 0;
-    let touchActive = false;
-    const onTouchFlag = (e: TouchEvent) => {
-      if (e.type === 'touchstart' || e.type === 'touchmove') {
-        touchActive = true;
-      } else {
-        window.setTimeout(() => {
-          touchActive = false;
-        }, 900);
-      }
-    };
-    window.addEventListener('touchstart', onTouchFlag, { passive: true });
-    window.addEventListener('touchmove', onTouchFlag, { passive: true });
-    window.addEventListener('touchend', onTouchFlag, { passive: true });
-
-    const orbit = (timeMs: number) => {
-      if (!prefersReduced && !touchActive && window.innerWidth < 1024) {
-        const vw = window.innerWidth || 390;
-        const vh = window.innerHeight || 844;
-        const t = timeMs * 0.00055;
-        // Serene figure-eight orbit strictly in the lower half behind the 3D camera
-        const ox = vw * (0.5 + Math.sin(t) * 0.28);
-        const oy = vh * (0.64 + Math.sin(t * 2) * 0.09);
-        lastLensPointerRef.current = { x: ox, y: oy, overCopy: false, active: true };
-        updateLensDroplet();
-      }
-      rafId = requestAnimationFrame(orbit);
-    };
-    rafId = requestAnimationFrame(orbit);
-
     return () => {
-      cancelAnimationFrame(rafId);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
-      window.removeEventListener('touchstart', onTouchFlag);
-      window.removeEventListener('touchmove', onTouchFlag);
-      window.removeEventListener('touchend', onTouchFlag);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleHeroMouseMove = (e: React.MouseEvent<HTMLElement>) => {
+    if (window.innerWidth < 1024) return;
     const overCopy = Boolean(
       (e.target as HTMLElement | null)?.closest('a, button, h1, p, [data-lens-hide="true"]')
     );
     lastLensPointerRef.current = {
       x: e.clientX,
       y: e.clientY,
-      overCopy,
-      active: true,
-    };
-    updateLensDroplet();
-  };
-
-  const handleHeroTouchMove = (e: React.TouchEvent<HTMLElement>) => {
-    const touch = e.touches[0];
-    if (!touch) return;
-    const target = document.elementFromPoint(touch.clientX, touch.clientY) as HTMLElement | null;
-    const overCopy = Boolean(target?.closest('a, button, h1, p, [data-lens-hide="true"]'));
-    lastLensPointerRef.current = {
-      x: touch.clientX,
-      y: touch.clientY,
       overCopy,
       active: true,
     };
@@ -1050,13 +1018,14 @@ export function UnifiedCameraHome() {
             </div>
             <div className="absolute inset-0 bg-[#EFEEEB]/50" />
 
-            {/* Edgeless Curved Liquid-Glass Optical Lens Dome (suctions like a water droplet at section edge) */}
+            {/* Edgeless Curved Liquid-Glass Optical Lens Dome (desktop magnetic flatten-to-line at Hero edge) */}
             <div
               ref={lensDomeRef}
-              className="pointer-events-none fixed left-0 top-0 h-[180px] w-[180px] overflow-hidden opacity-0 transition-[opacity,border-radius] duration-150 ease-out lg:h-[280px] lg:w-[280px]"
+              className="pointer-events-none fixed left-0 top-0 hidden h-[280px] w-[280px] overflow-hidden opacity-0 lg:block"
               style={{
                 borderRadius: '50%',
                 transformOrigin: 'center bottom',
+                transition: 'opacity 180ms ease-out',
                 willChange: 'transform, opacity, border-radius',
                 boxShadow:
                   '0 36px 76px -10px rgba(10,10,10,0.42), 0 14px 30px -6px rgba(10,10,10,0.22)',
@@ -1141,12 +1110,11 @@ export function UnifiedCameraHome() {
           </div>
         )}
 
-        {/* Deep Studio Red Layer — smooth curtain wipe reveal locked to #design */}
+        {/* Deep Studio Red Layer — calm, smooth easy-ease crossfade locked to #design */}
         <div
-          className="pointer-events-none absolute inset-0"
+          className="pointer-events-none absolute inset-0 transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
           style={{
-            opacity: redBlend > 0.01 ? 1 : 0,
-            clipPath: `inset(${Math.round((1 - Math.min(1, redBlend * 1.2)) * 100)}% 0% 0% 0%)`,
+            opacity: redBlend,
             background: 'radial-gradient(circle at 52% 45%, #8d0b14 0%, #68040b 48%, #2e0004 100%)',
           }}
         />
@@ -1218,9 +1186,7 @@ export function UnifiedCameraHome() {
           ref={heroSecRef}
           onMouseMove={handleHeroMouseMove}
           onMouseLeave={handleHeroMouseLeave}
-          onTouchMove={handleHeroTouchMove}
-          onTouchStart={handleHeroTouchMove}
-          className="relative flex min-h-[100svh] flex-col justify-between overflow-hidden px-6 pt-24 pb-8 sm:px-10 lg:px-16 lg:pt-28"
+          className="relative flex min-h-[100svh] flex-col justify-between overflow-hidden border-b-[1.5px] border-[#CCC9C4] px-6 pt-24 pb-8 sm:px-10 lg:px-16 lg:pt-28"
         >
           {/* Subtle Architectural Watermark & Studio Registration Marks */}
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -1288,8 +1254,27 @@ export function UnifiedCameraHome() {
             </div>
           </div>
 
-          {/* Clean Centered Scroll Cue */}
-          <div className="relative z-10 mx-auto flex w-full max-w-[1440px] items-center justify-center pt-6">
+          {/* Mobile Calm Contact-Sheet Preview + Clean Centered Scroll Cue */}
+          <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col items-center gap-4 pt-6">
+            {heroMosaicItems.length > 0 && (
+              <div className="grid w-full max-w-sm grid-cols-3 gap-1.5 lg:hidden">
+                {heroMosaicItems.slice(0, 3).map((item, idx) => (
+                  <Link
+                    key={`mob-peek-${item.id}-${idx}`}
+                    to={idx === 1 ? '/design' : idx === 0 ? '/photography/southframe' : '/photography/minindu'}
+                    className="hero-rise aspect-[4/3] w-full overflow-hidden bg-[#0D0D0B]"
+                    style={{ animationDelay: `${480 + idx * 90}ms` }}
+                  >
+                    <img
+                      src={item.src}
+                      alt={item.alt}
+                      className="h-full w-full object-cover object-top"
+                    />
+                  </Link>
+                ))}
+              </div>
+            )}
+
             <button
               type="button"
               onClick={() => scrollToHomeSection('about-intro', 'smooth')}
@@ -1346,12 +1331,12 @@ export function UnifiedCameraHome() {
           <SelectedProjectsSection />
         </div>
 
-        {/* 4. DESIGN DIRECTION (Visible wireframe camera + header above + zero-gap borderless image grid below) */}
+        {/* 4. DESIGN DIRECTION (Visible wireframe camera + calm smooth red ease + zero-gap borderless image grid) */}
         <section
           id="design"
           ref={designSecRef}
           data-cursor-invert="true"
-          className="relative overflow-x-clip pt-24 pb-0 text-white lg:pt-28 lg:pb-0"
+          className="relative overflow-x-clip border-t-[3px] border-[#D12424] pt-24 pb-0 text-white lg:pt-28 lg:pb-0"
         >
           <div
             className="relative z-10 mx-auto max-w-[1440px] px-6 pb-14 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-10 lg:px-16"
