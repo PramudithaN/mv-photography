@@ -16,8 +16,8 @@ export interface GearItem {
 }
 
 export const GEAR_LINK_OPTIONS: Array<{ label: string; to: string }> = [
-  { label: 'Explore Southframe', to: '/photography/southframe' },
-  { label: 'Explore Minindu Photography', to: '/photography/minindu' },
+  { label: 'Explore Southframes', to: '/photography/southframe' },
+  { label: 'Explore Photography', to: '/photography/minindu' },
   { label: 'View Design Works', to: '/design' },
   { label: 'Get in Touch', to: '/#contact' },
 ];
@@ -59,7 +59,7 @@ export const DEFAULT_GEAR: GearItem[] = [
     title: 'Color & Post-Production',
     subtitle: 'Consistent tone, retouching & monochrome finish',
     items: ['Adobe Lightroom Classic', 'Adobe Camera Raw', 'Custom Film Profiles'],
-    linkLabel: 'Explore Minindu Photography',
+    linkLabel: 'Explore Photography',
     linkTo: '/photography/minindu',
     cameraPart: 'cam-backplate',
   },
