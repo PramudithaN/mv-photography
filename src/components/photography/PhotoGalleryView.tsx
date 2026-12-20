@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { animate, stagger } from 'animejs';
 import { ArrowLeft, ArrowUpRight, FolderOpen, Grid3X3, Maximize2 } from 'lucide-react';
@@ -31,16 +31,63 @@ export function PhotoGalleryView({
 }: PhotoGalleryViewProps) {
   const { albums } = usePortfolio();
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const [selectedAlbumId, setSelectedAlbumId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'grid' | 'albums'>('grid');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const gridRef = useRef<HTMLDivElement | null>(null);
 
-  const divisionAlbums = albums.filter((a) => a.division === division);
+  const divisionAlbums = useMemo(
+    () => albums.filter((a) => a.division === division),
+    [albums, division]
+  );
 
-  const filtered =
-    selectedCategory === 'All'
-      ? photos
-      : photos.filter((p) => p.category === selectedCategory);
+  const activeAlbum = useMemo(
+    () => (selectedAlbumId ? divisionAlbums.find((a) => a.id === selectedAlbumId) ?? null : null),
+    [divisionAlbums, selectedAlbumId]
+  );
+
+  const albumScopedPhotos = useMemo(
+    () => (activeAlbum ? photos.filter((p) => p.albumId === activeAlbum.id) : photos),
+    [activeAlbum, photos]
+  );
+
+  const dynamicCategories = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const p of albumScopedPhotos) {
+      const trimmed = p.category?.trim();
+      if (!trimmed) continue;
+      const key = trimmed.toLowerCase();
+      if (!seen.has(key)) seen.set(key, trimmed);
+    }
+    if (seen.size === 0) return ['All'];
+    return ['All', ...Array.from(seen.values())];
+  }, [albumScopedPhotos]);
+
+  useEffect(() => {
+    setSelectedAlbumId(null);
+    setSelectedCategory('All');
+    setViewMode('grid');
+    setLightboxIndex(null);
+  }, [division]);
+
+  useEffect(() => {
+    if (
+      selectedCategory !== 'All' &&
+      !dynamicCategories.some((c) => c.toLowerCase() === selectedCategory.toLowerCase())
+    ) {
+      setSelectedCategory('All');
+    }
+  }, [dynamicCategories, selectedCategory]);
+
+  const filtered = useMemo(
+    () =>
+      selectedCategory === 'All'
+        ? albumScopedPhotos
+        : albumScopedPhotos.filter(
+            (p) => p.category.trim().toLowerCase() === selectedCategory.toLowerCase()
+          ),
+    [albumScopedPhotos, selectedCategory]
+  );
 
   useEffect(() => {
     const el = gridRef.current;
@@ -58,9 +105,10 @@ export function PhotoGalleryView({
     return () => {
       anim.pause();
     };
-  }, [selectedCategory, division]);
+  }, [selectedCategory, selectedAlbumId, division, viewMode]);
 
   const isSouthframe = division === 'southframe';
+  const categoryList = dynamicCategories.length > 0 ? dynamicCategories : categories;
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-blueprint-grid pt-24 pb-28">
@@ -125,7 +173,7 @@ export function PhotoGalleryView({
             </p>
 
             <div className="mt-8 flex w-full gap-2 overflow-x-auto pb-1 sm:w-auto sm:flex-wrap sm:justify-center sm:overflow-visible sm:pb-0">
-              {categories.map((cat) => {
+              {categoryList.map((cat) => {
                 const active = selectedCategory === cat;
                 return (
                   <button
@@ -190,7 +238,7 @@ export function PhotoGalleryView({
 
             {/* Category Filter Pills */}
             <div className="mt-8 flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
-              {categories.map((cat) => {
+              {categoryList.map((cat) => {
                 const active = selectedCategory === cat;
                 return (
                   <button
@@ -217,19 +265,41 @@ export function PhotoGalleryView({
       {/* Category Filter + Grid / Albums View Switcher Bar */}
       <div className="relative z-10 mx-auto max-w-[1440px] px-6 pb-2 sm:px-10 lg:px-16">
         <div className="flex flex-wrap items-center justify-between gap-4 border-t-[1.5px] border-[#CCC9C4] pt-5">
-          <span className="font-archivo text-[11px] font-medium tracking-[0.1em] uppercase text-[var(--accent-primary)]">
-            {viewMode === 'albums'
-              ? `${divisionAlbums.length} Album${divisionAlbums.length === 1 ? '' : 's'}`
-              : `${filtered.length} Frame${filtered.length === 1 ? '' : 's'}`}
-          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            {activeAlbum && viewMode === 'grid' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedAlbumId(null);
+                  setSelectedCategory('All');
+                  setViewMode('albums');
+                }}
+                className="inline-flex min-h-[36px] items-center gap-1.5 border border-[#0A0A0A] bg-[#FFFFFF] px-3 py-1 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#0A0A0A] transition-colors hover:bg-[#0A0A0A] hover:text-white"
+              >
+                <ArrowLeft className="h-3 w-3" />
+                Albums
+              </button>
+            )}
+            <span className="font-archivo text-[11px] font-medium tracking-[0.1em] uppercase text-[var(--accent-primary)]">
+              {viewMode === 'albums'
+                ? `${divisionAlbums.length} Album${divisionAlbums.length === 1 ? '' : 's'}`
+                : activeAlbum
+                  ? `${activeAlbum.name} · ${filtered.length} Frame${filtered.length === 1 ? '' : 's'}`
+                  : `${filtered.length} Frame${filtered.length === 1 ? '' : 's'}`}
+            </span>
+          </div>
 
           <div className="inline-flex border border-[#0A0A0A]">
             <button
               type="button"
-              onClick={() => setViewMode('grid')}
+              onClick={() => {
+                setSelectedAlbumId(null);
+                setSelectedCategory('All');
+                setViewMode('grid');
+              }}
               data-cursor="GRID"
               className={`inline-flex min-h-[44px] items-center gap-1.5 px-4 py-2 font-archivo text-[10px] font-medium tracking-[0.1em] uppercase transition-colors active:opacity-80 ${
-                viewMode === 'grid'
+                viewMode === 'grid' && !activeAlbum
                   ? 'bg-[#D12424] text-white'
                   : 'bg-transparent text-[#0A0A0A] hover:bg-[#0A0A0A]/5'
               }`}
@@ -239,10 +309,14 @@ export function PhotoGalleryView({
             </button>
             <button
               type="button"
-              onClick={() => setViewMode('albums')}
+              onClick={() => {
+                setSelectedAlbumId(null);
+                setSelectedCategory('All');
+                setViewMode('albums');
+              }}
               data-cursor="ALBUMS"
               className={`inline-flex min-h-[44px] items-center gap-1.5 border-l border-[#0A0A0A] px-4 py-2 font-archivo text-[10px] font-medium tracking-[0.1em] uppercase transition-colors active:opacity-80 ${
-                viewMode === 'albums'
+                viewMode === 'albums' || Boolean(activeAlbum)
                   ? 'bg-[#D12424] text-white'
                   : 'bg-transparent text-[#0A0A0A] hover:bg-[#0A0A0A]/5'
               }`}
@@ -260,18 +334,23 @@ export function PhotoGalleryView({
           <div className="mx-auto max-w-[1440px] px-6 sm:px-10 lg:px-16">
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
               {divisionAlbums.map((album, idx) => {
+                const albumPhotos = photos.filter((p) => p.albumId === album.id);
                 const coverPhoto =
-                  photos.find((p) => p.id === album.coverPhotoId) || photos[idx % Math.max(1, photos.length)];
+                  albumPhotos.find((p) => p.id === album.coverPhotoId) || albumPhotos[0];
                 return (
                   <button
                     key={album.id}
                     type="button"
-                    onClick={() => setViewMode('grid')}
+                    onClick={() => {
+                      setSelectedAlbumId(album.id);
+                      setSelectedCategory('All');
+                      setViewMode('grid');
+                    }}
                     data-cursor="OPEN"
                     className="group flex flex-col border-[1.5px] border-[#0A0A0A] bg-[#FFFFFF] text-left transition-all duration-300 hover:-translate-y-1 hover:border-[#D12424] hover:shadow-[0_18px_36px_-12px_rgba(209,36,36,0.28)]"
                   >
                     <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#0D0D0B]">
-                      {coverPhoto && (
+                      {coverPhoto ? (
                         <img
                           src={coverPhoto.thumbSrc || coverPhoto.src}
                           alt={album.name}
@@ -279,6 +358,10 @@ export function PhotoGalleryView({
                           decoding="async"
                           className="h-full w-full object-cover object-top transition-transform duration-700 group-hover:scale-105"
                         />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-white/40">
+                          <FolderOpen className="h-8 w-8" />
+                        </div>
                       )}
                       <span className="absolute left-3 top-3 bg-[#D12424] px-2.5 py-1 font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-white">
                         {String(idx + 1).padStart(2, '0')} · {album.year}
@@ -294,7 +377,9 @@ export function PhotoGalleryView({
                         </p>
                       </div>
                       <div className="mt-5 flex items-center justify-between border-t border-[#CCC9C4] pt-3 font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[#0A0A0A]">
-                        <span>{photos.length} Frames</span>
+                        <span>
+                          {albumPhotos.length} Frame{albumPhotos.length === 1 ? '' : 's'}
+                        </span>
                         <span className="inline-flex items-center gap-1 text-[#D12424]">
                           Open Album <ArrowUpRight className="h-3.5 w-3.5" />
                         </span>
@@ -303,6 +388,20 @@ export function PhotoGalleryView({
                   </button>
                 );
               })}
+            </div>
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="mx-auto max-w-[1440px] px-6 sm:px-10 lg:px-16">
+            <div className="border border-dashed border-[#B8B5B0] bg-[#FFFFFF]/70 px-6 py-20 text-center">
+              <FolderOpen className="mx-auto h-7 w-7 text-[#6B6862]" />
+              <h3 className="mt-3 text-lg font-medium text-[#0A0A0A]">
+                {activeAlbum ? `No photos in "${activeAlbum.name}" yet` : 'No matching photos'}
+              </h3>
+              <p className="mt-1 text-sm text-[#6B6862]">
+                {activeAlbum
+                  ? 'Upload photos to this album from the Admin Console.'
+                  : 'Try selecting another category filter.'}
+              </p>
             </div>
           </div>
         ) : (

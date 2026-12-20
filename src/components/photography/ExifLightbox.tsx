@@ -9,6 +9,7 @@ import {
   Camera,
   Aperture,
   MapPin,
+  Loader2,
 } from 'lucide-react';
 import type { PhotoItem } from '../../types/portfolio';
 
@@ -29,7 +30,9 @@ export function ExifLightbox({
 }: ExifLightboxProps) {
   const [zoomed, setZoomed] = useState(false);
   const [exifExpanded, setExifExpanded] = useState(false);
+  const [imageLoading, setImageLoading] = useState(true);
   const touchStartXRef = useRef<number | null>(null);
+  const imgRef = useRef<HTMLImageElement | null>(null);
 
   const isOpen = currentIndex !== null && currentIndex >= 0 && currentIndex < photos.length;
   const current = isOpen ? photos[currentIndex] : null;
@@ -37,7 +40,29 @@ export function ExifLightbox({
   useEffect(() => {
     setZoomed(false);
     setExifExpanded(false);
-  }, [currentIndex]);
+    if (!current) {
+      setImageLoading(false);
+      return;
+    }
+    const imgEl = imgRef.current;
+    if (imgEl && imgEl.complete && imgEl.currentSrc === current.src) {
+      setImageLoading(false);
+    } else {
+      setImageLoading(true);
+    }
+  }, [currentIndex, current?.src]);
+
+  // Preload adjacent frames for smoother switching
+  useEffect(() => {
+    if (!isOpen || currentIndex === null || photos.length <= 1) return;
+    const prev = photos[(currentIndex - 1 + photos.length) % photos.length];
+    const next = photos[(currentIndex + 1) % photos.length];
+    [prev?.src, next?.src].forEach((url) => {
+      if (!url) return;
+      const preload = new Image();
+      preload.src = url;
+    });
+  }, [isOpen, currentIndex, photos]);
 
   useEffect(() => {
     if (!isOpen || currentIndex === null) return;
@@ -154,18 +179,34 @@ export function ExifLightbox({
         {/* Photo Canvas */}
         <div
           onClick={() => setZoomed((z) => !z)}
-          className={`relative flex items-center justify-center transition-all duration-300 ease-out ${
+          className={`relative flex min-h-[160px] min-w-[160px] items-center justify-center transition-all duration-300 ease-out ${
             zoomed ? 'cursor-zoom-out' : 'max-h-full max-w-full cursor-zoom-in'
           }`}
         >
+          {imageLoading && (
+            <div
+              role="status"
+              aria-label="Loading photograph"
+              className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2.5 bg-[#0D0D0B]/70"
+            >
+              <Loader2 className="h-7 w-7 animate-spin text-[var(--accent-bright)]" />
+              <span className="font-mono text-[10px] tracking-[0.18em] uppercase text-white/75">
+                Loading frame...
+              </span>
+            </div>
+          )}
           <img
+            ref={imgRef}
+            key={current.id}
             src={current.src}
             alt={current.alt}
-            className={
+            onLoad={() => setImageLoading(false)}
+            onError={() => setImageLoading(false)}
+            className={`${
               zoomed
                 ? 'h-auto w-[145vw] max-w-none border border-[var(--border-subtle)] object-contain shadow-2xl sm:w-auto sm:max-h-[92vh]'
                 : 'max-h-[66vh] max-w-full border border-[var(--border-subtle)] object-contain shadow-2xl sm:max-w-[82vw]'
-            }
+            } transition-opacity duration-200 ${imageLoading ? 'opacity-0' : 'opacity-100'}`}
           />
         </div>
 
