@@ -163,6 +163,7 @@ export function AdminPage() {
 
   // Design works upload state
   const [designCat, setDesignCat] = useState<DesignMoodboardCategory>('manipulations');
+  const [designFilter, setDesignFilter] = useState<'all' | DesignMoodboardCategory>('all');
   const [designTools, setDesignTools] = useState('Photoshop · Illustrator');
   const [designYear, setDesignYear] = useState(todayIsoDate);
   const [isDraggingDesign, setIsDraggingDesign] = useState(false);
@@ -180,6 +181,9 @@ export function AdminPage() {
     summary: '',
     coverImage: '',
   });
+  const [caseCoverUploading, setCaseCoverUploading] = useState(false);
+  const [isDraggingCaseCover, setIsDraggingCaseCover] = useState(false);
+  const caseCoverInputRef = useRef<HTMLInputElement | null>(null);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -454,10 +458,17 @@ export function AdminPage() {
         showToast(
           `Optimized & uploaded ${succeeded} photo${succeeded === 1 ? '' : 's'} as dual WebP.`
         );
+        // Clear completed file names automatically so the upload panel stays clean
+        window.setTimeout(() => {
+          setUploadQueue((prev) =>
+            prev.some((q) => q.status !== 'done') ? prev : []
+          );
+        }, 2500);
       }
     } finally {
       uploadAbortRef.current = null;
       setUploading(false);
+      if (photoInputRef.current) photoInputRef.current.value = '';
     }
   };
 
@@ -548,6 +559,7 @@ export function AdminPage() {
       showToast('Failed to process design upload.');
     } finally {
       setUploading(false);
+      if (designInputRef.current) designInputRef.current.value = '';
     }
   };
 
@@ -567,6 +579,7 @@ export function AdminPage() {
   };
 
   const handleCaseCoverUpload = async (file: File) => {
+    setCaseCoverUploading(true);
     try {
       if (supabase) {
         const result = await optimizeImagePair(file);
@@ -577,8 +590,12 @@ export function AdminPage() {
         const dataUrl = await compressImageFile(file, 1280, 0.82);
         setCaseDraft((prev) => ({ ...prev, coverImage: dataUrl }));
       }
+      showToast('Cover image ready.');
     } catch {
       showToast('Could not upload cover image.');
+    } finally {
+      setCaseCoverUploading(false);
+      if (caseCoverInputRef.current) caseCoverInputRef.current.value = '';
     }
   };
 
@@ -631,6 +648,7 @@ export function AdminPage() {
       summary: '',
       coverImage: '',
     });
+    if (caseCoverInputRef.current) caseCoverInputRef.current.value = '';
     showToast('Case study published.');
   };
 
@@ -1764,120 +1782,257 @@ export function AdminPage() {
           </div>
         )}
 
-        {/* TAB 3: DESIGN WORKS (MOODBOARDS) */}
-        {tab === 'design' && (
-          <div className="mt-10 space-y-8">
-            <div className="border-[1.5px] border-[#CCC9C4] bg-[#FFFFFF] p-6">
-              <h2 className="text-xl font-medium">Upload Design Works</h2>
-              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <select
-                  value={designCat}
-                  onChange={(e) => setDesignCat(e.target.value as DesignMoodboardCategory)}
-                  className="border border-[#CCC9C4] bg-[#FFFFFF] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
-                >
-                  <option value="manipulations">Photo Manipulations</option>
-                  <option value="flyers">Flyers &amp; Posters</option>
-                  <option value="logos">Logos &amp; Identities</option>
-                </select>
-                <input
-                  type="text"
-                  placeholder="Tools used"
-                  value={designTools}
-                  onChange={(e) => setDesignTools(e.target.value)}
-                  className="border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
-                />
-                <input
-                  type="date"
-                  aria-label="Design work date"
-                  value={designYear}
-                  onChange={(e) => setDesignYear(e.target.value)}
-                  className="border border-[#CCC9C4] bg-[#FFFFFF] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
-                />
-              </div>
+        {/* TAB 3: DESIGN WORKS (ORGANIZED CATEGORY TABS + CLEAN UPLOAD UX) */}
+        {tab === 'design' && (() => {
+          const categoryMeta: Array<{
+            id: DesignMoodboardCategory;
+            label: string;
+            short: string;
+            count: number;
+          }> = [
+            {
+              id: 'manipulations',
+              label: 'Photo Manipulations',
+              short: 'Manipulations',
+              count: cms.designMoodboards.filter((i) => i.category === 'manipulations').length,
+            },
+            {
+              id: 'flyers',
+              label: 'Flyers & Posters',
+              short: 'Flyers & Posters',
+              count: cms.designMoodboards.filter((i) => i.category === 'flyers').length,
+            },
+            {
+              id: 'logos',
+              label: 'Logos & Identities',
+              short: 'Logos',
+              count: cms.designMoodboards.filter((i) => i.category === 'logos').length,
+            },
+          ];
+          const activeTargetLabel =
+            categoryMeta.find((c) => c.id === designCat)?.label ?? 'Design Works';
+          const visibleDesignItems =
+            designFilter === 'all'
+              ? cms.designMoodboards
+              : cms.designMoodboards.filter((i) => i.category === designFilter);
 
-              <div
-                onDragOver={(e: DragEvent) => {
-                  e.preventDefault();
-                  setIsDraggingDesign(true);
-                }}
-                onDragLeave={() => setIsDraggingDesign(false)}
-                onDrop={(e: DragEvent) => {
-                  e.preventDefault();
-                  setIsDraggingDesign(false);
-                  if (e.dataTransfer.files?.length) {
-                    void processDesignFiles(e.dataTransfer.files);
-                  }
-                }}
-                onClick={() => designInputRef.current?.click()}
-                className={`mt-4 flex cursor-pointer flex-col items-center justify-center border-2 border-dashed p-10 text-center transition-colors ${
-                  isDraggingDesign
-                    ? 'border-[var(--accent-primary)] bg-[var(--accent-tint)]'
-                    : 'border-[#B8B5B0] bg-[#EFEEEB]/50 hover:border-[#0A0A0A]'
-                }`}
-              >
-                <ImagePlus className="h-6 w-6 text-[var(--accent-primary)]" />
-                <p className="mt-3 text-sm font-medium">
-                  {uploading ? 'Processing design files...' : 'Drag & drop design works here'}
-                </p>
-                <input
-                  ref={designInputRef}
-                  type="file"
-                  multiple
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => {
-                    if (e.target.files?.length) {
-                      void processDesignFiles(e.target.files);
-                      e.target.value = '';
-                    }
-                  }}
-                />
-              </div>
-            </div>
+          return (
+            <div className="mt-10 space-y-8">
+              {/* Step 1: Organized Upload Panel */}
+              <div className="border-[1.5px] border-[#CCC9C4] bg-[#FFFFFF] p-6 sm:p-8">
+                <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#CCC9C4] pb-4">
+                  <div>
+                    <span className="font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-[var(--accent-primary)]">
+                      Upload &amp; Organize
+                    </span>
+                    <h2 className="mt-0.5 text-xl font-medium">Add Design Works</h2>
+                  </div>
+                  <span className="font-archivo text-[10px] tracking-[0.08em] uppercase text-[#6B6862]">
+                    Auto-converts to WebP &amp; extracts palette
+                  </span>
+                </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {cms.designMoodboards.map((item) => (
-                <div key={item.id} className="border border-[#CCC9C4] bg-[#FFFFFF]">
-                  <div className="aspect-square overflow-hidden bg-[#0D0D0B]">
-                    <img
-                      src={item.thumbSrc || item.src}
-                      alt={item.alt}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-full w-full object-cover"
+                <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div>
+                    <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                      Target Category
+                    </label>
+                    <select
+                      value={designCat}
+                      onChange={(e) => {
+                        const next = e.target.value as DesignMoodboardCategory;
+                        setDesignCat(next);
+                      }}
+                      className="mt-1.5 w-full border border-[#CCC9C4] bg-[#FFFFFF] px-3 py-2.5 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                    >
+                      {categoryMeta.map((cat) => (
+                        <option key={cat.id} value={cat.id}>
+                          {cat.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                      Tools Used
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Photoshop · Illustrator"
+                      value={designTools}
+                      onChange={(e) => setDesignTools(e.target.value)}
+                      className="mt-1.5 w-full border border-[#CCC9C4] px-3 py-2.5 text-sm focus:border-[#0A0A0A] focus:outline-none"
                     />
                   </div>
-                  <div className="flex items-center justify-between gap-2 p-2.5">
-                    <div className="min-w-0">
-                      <div className="truncate text-xs font-medium">{item.title}</div>
-                      <div className="font-archivo text-[10px] uppercase text-[#6B6862]">
-                        {item.categoryLabel}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        requestConfirm({
-                          title: `Delete "${item.title}"?`,
-                          message: `Remove this ${item.categoryLabel.toLowerCase()} item from your Design Works archive?`,
-                          confirmLabel: 'Delete Item',
-                          onConfirm: () => {
-                            cms.deleteMoodboardItem(item.id);
-                            showToast('Design item removed.');
-                          },
-                        })
-                      }
-                      aria-label={`Delete ${item.title}`}
-                      className="p-1.5 text-[#6B6862] hover:text-[var(--accent-primary)]"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                  <div>
+                    <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                      Project Date
+                    </label>
+                    <input
+                      type="date"
+                      aria-label="Design work date"
+                      value={designYear}
+                      onChange={(e) => setDesignYear(e.target.value)}
+                      className="mt-1.5 w-full border border-[#CCC9C4] bg-[#FFFFFF] px-3 py-2.5 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                    />
                   </div>
                 </div>
-              ))}
+
+                <div
+                  onDragOver={(e: DragEvent) => {
+                    e.preventDefault();
+                    setIsDraggingDesign(true);
+                  }}
+                  onDragLeave={() => setIsDraggingDesign(false)}
+                  onDrop={(e: DragEvent) => {
+                    e.preventDefault();
+                    setIsDraggingDesign(false);
+                    if (e.dataTransfer.files?.length) {
+                      void processDesignFiles(e.dataTransfer.files);
+                    }
+                  }}
+                  onClick={() => designInputRef.current?.click()}
+                  className={`mt-5 flex cursor-pointer flex-col items-center justify-center border-2 border-dashed px-6 py-10 text-center transition-colors ${
+                    isDraggingDesign
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-tint)]'
+                      : 'border-[#B8B5B0] bg-[#EFEEEB]/50 hover:border-[#0A0A0A]'
+                  }`}
+                >
+                  <ImagePlus className="h-6 w-6 text-[var(--accent-primary)]" />
+                  <p className="mt-3 text-sm font-medium text-[#0A0A0A]">
+                    {uploading
+                      ? 'Optimizing & extracting colors...'
+                      : `Drop images to upload to ${activeTargetLabel}`}
+                  </p>
+                  <p className="mt-1 text-xs text-[#6B6862]">
+                    or click to browse · supports multiple files at once
+                  </p>
+                  <input
+                    ref={designInputRef}
+                    type="file"
+                    multiple
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      if (e.target.files?.length) {
+                        void processDesignFiles(e.target.files);
+                      }
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* Step 2: Filterable Gallery Bar */}
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#CCC9C4] pb-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setDesignFilter('all')}
+                      className={`border px-3.5 py-2 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase transition-colors ${
+                        designFilter === 'all'
+                          ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
+                          : 'border-[#B8B5B0] bg-[#FFFFFF] text-[#0A0A0A] hover:border-[#0A0A0A]'
+                      }`}
+                    >
+                      All ({cms.designMoodboards.length})
+                    </button>
+                    {categoryMeta.map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => {
+                          setDesignFilter(cat.id);
+                          setDesignCat(cat.id);
+                        }}
+                        className={`border px-3.5 py-2 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase transition-colors ${
+                          designFilter === cat.id
+                            ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
+                            : 'border-[#B8B5B0] bg-[#FFFFFF] text-[#0A0A0A] hover:border-[#0A0A0A]'
+                        }`}
+                      >
+                        {cat.short} ({cat.count})
+                      </button>
+                    ))}
+                  </div>
+                  <span className="font-archivo text-[10px] tracking-[0.08em] uppercase text-[#6B6862]">
+                    Showing {visibleDesignItems.length} work{visibleDesignItems.length === 1 ? '' : 's'}
+                  </span>
+                </div>
+
+                {visibleDesignItems.length === 0 ? (
+                  <div className="border border-dashed border-[#B8B5B0] bg-[#FFFFFF] px-6 py-14 text-center">
+                    <ImagePlus className="mx-auto h-6 w-6 text-[#6B6862]" />
+                    <p className="mt-2 text-sm font-medium text-[#0A0A0A]">
+                      No design works in this category yet
+                    </p>
+                    <p className="mt-1 text-xs text-[#6B6862]">
+                      Drop images into the upload box above to add your first piece.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                    {visibleDesignItems.map((item) => (
+                      <div key={item.id} className="group border border-[#CCC9C4] bg-[#FFFFFF]">
+                        <div className="aspect-[4/3] overflow-hidden bg-[#0D0D0B]">
+                          <img
+                            src={item.thumbSrc || item.src}
+                            alt={item.alt}
+                            loading="lazy"
+                            decoding="async"
+                            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                          />
+                        </div>
+                        <div className="space-y-2 p-3">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="truncate text-xs font-medium text-[#0A0A0A]">
+                                {item.title}
+                              </div>
+                              <div className="mt-0.5 truncate font-archivo text-[10px] uppercase text-[#6B6862]">
+                                {item.categoryLabel} · {item.year}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                requestConfirm({
+                                  title: `Delete "${item.title}"?`,
+                                  message: `Remove this ${item.categoryLabel.toLowerCase()} item from your Design Works archive?`,
+                                  confirmLabel: 'Delete Item',
+                                  onConfirm: () => {
+                                    cms.deleteMoodboardItem(item.id);
+                                    showToast('Design item removed.');
+                                  },
+                                })
+                              }
+                              aria-label={`Delete ${item.title}`}
+                              className="shrink-0 p-1 text-[#6B6862] transition-colors hover:text-[var(--accent-primary)]"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                          {item.swatches && item.swatches.length > 0 && (
+                            <div className="flex items-center gap-1 border-t border-[#CCC9C4]/60 pt-2">
+                              {item.swatches.slice(0, 5).map((hex, sIdx) => (
+                                <span
+                                  key={`${item.id}-sw-${sIdx}`}
+                                  title={hex}
+                                  style={{ backgroundColor: hex }}
+                                  className="h-3 w-3 border border-black/15"
+                                />
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* TAB 4: CASE STUDIES */}
         {tab === 'cases' && (
@@ -1929,10 +2084,74 @@ export function AdminPage() {
                 <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
                   Cover Image
                 </label>
+                {caseDraft.coverImage ? (
+                  <div className="relative mt-1.5 overflow-hidden border border-[#CCC9C4] bg-[#0D0D0B]">
+                    <img
+                      src={caseDraft.coverImage}
+                      alt="Case study cover preview"
+                      className="aspect-[16/9] w-full object-cover"
+                    />
+                    <div className="flex items-center justify-between gap-2 border-t border-[#CCC9C4] bg-[#FFFFFF] px-3 py-2">
+                      <span className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-emerald-700">
+                        Cover ready
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => caseCoverInputRef.current?.click()}
+                          className="font-archivo text-[10px] font-medium uppercase text-[#0A0A0A] underline-offset-2 hover:underline"
+                        >
+                          Replace
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCaseDraft((prev) => ({ ...prev, coverImage: '' }));
+                            if (caseCoverInputRef.current) caseCoverInputRef.current.value = '';
+                          }}
+                          className="font-archivo text-[10px] font-medium uppercase text-[var(--accent-primary)] underline-offset-2 hover:underline"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    onDragOver={(e: DragEvent) => {
+                      e.preventDefault();
+                      setIsDraggingCaseCover(true);
+                    }}
+                    onDragLeave={() => setIsDraggingCaseCover(false)}
+                    onDrop={(e: DragEvent) => {
+                      e.preventDefault();
+                      setIsDraggingCaseCover(false);
+                      const f = e.dataTransfer.files?.[0];
+                      if (f) void handleCaseCoverUpload(f);
+                    }}
+                    onClick={() => caseCoverInputRef.current?.click()}
+                    className={`mt-1.5 flex cursor-pointer flex-col items-center justify-center border-2 border-dashed px-4 py-6 text-center transition-colors ${
+                      isDraggingCaseCover
+                        ? 'border-[var(--accent-primary)] bg-[var(--accent-tint)]'
+                        : 'border-[#B8B5B0] bg-[#EFEEEB]/50 hover:border-[#0A0A0A]'
+                    }`}
+                  >
+                    <Upload className="h-5 w-5 text-[var(--accent-primary)]" />
+                    <span className="mt-2 text-xs font-medium text-[#0A0A0A]">
+                      {caseCoverUploading
+                        ? 'Optimizing cover image...'
+                        : 'Click or drop a cover image'}
+                    </span>
+                    <span className="mt-0.5 text-[11px] text-[#6B6862]">
+                      Recommended 16:9 landscape
+                    </span>
+                  </div>
+                )}
                 <input
+                  ref={caseCoverInputRef}
                   type="file"
                   accept="image/*"
-                  className="mt-1.5 w-full text-xs"
+                  className="hidden"
                   onChange={(e) => {
                     const f = e.target.files?.[0];
                     if (f) void handleCaseCoverUpload(f);
