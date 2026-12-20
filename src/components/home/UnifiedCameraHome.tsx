@@ -313,6 +313,7 @@ export function UnifiedCameraHome() {
   const [designProgress, setDesignProgress] = useState(0);
   const [manualSlide, setManualSlide] = useState<number | null>(null);
   const [canvasOpacity, setCanvasOpacity] = useState(1);
+  const [cameraModelOpacity, setCameraModelOpacity] = useState(1);
   const scrollSlideIndex =
     showcaseWorks.length > 0
       ? Math.min(showcaseWorks.length - 1, Math.floor(designProgress * showcaseWorks.length))
@@ -534,6 +535,7 @@ export function UnifiedCameraHome() {
       pagePct: number;
       designLocalP: number;
       heroMosaicFade: number;
+      cameraModelFade: number;
     } => {
       const vh = window.innerHeight || 800;
       const isMobile = window.innerWidth < 768;
@@ -729,19 +731,20 @@ export function UnifiedCameraHome() {
         pagePct,
         designLocalP,
         heroMosaicFade,
+        cameraModelFade: designHideFade,
         pose: {
           ...out,
           redBlend: targetRedBlend,
           wireAmount: targetWireAmount,
           solidAlpha: targetSolidAlpha,
-          canvasOpacity: contactFade * designHideFade,
+          canvasOpacity: contactFade,
         },
       };
     };
 
     let rafId = 0;
     const tick = (timeMs: number) => {
-      const { pose: tgt, pagePct, designLocalP, heroMosaicFade } = computeTargetPose();
+      const { pose: tgt, pagePct, designLocalP, heroMosaicFade, cameraModelFade } = computeTargetPose();
       const k = prefersReduced ? 1 : 0.085;
 
       cur.px = lerp(cur.px, tgt.px, k);
@@ -830,6 +833,9 @@ export function UnifiedCameraHome() {
       setProgress((prev) => (Math.abs(prev - pagePct) < 0.002 ? prev : pagePct));
       setRedBlend((prev) => (Math.abs(prev - cur.redBlend) < 0.005 ? prev : cur.redBlend));
       setHeroGridOpacity((prev) => (Math.abs(prev - heroMosaicFade) < 0.01 ? prev : heroMosaicFade));
+      setCameraModelOpacity((prev) =>
+        Math.abs(prev - cameraModelFade) < 0.01 ? prev : cameraModelFade
+      );
       setDesignProgress((prev) => {
         if (Math.abs(prev - designLocalP) < 0.015) return prev;
         setManualSlide(null);
@@ -997,8 +1003,12 @@ export function UnifiedCameraHome() {
         />
         <DesignGridOverlay opacity={redBlend} />
 
-        {/* Live 3D WebGL Canvas explicitly ABOVE background & red layers */}
-        <div ref={canvasHostRef} className="relative z-10 h-full w-full" />
+        {/* Live 3D WebGL Canvas explicitly ABOVE background & red layers (fades out only inside #design) */}
+        <div
+          ref={canvasHostRef}
+          className="relative z-10 h-full w-full transition-opacity duration-300"
+          style={{ opacity: cameraModelOpacity }}
+        />
 
         {/* Creative 3D Camera Viewfinder & Autofocus Loader (fades out once GLB finishes) */}
         <div
