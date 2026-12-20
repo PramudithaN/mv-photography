@@ -1,14 +1,22 @@
-import { useState } from 'react';
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
-import { DESIGN_PROJECTS } from '../../data/design';
-import { SOUTHFRAME_PHOTOS } from '../../data/southframe';
-import { MININDU_PHOTOS } from '../../data/minindu';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { usePortfolio } from '../../context/PortfolioContext';
+import { CLIENTS } from '../../data/clients';
 
-interface FeaturedProjectRow {
+interface MarqueeTile {
+  id: string;
+  src: string;
+  alt: string;
+  title: string;
+  tag: string;
+  to: string;
+  aspectClass: string;
+}
+
+interface ShowcaseCard {
   id: string;
   title: string;
-  role: string;
   category: string;
   year: string;
   client: string;
@@ -18,184 +26,282 @@ interface FeaturedProjectRow {
   imageAlt: string;
 }
 
-const FEATURED_PROJECTS: FeaturedProjectRow[] = [
-  ...DESIGN_PROJECTS.slice(0, 3).map((p) => ({
-    id: p.slug,
-    title: p.title,
-    role: p.role,
-    category: p.category,
-    year: p.year,
-    client: p.client,
-    summary: p.summary,
-    to: `/design/${p.slug}`,
-    image: p.coverImage,
-    imageAlt: p.title,
-  })),
-  {
-    id: 'southframe-studio',
-    title: 'Southframe',
-    role: 'Commercial Director & Photographer',
-    category: 'Campaigns & Events',
-    year: '2026',
-    client: 'Hospitality & Brands',
-    summary:
-      'Dedicated commercial photography production for flagship launches, architectural spaces, and live keynote coverage.',
-    to: '/photography/southframe',
-    image: SOUTHFRAME_PHOTOS[0].src,
-    imageAlt: SOUTHFRAME_PHOTOS[0].alt,
-  },
-  {
-    id: 'minindu-personal-archive',
-    title: 'Fine-Art Archive',
-    role: 'Author & Photographer',
-    category: 'Editorial & Monochrome',
-    year: '2026',
-    client: 'Personal Studies',
-    summary:
-      'Quiet portraiture, silver-gelatin street monochrome, and coastal light studies across Sri Lanka.',
-    to: '/photography/minindu',
-    image: MININDU_PHOTOS[0].src,
-    imageAlt: MININDU_PHOTOS[0].alt,
-  },
-];
-
 export function SelectedProjectsSection() {
-  const [activeId, setActiveId] = useState<string>(FEATURED_PROJECTS[0].id);
+  const { southframePhotos, mininduPhotos, designMoodboards, designProjects } = usePortfolio();
+
+  // Row 1: Live photography interleaved (Southframe + Minindu Personal)
+  const photoRow = useMemo<MarqueeTile[]>(() => {
+    const tiles: MarqueeTile[] = [];
+    const maxLen = Math.max(southframePhotos.length, mininduPhotos.length);
+    for (let i = 0; i < maxLen && tiles.length < 14; i++) {
+      const sf = southframePhotos[i];
+      if (sf) {
+        tiles.push({
+          id: `sf-${sf.id}`,
+          src: sf.thumbSrc || sf.src,
+          alt: sf.alt,
+          title: sf.title,
+          tag: 'Southframe',
+          to: '/photography/southframe',
+          aspectClass: i % 2 === 0 ? 'aspect-[4/3]' : 'aspect-[4/5]',
+        });
+      }
+      const mv = mininduPhotos[i];
+      if (mv && tiles.length < 14) {
+        tiles.push({
+          id: `mv-${mv.id}`,
+          src: mv.thumbSrc || mv.src,
+          alt: mv.alt,
+          title: mv.title,
+          tag: 'Personal Archive',
+          to: '/photography/minindu',
+          aspectClass: i % 2 === 0 ? 'aspect-[4/5]' : 'aspect-[4/3]',
+        });
+      }
+    }
+    return tiles;
+  }, [southframePhotos, mininduPhotos]);
+
+  // Row 2: Live design works (manipulations, flyers, logos)
+  const designRow = useMemo<MarqueeTile[]>(
+    () =>
+      designMoodboards.slice(0, 14).map((item) => ({
+        id: `dw-${item.id}`,
+        src: item.thumbSrc || item.src,
+        alt: item.alt,
+        title: item.title,
+        tag: item.categoryLabel,
+        to: '/design',
+        aspectClass:
+          item.category === 'flyers'
+            ? 'aspect-[4/5]'
+            : item.category === 'logos'
+              ? 'aspect-square'
+              : 'aspect-[4/3]',
+      })),
+    [designMoodboards]
+  );
+
+  // Featured editorial showcase cards (live from Supabase)
+  const showcaseCards = useMemo<ShowcaseCard[]>(() => {
+    const projectCards: ShowcaseCard[] = designProjects.slice(0, 4).map((p) => ({
+      id: p.slug,
+      title: p.title,
+      category: p.category,
+      year: p.year,
+      client: p.client,
+      summary: p.summary,
+      to: `/design/${p.slug}`,
+      image: p.coverImage,
+      imageAlt: p.title,
+    }));
+
+    const sfLead = southframePhotos[0];
+    const mvLead = mininduPhotos[0];
+
+    const divisionCards: ShowcaseCard[] = [
+      ...(sfLead
+        ? [
+            {
+              id: 'southframe-studio',
+              title: 'Southframe Studio',
+              category: 'Commercial & Events',
+              year: sfLead.exif.year || '2026',
+              client: 'Hospitality & Brands',
+              summary:
+                'Campaign photography, live event coverage, and architectural imagery built for commercial impact.',
+              to: '/photography/southframe',
+              image: sfLead.thumbSrc || sfLead.src,
+              imageAlt: sfLead.alt,
+            },
+          ]
+        : []),
+      ...(mvLead
+        ? [
+            {
+              id: 'minindu-personal-archive',
+              title: 'Fine-Art Archive',
+              category: 'Editorial & Monochrome',
+              year: mvLead.exif.year || '2026',
+              client: 'Personal Studies',
+              summary:
+                'Portraiture, coastal atmosphere, and quiet monochrome street studies across Sri Lanka.',
+              to: '/photography/minindu',
+              image: mvLead.thumbSrc || mvLead.src,
+              imageAlt: mvLead.alt,
+            },
+          ]
+        : []),
+    ];
+
+    return [...projectCards, ...divisionCards];
+  }, [designProjects, southframePhotos, mininduPhotos]);
+
+  const repeatForMarquee = (tiles: MarqueeTile[]): MarqueeTile[] => {
+    if (tiles.length === 0) return [];
+    // Ensure track is wide enough on large monitors before duplicating for seamless loop
+    const base = tiles.length < 6 ? [...tiles, ...tiles] : tiles;
+    return [...base, ...base];
+  };
+
+  const photoLoop = repeatForMarquee(photoRow);
+  const designLoop = repeatForMarquee(designRow);
 
   return (
     <section
       id="projects"
-      className="relative border-t-[3px] border-[#D12424] bg-[#FFFFFF] px-6 py-24 text-[#0A0A0A] sm:px-10 lg:px-16 lg:py-36"
+      className="relative overflow-hidden border-t-[3px] border-[#D12424] bg-[#FFFFFF] py-24 text-[#0A0A0A] lg:py-32"
     >
-      <div className="mx-auto max-w-[1440px]">
-        {/* Section Header */}
-        <div className="flex flex-col gap-3 pb-8 lg:pb-12">
-          <span className="paren-label text-[#6B6862]">Selected Work · Design &amp; Photo</span>
-          <h2 className="text-[clamp(2.25rem,7vw,6.25rem)] font-medium leading-[0.98] tracking-[-0.025em] text-[#0A0A0A]">
-            Selected Projects
-          </h2>
+      {/* Section Header */}
+      <div className="mx-auto max-w-[1440px] px-6 sm:px-10 lg:px-16">
+        <div className="flex flex-col justify-between gap-6 border-b-[1.5px] border-[#CCC9C4] pb-8 lg:flex-row lg:items-end">
+          <div>
+            <span className="paren-label text-[#6B6862]">Selected Work · Design &amp; Photo</span>
+            <h2 className="mt-2 text-[clamp(2.25rem,6.5vw,5.75rem)] font-medium leading-[0.95] tracking-[-0.03em] text-[#0A0A0A]">
+              Visual Archive<span className="text-[var(--accent-primary)]">.</span>
+            </h2>
+          </div>
+
+          <p className="max-w-md text-sm leading-relaxed text-[#6B6862] sm:text-[15px]">
+            A live glimpse into commercial campaigns, brand identities, manipulations, and personal
+            studies before stepping inside each archive.
+          </p>
+        </div>
+      </div>
+
+      {/* Full-Bleed Opposing Sideways Image Marquees */}
+      <div className="mt-10 space-y-5 lg:mt-14">
+        {/* Row 1: Photography (Moves Left) */}
+        {photoLoop.length > 0 && (
+          <div className="marquee-row w-full overflow-hidden">
+            <div className="marquee-track-left flex w-max items-end gap-4 px-2">
+              {photoLoop.map((tile, idx) => (
+                <Link
+                  key={`${tile.id}-${idx}`}
+                  to={tile.to}
+                  data-cursor="OPEN"
+                  className="group relative block h-[220px] w-auto shrink-0 overflow-hidden bg-[#0D0D0B] sm:h-[260px] lg:h-[300px]"
+                >
+                  <div className={`${tile.aspectClass} h-full`}>
+                    <img
+                      src={tile.src}
+                      alt={tile.alt}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-[1.05]"
+                    />
+                  </div>
+                  <div className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/75 via-transparent to-transparent p-3.5 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                    <span className="font-archivo text-[9px] font-medium tracking-[0.1em] uppercase text-[#FF6B6B]">
+                      {tile.tag}
+                    </span>
+                    <span className="mt-0.5 truncate text-xs font-medium text-white">
+                      {tile.title}
+                    </span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Row 2: Design Works (Moves Right) */}
+        {designLoop.length > 0 && (
+          <div className="marquee-row w-full overflow-hidden">
+            <div className="marquee-track-right flex w-max items-start gap-4 px-2">
+              {designLoop.map((tile, idx) => (
+                <Link
+                  key={`${tile.id}-${idx}`}
+                  to={tile.to}
+                  data-cursor="OPEN"
+                  className="group relative block h-[200px] w-auto shrink-0 overflow-hidden bg-[#EFEEEB] sm:h-[240px] lg:h-[280px]"
+                >
+                  <div className={`${tile.aspectClass} h-full`}>
+                    <img
+                      src={tile.src}
+                      alt={tile.alt}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05]"
+                    />
+                  </div>
+                  <div className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/75 via-transparent to-transparent p-3.5 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                    <span className="font-archivo text-[9px] font-medium tracking-[0.1em] uppercase text-white/80">
+                      {tile.tag}
+                    </span>
+                    <span className="mt-0.5 truncate text-xs font-medium text-white">
+                      {tile.title}
+                    </span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Asymmetric Designer Showcase Grid */}
+      <div className="mx-auto mt-16 max-w-[1440px] px-6 sm:px-10 lg:mt-24 lg:px-16">
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-[#CCC9C4] pb-4">
+          <span className="paren-label text-[var(--accent-primary)]">Featured Case Studies &amp; Studios</span>
+          <span className="font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[#6B6862]">
+            {showcaseCards.length} Selected Entries
+          </span>
         </div>
 
-        {/* Interactive Expandable Project Rows (Pamidor Layout) */}
-        <div className="border-t-[1.5px] border-[#CCC9C4]">
-          {FEATURED_PROJECTS.map((project) => {
-            const isActive = activeId === project.id;
-
+        <div className="grid grid-cols-1 gap-x-8 gap-y-12 md:grid-cols-2 lg:grid-cols-3">
+          {showcaseCards.map((card, idx) => {
+            const isHeroCard = idx === 0;
             return (
-              <div
-                key={project.id}
-                onMouseEnter={() => setActiveId(project.id)}
-                onFocus={() => setActiveId(project.id)}
-                onClick={() => setActiveId(project.id)}
-                className={`group border-b-[1.5px] border-[#CCC9C4] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                  isActive ? 'py-8 lg:py-12' : 'py-5 lg:py-7'
-                }`}
+              <Link
+                key={card.id}
+                to={card.to}
+                data-cursor="VIEW"
+                className={`group flex flex-col ${isHeroCard ? 'md:col-span-2' : ''}`}
               >
-                <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_330px] lg:gap-x-10">
-                  {/* Left: Title + Expanded Metadata + CTA */}
-                  <div className="flex flex-col justify-between">
-                    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                      <h3
-                        className={`text-[clamp(1.75rem,4.1vw,3.75rem)] font-medium leading-[1.04] tracking-[-0.02em] transition-colors duration-300 ${
-                          isActive ? 'text-[var(--accent-primary)]' : 'text-[#0A0A0A]/45'
-                        }`}
-                      >
-                        {project.title}
-                      </h3>
+                <div
+                  className={`relative w-full overflow-hidden bg-[#0D0D0B] ${
+                    isHeroCard ? 'aspect-[16/9]' : 'aspect-[4/3]'
+                  }`}
+                >
+                  <img
+                    src={card.image}
+                    alt={card.imageAlt}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                  />
+                  <span className="absolute left-3 top-3 bg-[#0A0A0A]/85 px-2.5 py-1 font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-white backdrop-blur-sm">
+                    {String(idx + 1).padStart(2, '0')} · {card.year}
+                  </span>
+                </div>
 
-                      <Link
-                        to={project.to}
-                        data-cursor="VIEW"
-                        className={`group/btn inline-flex w-fit shrink-0 items-center gap-3 border px-4 py-2.5 text-sm font-medium transition-colors duration-300 ${
-                          isActive
-                            ? 'border-[#D12424] bg-[#D12424] text-white hover:border-[#0A0A0A] hover:bg-[#0A0A0A]'
-                            : 'border-[#0A0A0A]/25 bg-transparent text-[#0A0A0A]/65 hover:border-[#D12424] hover:bg-[#D12424] hover:text-white'
-                        }`}
-                      >
-                        <span>Jump To Project</span>
-                        <ArrowRight className="pamidor-arrow h-4 w-4" />
-                      </Link>
+                <div className="mt-4 flex flex-1 flex-col justify-between border-b border-[#CCC9C4] pb-4">
+                  <div>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--accent-primary)]">
+                        {card.category}
+                      </span>
+                      <ArrowUpRight className="h-4 w-4 shrink-0 text-[#6B6862] transition-all duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--accent-primary)]" />
                     </div>
-
-                    {/* Expanded Summary & 4-Column Metadata Strip */}
-                    <div
-                      className={`grid transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                        isActive
-                          ? 'mt-6 grid-rows-[1fr] opacity-100'
-                          : 'mt-0 grid-rows-[0fr] opacity-0'
+                    <h3
+                      className={`mt-1.5 font-medium leading-[1.08] tracking-[-0.02em] text-[#0A0A0A] transition-colors group-hover:text-[var(--accent-primary)] ${
+                        isHeroCard ? 'text-2xl sm:text-4xl' : 'text-xl sm:text-2xl'
                       }`}
                     >
-                      <div className="overflow-hidden">
-                        <p className="max-w-xl text-sm leading-relaxed text-[#6B6862] sm:text-[15px]">
-                          {project.summary}
-                        </p>
-
-                        <div className="mt-6 grid grid-cols-2 gap-4 border-t border-[#CCC9C4] pt-4 sm:grid-cols-4">
-                          <div>
-                            <div className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--accent-primary)]">
-                              Role
-                            </div>
-                            <div className="mt-1 text-xs font-medium text-[#0A0A0A] sm:text-[13px]">
-                              {project.role}
-                            </div>
-                          </div>
-                          <div>
-                            <div className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--accent-primary)]">
-                              Category
-                            </div>
-                            <div className="mt-1 text-xs font-medium text-[#0A0A0A] sm:text-[13px]">
-                              {project.category}
-                            </div>
-                          </div>
-                          <div>
-                            <div className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--accent-primary)]">
-                              Year
-                            </div>
-                            <div className="mt-1 font-archivo text-xs font-medium text-[#0A0A0A] sm:text-[13px]">
-                              {project.year}
-                            </div>
-                          </div>
-                          <div>
-                            <div className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--accent-primary)]">
-                              Client
-                            </div>
-                            <div className="mt-1 text-xs font-medium text-[#0A0A0A] sm:text-[13px]">
-                              {project.client}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Right: Sharp 0px Thumbnail Preview Rail */}
-                  <div
-                    className={`overflow-hidden transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                      isActive
-                        ? 'max-h-[240px] opacity-100'
-                        : 'max-h-0 opacity-0 lg:max-h-0'
-                    }`}
-                  >
-                    <Link
-                      to={project.to}
-                      className="block aspect-[16/10] w-full overflow-hidden bg-[#0D0D0B]"
-                      data-cursor="OPEN"
-                    >
-                      <img
-                        src={project.image}
-                        alt={project.imageAlt}
-                        loading="lazy"
-                        className="h-full w-full object-cover transition-transform duration-700 hover:scale-105"
-                      />
-                    </Link>
+                      {card.title}
+                    </h3>
+                    <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-[#6B6862]">
+                      {card.summary}
+                    </p>
                   </div>
                 </div>
-              </div>
+              </Link>
             );
           })}
         </div>
 
-        {/* Pamidor Art Lab-style Dual CTA Pair */}
+        {/* Dual CTA Pair */}
         <div className="mt-12 flex flex-wrap items-center gap-4 lg:mt-16">
           <Link to="/design" className="btn-pamidor-dark" data-cursor="ARCHIVE">
             <span>Explore Design Archive</span>
@@ -209,6 +315,45 @@ export function SelectedProjectsSection() {
             <span>Southframe Studio</span>
             <ArrowRight className="pamidor-arrow h-4 w-4" />
           </Link>
+        </div>
+
+        {/* Clients & Collaborators Strip */}
+        <div className="mt-20 border-t-[1.5px] border-[#CCC9C4] pt-10 lg:mt-24">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <span className="paren-label text-[#6B6862]">
+              Trusted By · Clients &amp; Collaborators
+            </span>
+            <span className="font-archivo text-[10px] tracking-[0.1em] uppercase text-[#6B6862]">
+              Selected Partnerships
+            </span>
+          </div>
+
+          <div className="mt-8 grid grid-cols-2 gap-x-8 gap-y-6 sm:grid-cols-3 lg:grid-cols-6">
+            {CLIENTS.map((client) => (
+              <div
+                key={client.id}
+                className="group flex flex-col justify-center border-l border-[#CCC9C4] pl-4 transition-colors hover:border-[#0A0A0A]"
+              >
+                {client.logo ? (
+                  <img
+                    src={client.logo}
+                    alt={client.name}
+                    className="h-7 w-auto object-contain grayscale opacity-70 transition-all group-hover:grayscale-0 group-hover:opacity-100"
+                  />
+                ) : (
+                  <span
+                    className="text-base font-medium tracking-[-0.02em] text-[#0A0A0A]/55 transition-colors group-hover:text-[#0A0A0A] sm:text-lg"
+                    style={{ fontFamily: 'var(--font-space)' }}
+                  >
+                    {client.name}
+                  </span>
+                )}
+                <span className="mt-0.5 font-archivo text-[9px] font-medium tracking-[0.1em] uppercase text-[#6B6862]/80">
+                  {client.sector}
+                </span>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </section>
