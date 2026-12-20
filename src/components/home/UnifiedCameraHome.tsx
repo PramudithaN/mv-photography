@@ -1267,20 +1267,41 @@ export function UnifiedCameraHome() {
                 Visual designer &amp; photographer crafting bold identities, photo manipulations, and timeless frames.
               </p>
 
-              {/* Clear primary CTA + calm secondary text link */}
+              {/* Direct Division CTAs (Design + both Photography divisions) + Start a Project */}
               <div
-                className="hero-rise mt-8 flex flex-wrap items-center gap-6"
+                className="hero-rise mt-8 flex flex-wrap items-center gap-2.5 sm:gap-3"
                 style={{ animationDelay: '390ms' }}
               >
-                <button
-                  type="button"
-                  onClick={() => scrollToHomeSection('projects', 'smooth')}
-                  className="inline-flex items-center gap-3 border border-[#D12424] bg-[#D12424] px-5 py-3 text-sm font-medium text-white transition-colors duration-300 hover:border-[#0A0A0A] hover:bg-[#0A0A0A]"
-                  data-cursor="WORK"
+                <Link
+                  to="/design"
+                  className="inline-flex items-center gap-2.5 border border-[#D12424] bg-[#D12424] px-4 py-2.5 text-xs font-medium text-white transition-colors duration-300 hover:border-[#0A0A0A] hover:bg-[#0A0A0A] sm:px-5 sm:py-3 sm:text-sm"
+                  data-cursor="DESIGN"
                 >
-                  <span>Explore Work</span>
+                  <span>Design Archive</span>
                   <ArrowRight className="pamidor-arrow h-4 w-4" />
-                </button>
+                </Link>
+                <Link
+                  to="/photography/southframe"
+                  className="inline-flex items-center gap-2.5 border border-[#0A0A0A] bg-[#FFFFFF]/70 px-4 py-2.5 text-xs font-medium text-[#0A0A0A] backdrop-blur-sm transition-colors duration-300 hover:bg-[#0A0A0A] hover:text-white sm:px-5 sm:py-3 sm:text-sm"
+                  data-cursor="SOUTHFRAMES"
+                >
+                  <span>Southframes Studio</span>
+                  <ArrowRight className="pamidor-arrow h-4 w-4" />
+                </Link>
+                <Link
+                  to="/photography/minindu"
+                  className="inline-flex items-center gap-2.5 border border-[#0A0A0A] bg-[#FFFFFF]/70 px-4 py-2.5 text-xs font-medium text-[#0A0A0A] backdrop-blur-sm transition-colors duration-300 hover:bg-[#0A0A0A] hover:text-white sm:px-5 sm:py-3 sm:text-sm"
+                  data-cursor="FINE ART"
+                >
+                  <span>Minindu Vithanage Photography</span>
+                  <ArrowRight className="pamidor-arrow h-4 w-4" />
+                </Link>
+              </div>
+
+              <div
+                className="hero-rise mt-5 flex items-center gap-6"
+                style={{ animationDelay: '470ms' }}
+              >
                 <button
                   type="button"
                   onClick={() => scrollToHomeSection('contact', 'smooth')}
