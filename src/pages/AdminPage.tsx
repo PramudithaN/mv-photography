@@ -16,10 +16,12 @@ import {
 import { usePortfolio, type SocialLinkItem } from '../context/PortfolioContext';
 import {
   blobToDataUrl,
+  buildStoragePaths,
   compressImageFile,
   formatBytes,
   optimizeImagePair,
 } from '../utils/compressImage';
+import { createUuid, isSupabaseConfigured, supabase, uploadMediaBlob } from '../lib/supabase';
 import { runWithConcurrency } from '../utils/uploadQueue';
 import type { DesignMoodboardCategory, MoodboardItem } from '../data/designMoodboards';
 import type { DesignCategory, DesignProject, PhotoItem, PhotographyDivision } from '../types/portfolio';
@@ -62,15 +64,32 @@ function extractYear(dateStr: string): string {
 export function AdminPage() {
   const cms = usePortfolio();
   const [authed, setAuthed] = useState<boolean>(() => {
+    if (isSupabaseConfigured) return false;
     try {
       return window.sessionStorage.getItem(AUTH_STORAGE_KEY) === 'true';
     } catch {
       return false;
     }
   });
-  const [emailInput, setEmailInput] = useState(DEMO_EMAIL);
+  const [emailInput, setEmailInput] = useState(isSupabaseConfigured ? '' : DEMO_EMAIL);
   const [passInput, setPassInput] = useState('');
   const [authError, setAuthError] = useState('');
+  const [authSubmitting, setAuthSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!supabase) return;
+    let active = true;
+    void supabase.auth.getSession().then(({ data }) => {
+      if (active) setAuthed(Boolean(data.session));
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (active) setAuthed(Boolean(session));
+    });
+    return () => {
+      active = false;
+      sub.subscription.unsubscribe();
+    };
+  }, []);
 
   const [tab, setTab] = useState<AdminTab>('settings');
   const [toast, setToast] = useState('');
@@ -147,11 +166,31 @@ export function AdminPage() {
     window.setTimeout(() => setToast(''), 2600);
   };
 
-  const handleLogin = (e: FormEvent) => {
+  const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
+    setAuthError('');
+    if (supabase) {
+      setAuthSubmitting(true);
+      try {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: emailInput.trim(),
+          password: passInput,
+        });
+        if (error) {
+          setAuthError(error.message);
+        } else {
+          setAuthed(true);
+          setPassInput('');
+          setSiteDraft(cms.site);
+        }
+      } finally {
+        setAuthSubmitting(false);
+      }
+      return;
+    }
+
     if (emailInput.trim().toLowerCase() === DEMO_EMAIL && passInput === DEMO_PASS) {
       setAuthed(true);
-      setAuthError('');
       try {
         window.sessionStorage.setItem(AUTH_STORAGE_KEY, 'true');
       } catch {
@@ -163,7 +202,10 @@ export function AdminPage() {
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
     setAuthed(false);
     try {
       window.sessionStorage.removeItem(AUTH_STORAGE_KEY);
@@ -230,15 +272,26 @@ export function AdminPage() {
             return;
           }
 
-          const [thumbUrl, displayUrl] = await Promise.all([
-            blobToDataUrl(result.thumb.blob),
-            blobToDataUrl(result.display.blob),
-          ]);
+          const photoId = isSupabaseConfigured ? createUuid() : `${photoDivision}-${Date.now()}-${idx}`;
+          let thumbUrl: string;
+          let displayUrl: string;
+          if (supabase) {
+            const { thumbPath, displayPath } = buildStoragePaths(photoDivision, targetAlbumId, photoId, 'webp');
+            [thumbUrl, displayUrl] = await Promise.all([
+              uploadMediaBlob(thumbPath, result.thumb.blob, result.thumb.blob.type || 'image/webp'),
+              uploadMediaBlob(displayPath, result.display.blob, result.display.blob.type || 'image/webp'),
+            ]);
+          } else {
+            [thumbUrl, displayUrl] = await Promise.all([
+              blobToDataUrl(result.thumb.blob),
+              blobToDataUrl(result.display.blob),
+            ]);
+          }
 
           const cleanTitle = entry.file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
           const frameNum = String(existingCount + idx + 1).padStart(2, '0');
           const newPhoto: PhotoItem = {
-            id: `${photoDivision}-${Date.now()}-${idx}`,
+            id: photoId,
             albumId: targetAlbumId,
             frameNumber: `FRM ${frameNum}`,
             title: cleanTitle.charAt(0).toUpperCase() + cleanTitle.slice(1),
@@ -354,13 +407,24 @@ export function AdminPage() {
       const controller = new AbortController();
       await runWithConcurrency(list, 3, controller.signal, async (file, i) => {
         const result = await optimizeImagePair(file);
-        const [thumbUrl, displayUrl] = await Promise.all([
-          blobToDataUrl(result.thumb.blob),
-          blobToDataUrl(result.display.blob),
-        ]);
+        const itemId = isSupabaseConfigured ? createUuid() : `${designCat}-${Date.now()}-${i}`;
+        let thumbUrl: string;
+        let displayUrl: string;
+        if (supabase) {
+          const { thumbPath, displayPath } = buildStoragePaths('design', designCat, itemId, 'webp');
+          [thumbUrl, displayUrl] = await Promise.all([
+            uploadMediaBlob(thumbPath, result.thumb.blob, result.thumb.blob.type || 'image/webp'),
+            uploadMediaBlob(displayPath, result.display.blob, result.display.blob.type || 'image/webp'),
+          ]);
+        } else {
+          [thumbUrl, displayUrl] = await Promise.all([
+            blobToDataUrl(result.thumb.blob),
+            blobToDataUrl(result.display.blob),
+          ]);
+        }
         const cleanTitle = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
         uploaded.push({
-          id: `${designCat}-${Date.now()}-${i}`,
+          id: itemId,
           title: cleanTitle.charAt(0).toUpperCase() + cleanTitle.slice(1),
           category: designCat,
           categoryLabel: catLabel,
@@ -400,10 +464,17 @@ export function AdminPage() {
 
   const handleCaseCoverUpload = async (file: File) => {
     try {
-      const dataUrl = await compressImageFile(file, 1280, 0.82);
-      setCaseDraft((prev) => ({ ...prev, coverImage: dataUrl }));
+      if (supabase) {
+        const result = await optimizeImagePair(file);
+        const path = `cases/${createUuid()}-cover.webp`;
+        const publicUrl = await uploadMediaBlob(path, result.display.blob, result.display.blob.type || 'image/webp');
+        setCaseDraft((prev) => ({ ...prev, coverImage: publicUrl }));
+      } else {
+        const dataUrl = await compressImageFile(file, 1280, 0.82);
+        setCaseDraft((prev) => ({ ...prev, coverImage: dataUrl }));
+      }
     } catch {
-      showToast('Could not read cover image.');
+      showToast('Could not upload cover image.');
     }
   };
 
@@ -464,7 +535,7 @@ export function AdminPage() {
       <main className="flex min-h-screen items-center justify-center bg-[#EFEEEB] px-6 py-24 text-[#0A0A0A]">
         <div className="w-full max-w-md border-[1.5px] border-[#CCC9C4] bg-[#FFFFFF] p-8 sm:p-10">
           <span className="font-archivo text-[11px] font-medium tracking-[0.14em] uppercase text-[var(--accent-primary)]">
-            Admin Console · Mock Mode
+            Admin Console · {isSupabaseConfigured ? 'Supabase Live' : 'Mock Mode'}
           </span>
           <h1 className="mt-3 text-3xl font-medium tracking-[-0.025em] text-[#0A0A0A]">
             Sign in to Studio<span className="text-[var(--accent-primary)]">.</span>
@@ -502,16 +573,18 @@ export function AdminPage() {
 
             {authError && <p className="text-xs font-medium text-[var(--accent-primary)]">{authError}</p>}
 
-            <button type="submit" className="btn-pamidor-dark w-full">
-              <span>Enter Admin Panel</span>
+            <button type="submit" disabled={authSubmitting} className="btn-pamidor-dark w-full disabled:opacity-60">
+              <span>{authSubmitting ? 'Signing in...' : 'Enter Admin Panel'}</span>
               <ArrowRight className="pamidor-arrow h-4 w-4" />
             </button>
           </form>
 
-          <div className="mt-6 border-t border-[#CCC9C4] pt-4 font-archivo text-[11px] text-[#6B6862]">
-            <div>Demo Email: <strong className="text-[#0A0A0A]">{DEMO_EMAIL}</strong></div>
-            <div className="mt-0.5">Demo Password: <strong className="text-[#0A0A0A]">{DEMO_PASS}</strong></div>
-          </div>
+          {!isSupabaseConfigured && (
+            <div className="mt-6 border-t border-[#CCC9C4] pt-4 font-archivo text-[11px] text-[#6B6862]">
+              <div>Demo Email: <strong className="text-[#0A0A0A]">{DEMO_EMAIL}</strong></div>
+              <div className="mt-0.5">Demo Password: <strong className="text-[#0A0A0A]">{DEMO_PASS}</strong></div>
+            </div>
+          )}
         </div>
       </main>
     );
@@ -527,7 +600,7 @@ export function AdminPage() {
         <header className="flex flex-col justify-between gap-6 border-b-[1.5px] border-[#CCC9C4] pb-6 lg:flex-row lg:items-end">
           <div>
             <span className="font-archivo text-[11px] font-medium tracking-[0.12em] uppercase text-[var(--accent-primary)]">
-              Studio CMS · Local Mock Persistence
+              Studio CMS · {cms.isSupabaseEnabled ? 'Supabase Live Sync' : 'Local Mock Persistence'}
             </span>
             <h1 className="mt-2 text-3xl font-medium tracking-[-0.03em] sm:text-5xl">
               {cms.site.brandWordmark} Admin
