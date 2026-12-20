@@ -181,7 +181,12 @@ const EXPLODE_DELTAS: Record<string, { x?: number; y?: number; z?: number }> = {
 
 export function UnifiedCameraHome() {
   const { site, designMoodboards, southframePhotos, mininduPhotos } = usePortfolio();
-  const featuredDesignPlates = designMoodboards.slice(0, 4);
+  const reelSource = designMoodboards.length > 0 ? designMoodboards.slice(0, 8) : [];
+  const reelBase =
+    reelSource.length > 0 && reelSource.length < 5
+      ? [...reelSource, ...reelSource, ...reelSource]
+      : reelSource;
+  const filmReelFrames = [...reelBase, ...reelBase];
   const heroPlates = [
     southframePhotos[0]
       ? {
@@ -1069,7 +1074,7 @@ export function UnifiedCameraHome() {
           id="design"
           ref={designSecRef}
           data-cursor-invert="true"
-          className="relative h-[220vh] text-white"
+          className="relative h-[220vh] overflow-x-clip text-white"
         >
           <div className="sticky top-0 flex h-[100svh] items-end px-6 pb-12 pt-20 sm:px-10 lg:items-center lg:py-24 lg:px-16">
             <div
@@ -1101,95 +1106,90 @@ export function UnifiedCameraHome() {
                   </Link>
                 </div>
 
-                {/* Mobile compact strip of live design works */}
-                {featuredDesignPlates.length > 0 && (
-                  <div className="mt-6 flex gap-2.5 overflow-x-auto pb-1 lg:hidden">
-                    {featuredDesignPlates.map((item) => (
-                      <Link
-                        key={item.id}
-                        to="/design"
-                        className="relative h-16 w-20 shrink-0 overflow-hidden border border-white/30 bg-black/40"
-                      >
-                        <img
-                          src={item.thumbSrc || item.src}
-                          alt={item.alt}
-                          loading="lazy"
-                          className="h-full w-full object-cover"
-                        />
-                      </Link>
-                    ))}
+                {/* Mobile compact 35mm film strip below CTA */}
+                {filmReelFrames.length > 0 && (
+                  <div className="film-reel mt-7 w-full overflow-hidden border-y border-white/20 bg-[#0D0D0B] lg:hidden">
+                    <div className="film-sprocket-rail h-2.5 w-full" />
+                    <div className="film-reel-track flex w-max items-center gap-2.5 px-2 py-2">
+                      {filmReelFrames.map((item, idx) => (
+                        <Link
+                          key={`mob-${item.id}-${idx}`}
+                          to="/design"
+                          className="group block w-24 shrink-0 overflow-hidden bg-black"
+                        >
+                          <div className="aspect-[4/3] w-full overflow-hidden">
+                            <img
+                              src={item.thumbSrc || item.src}
+                              alt={item.alt}
+                              loading="lazy"
+                              className="h-full w-full object-cover"
+                            />
+                          </div>
+                          <div className="flex items-center justify-between px-1 pt-0.5 font-mono text-[7px] tracking-[0.12em] text-white/45">
+                            <span>{String((idx % Math.max(1, reelSource.length)) + 1).padStart(2, '0')}A</span>
+                            <span>400</span>
+                          </div>
+                        </Link>
+                      ))}
+                    </div>
+                    <div className="film-sprocket-rail h-2.5 w-full" />
                   </div>
                 )}
               </div>
 
-              {/* Right: Clear perimeter frame around the live 3D camera */}
-              <div className="relative hidden h-[68vh] lg:col-span-7 lg:block">
-                {featuredDesignPlates[0] && (
-                  <Link
-                    to="/design"
-                    data-cursor="OPEN"
-                    className="group absolute left-6 top-2 w-36 -rotate-[4deg] overflow-hidden border border-white/35 bg-black/40 shadow-[0_24px_50px_-14px_rgba(0,0,0,0.55)] transition-all duration-500 hover:z-20 hover:rotate-0 hover:scale-105 hover:border-white xl:w-44"
+              {/* Right: Open window for 3D camera + Angled 35mm film reel emerging from the right side */}
+              <div className="relative hidden h-[72vh] lg:col-span-7 lg:block">
+                {filmReelFrames.length > 0 && (
+                  <div
+                    aria-label="Design works film reel"
+                    className="film-reel pointer-events-auto absolute left-[64%] top-1/2 z-10 w-[56vw] max-w-[780px] -translate-y-1/2 -rotate-[8deg] overflow-hidden border-y border-white/20 bg-[#0A0A0A]/96 shadow-[0_28px_60px_-12px_rgba(0,0,0,0.65)]"
+                    style={{
+                      WebkitMaskImage:
+                        'linear-gradient(to right, transparent 0%, black 12%, black 100%)',
+                      maskImage:
+                        'linear-gradient(to right, transparent 0%, black 12%, black 100%)',
+                    }}
                   >
-                    <div className="aspect-[4/3] w-full overflow-hidden">
-                      <img
-                        src={featuredDesignPlates[0].thumbSrc || featuredDesignPlates[0].src}
-                        alt={featuredDesignPlates[0].alt}
-                        loading="lazy"
-                        className="h-full w-full object-cover"
-                      />
+                    {/* Top sprocket perforations */}
+                    <div className="flex items-center justify-between px-3 py-1.5">
+                      <div className="film-sprocket-rail h-3 w-full" />
                     </div>
-                  </Link>
-                )}
 
-                {featuredDesignPlates[1] && (
-                  <Link
-                    to="/design"
-                    data-cursor="OPEN"
-                    className="group absolute right-4 top-6 w-32 rotate-[5deg] overflow-hidden border border-white/35 bg-black/40 shadow-[0_24px_50px_-14px_rgba(0,0,0,0.55)] transition-all duration-500 hover:z-20 hover:rotate-0 hover:scale-105 hover:border-white xl:w-40"
-                  >
-                    <div className="aspect-[4/5] w-full overflow-hidden">
-                      <img
-                        src={featuredDesignPlates[1].thumbSrc || featuredDesignPlates[1].src}
-                        alt={featuredDesignPlates[1].alt}
-                        loading="lazy"
-                        className="h-full w-full object-cover"
-                      />
+                    {/* Continuously looping developed frames */}
+                    <div className="film-reel-track flex w-max items-stretch gap-3 px-3">
+                      {filmReelFrames.map((item, idx) => {
+                        const frameNum = String(
+                          (idx % Math.max(1, reelSource.length)) + 1
+                        ).padStart(2, '0');
+                        return (
+                          <Link
+                            key={`reel-${item.id}-${idx}`}
+                            to="/design"
+                            data-cursor="OPEN"
+                            className="group relative flex w-44 shrink-0 flex-col bg-[#141414] transition-transform duration-300 hover:scale-[1.03] xl:w-52"
+                          >
+                            <div className="aspect-[4/3] w-full overflow-hidden bg-black">
+                              <img
+                                src={item.thumbSrc || item.src}
+                                alt={item.alt}
+                                loading="lazy"
+                                className="h-full w-full object-cover opacity-90 transition-all duration-500 group-hover:scale-105 group-hover:opacity-100"
+                              />
+                            </div>
+                            <div className="flex items-center justify-between px-2 py-1 font-mono text-[8px] tracking-[0.14em] uppercase text-white/50">
+                              <span className="truncate pr-2 text-white/70">{item.categoryLabel}</span>
+                              <span className="shrink-0 text-[#ff6b6b]">{frameNum}A</span>
+                            </div>
+                          </Link>
+                        );
+                      })}
                     </div>
-                  </Link>
-                )}
 
-                {featuredDesignPlates[2] && (
-                  <Link
-                    to="/design"
-                    data-cursor="OPEN"
-                    className="group absolute bottom-4 left-10 w-36 rotate-[3deg] overflow-hidden border border-white/35 bg-black/40 shadow-[0_24px_50px_-14px_rgba(0,0,0,0.55)] transition-all duration-500 hover:z-20 hover:rotate-0 hover:scale-105 hover:border-white xl:w-44"
-                  >
-                    <div className="aspect-[4/3] w-full overflow-hidden">
-                      <img
-                        src={featuredDesignPlates[2].thumbSrc || featuredDesignPlates[2].src}
-                        alt={featuredDesignPlates[2].alt}
-                        loading="lazy"
-                        className="h-full w-full object-cover"
-                      />
+                    {/* Bottom sprocket perforations + subtle film stock marking */}
+                    <div className="flex items-center justify-between gap-4 px-3 py-1.5">
+                      <div className="film-sprocket-rail h-3 flex-1" />
                     </div>
-                  </Link>
-                )}
-
-                {featuredDesignPlates[3] && (
-                  <Link
-                    to="/design"
-                    data-cursor="OPEN"
-                    className="group absolute bottom-2 right-6 w-36 -rotate-[3deg] overflow-hidden border border-white/35 bg-black/40 shadow-[0_24px_50px_-14px_rgba(0,0,0,0.55)] transition-all duration-500 hover:z-20 hover:rotate-0 hover:scale-105 hover:border-white xl:w-44"
-                  >
-                    <div className="aspect-[4/3] w-full overflow-hidden">
-                      <img
-                        src={featuredDesignPlates[3].thumbSrc || featuredDesignPlates[3].src}
-                        alt={featuredDesignPlates[3].alt}
-                        loading="lazy"
-                        className="h-full w-full object-cover"
-                      />
-                    </div>
-                  </Link>
+                  </div>
                 )}
               </div>
             </div>
