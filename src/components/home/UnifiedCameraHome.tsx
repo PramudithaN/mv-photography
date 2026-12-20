@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { ArrowDown, ArrowRight, ArrowUpRight, Check, Copy, Globe, Phone } from 'lucide-react';
-import { CAMERA_PARTS, type CameraLayerId } from '../../data/cameraParts';
+import { type CameraLayerId } from '../../data/cameraParts';
 import { usePortfolio } from '../../context/PortfolioContext';
 import { MININDU_PHOTOS } from '../../data/minindu';
 import { SOUTHFRAME_PHOTOS } from '../../data/southframe';
@@ -1097,7 +1097,7 @@ export function UnifiedCameraHome() {
           <SkillsetBandSection />
         </div>
 
-        {/* 6. EXPLODED 11-PART DISASSEMBLY (Crisp #EFEEEB studio canvas return) */}
+        {/* 6. GEAR & TOOLS (Paired with exploded 3D camera, crisp solid cards) */}
         <section
           id="disassembly"
           ref={disassemblySecRef}
@@ -1105,42 +1105,55 @@ export function UnifiedCameraHome() {
         >
           <div className="mx-auto flex w-full max-w-[1440px] flex-col items-start">
             <span className="paren-label text-[var(--accent-primary)]">
-              Full Assembly · 11 Components
+              Kit &amp; Workflow · {(site.gear ?? []).length} Categories
             </span>
             <h2 className="mt-3 text-[clamp(2rem,4.5vw,3.75rem)] font-medium leading-[0.95] tracking-[-0.03em] text-[#0A0A0A]">
-              Anatomy of the Practice
+              Gear &amp; Tools<span className="text-[var(--accent-primary)]">.</span>
             </h2>
           </div>
 
-          <div className="mx-auto mt-auto grid w-full max-w-[1440px] grid-cols-1 gap-4 pt-52 sm:grid-cols-2 lg:grid-cols-4 lg:pt-72">
-            {CAMERA_PARTS.map((part) => {
-              const isActive = activeLayer === part.id;
+          <div className="relative z-10 mx-auto mt-auto grid w-full max-w-[1440px] grid-cols-2 gap-3 pt-56 sm:gap-4 sm:pt-60 lg:grid-cols-4 lg:pt-72">
+            {(site.gear ?? []).map((gear) => {
+              const isActive = activeLayer === gear.cameraPart;
               return (
                 <button
-                  key={part.id}
+                  key={gear.id}
                   type="button"
-                  onMouseEnter={() => setActiveLayer(part.id)}
+                  onMouseEnter={() => setActiveLayer(gear.cameraPart)}
                   onMouseLeave={() => setActiveLayer(null)}
-                  onClick={() => handleNavigate(part.craftLink.to)}
+                  onClick={() => handleNavigate(gear.linkTo)}
                   data-cursor="OPEN"
-                  className="group border-[1.5px] p-4 text-left backdrop-blur-md transition-all duration-200 active:scale-[0.985]"
+                  className="group flex flex-col justify-between border-[1.5px] p-3.5 text-left shadow-[0_8px_24px_-16px_rgba(10,10,10,0.28)] transition-colors duration-200 active:scale-[0.985] sm:p-5"
                   style={{
-                    backgroundColor: isActive ? 'rgba(209, 36, 36, 0.14)' : 'rgba(239, 238, 235, 0.94)',
+                    backgroundColor: isActive ? '#FFFFFF' : '#EFEEEB',
                     borderColor: isActive ? 'var(--accent-primary)' : '#CCC9C4',
                   }}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--accent-primary)]">
-                      {part.code}
-                    </span>
-                    <ArrowUpRight className="h-3.5 w-3.5 text-[#6B6862] transition-colors group-hover:text-[var(--accent-primary)]" />
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate font-archivo text-[9px] font-medium tracking-[0.1em] uppercase text-[var(--accent-primary)] sm:text-[10px]">
+                        {gear.code}
+                      </span>
+                      <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#6B6862] transition-colors group-hover:text-[var(--accent-primary)]" />
+                    </div>
+                    <div className="mt-2 font-sans text-sm font-medium leading-tight text-[#0A0A0A] sm:text-base">
+                      {gear.title}
+                    </div>
+                    <div className="mt-1 hidden text-xs leading-relaxed text-[#6B6862] sm:block">
+                      {gear.subtitle}
+                    </div>
+                    {gear.items.length > 0 && (
+                      <ul className="mt-2.5 space-y-1 border-t border-[#CCC9C4]/70 pt-2.5 text-[11px] leading-snug text-[#0A0A0A]/85 sm:text-xs">
+                        {gear.items.map((entry, idx) => (
+                          <li key={`${gear.id}-item-${idx}`} className="truncate">
+                            {entry}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
-                  <div className="mt-2 font-sans text-base font-medium text-[#0A0A0A]">
-                    {part.name}
-                  </div>
-                  <div className="mt-0.5 text-xs text-[#6B6862]">{part.subtitle}</div>
-                  <div className="mt-3 border-t border-[#CCC9C4] pt-2.5 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#0A0A0A]">
-                    {part.craftLink.label}
+                  <div className="mt-3 border-t border-[#CCC9C4] pt-2.5 font-archivo text-[9px] font-medium tracking-[0.08em] uppercase text-[#0A0A0A] transition-colors group-hover:text-[var(--accent-primary)] sm:text-[10px]">
+                    {gear.linkLabel}
                   </div>
                 </button>
               );

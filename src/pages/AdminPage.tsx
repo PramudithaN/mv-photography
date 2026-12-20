@@ -13,7 +13,12 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { usePortfolio, type ClientItem, type SocialLinkItem } from '../context/PortfolioContext';
+import { usePortfolio, type ClientItem, type GearItem, type SocialLinkItem } from '../context/PortfolioContext';
+import {
+  GEAR_LINK_OPTIONS,
+  GEAR_PART_OPTIONS,
+  type GearCameraPartId,
+} from '../data/gear';
 import {
   blobToDataUrl,
   buildStoragePaths,
@@ -131,6 +136,14 @@ export function AdminPage() {
     name: '',
     sector: '',
     logo: '',
+  });
+  const [newGear, setNewGear] = useState({
+    code: '',
+    title: '',
+    subtitle: '',
+    itemsText: '',
+    linkTo: GEAR_LINK_OPTIONS[0].to,
+    cameraPart: 'cam-front-lens' as GearCameraPartId,
   });
 
   // Photography state
@@ -289,6 +302,46 @@ export function AdminPage() {
     setSiteDraft({ ...siteDraft, clients: nextClients });
     cms.updateSite({ clients: nextClients });
     showToast('Client removed.');
+  };
+
+  const handleAddGear = () => {
+    if (!newGear.title.trim()) return;
+    const linkOpt =
+      GEAR_LINK_OPTIONS.find((opt) => opt.to === newGear.linkTo) || GEAR_LINK_OPTIONS[0];
+    const items = newGear.itemsText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const nextIndex = String((siteDraft.gear ?? []).length + 1).padStart(2, '0');
+    const entry: GearItem = {
+      id: `gear-${Date.now()}`,
+      code: newGear.code.trim().toUpperCase() || `${nextIndex} · KIT`,
+      title: newGear.title.trim(),
+      subtitle: newGear.subtitle.trim() || 'Production equipment & tools',
+      items,
+      linkLabel: linkOpt.label,
+      linkTo: linkOpt.to,
+      cameraPart: newGear.cameraPart,
+    };
+    const nextGear = [...(siteDraft.gear ?? []), entry];
+    setSiteDraft({ ...siteDraft, gear: nextGear });
+    cms.updateSite({ gear: nextGear });
+    setNewGear({
+      code: '',
+      title: '',
+      subtitle: '',
+      itemsText: '',
+      linkTo: GEAR_LINK_OPTIONS[0].to,
+      cameraPart: 'cam-front-lens',
+    });
+    showToast('Gear card added.');
+  };
+
+  const handleDeleteGear = (index: number) => {
+    const nextGear = (siteDraft.gear ?? []).filter((_, i) => i !== index);
+    setSiteDraft({ ...siteDraft, gear: nextGear });
+    cms.updateSite({ gear: nextGear });
+    showToast('Gear card removed.');
   };
 
   const runPhotoQueue = async (queueItems: UploadQueueItem[]) => {
@@ -1060,6 +1113,163 @@ export function AdminPage() {
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>Add</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Gear & Tools Manager */}
+            <div className="space-y-6 border-[1.5px] border-[#CCC9C4] bg-[#FFFFFF] p-6 sm:p-8 lg:col-span-12">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-medium tracking-[-0.015em]">
+                    Gear &amp; Tools
+                  </h2>
+                  <p className="mt-1 text-xs text-[#6B6862]">
+                    Shown beneath the 3D camera on the home page. Enter comma-separated specs
+                    (e.g. Sony A7 IV, 50mm f/1.4 GM, 24-70mm f/2.8).
+                  </p>
+                </div>
+                <span className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                  {(siteDraft.gear ?? []).length} Cards
+                </span>
+              </div>
+
+              {(siteDraft.gear ?? []).length > 0 && (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {(siteDraft.gear ?? []).map((gear, idx) => (
+                    <div
+                      key={`${gear.id}-${idx}`}
+                      className="flex flex-col justify-between gap-3 border border-[#CCC9C4] bg-[#EFEEEB]/40 p-4"
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--accent-primary)]">
+                            {gear.code}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              requestConfirm({
+                                title: `Remove "${gear.title}"?`,
+                                message: `Remove "${gear.title}" from the Gear & Tools section?`,
+                                confirmLabel: 'Remove Card',
+                                onConfirm: () => handleDeleteGear(idx),
+                              })
+                            }
+                            aria-label={`Remove ${gear.title}`}
+                            className="p-1 text-[#6B6862] transition-colors hover:text-[var(--accent-primary)]"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                        <div className="mt-1.5 text-sm font-medium text-[#0A0A0A]">{gear.title}</div>
+                        <div className="mt-0.5 text-xs text-[#6B6862]">{gear.subtitle}</div>
+                        {gear.items.length > 0 && (
+                          <div className="mt-2 border-t border-[#CCC9C4]/70 pt-2 text-[11px] text-[#0A0A0A]/80">
+                            {gear.items.join(' · ')}
+                          </div>
+                        )}
+                      </div>
+                      <div className="font-archivo text-[9px] uppercase tracking-[0.08em] text-[#6B6862]">
+                        {gear.linkLabel}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-3 border-t border-[#CCC9C4] pt-5 sm:grid-cols-12 sm:items-end">
+                <div className="sm:col-span-2">
+                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                    Label Code
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 05 · AUDIO"
+                    value={newGear.code}
+                    onChange={(e) => setNewGear({ ...newGear, code: e.target.value })}
+                    className="mt-1 w-full border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                  />
+                </div>
+                <div className="sm:col-span-3">
+                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                    Title
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Audio & Video"
+                    value={newGear.title}
+                    onChange={(e) => setNewGear({ ...newGear, title: e.target.value })}
+                    className="mt-1 w-full border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                  />
+                </div>
+                <div className="sm:col-span-3">
+                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                    Short Subtitle
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Run-and-gun sound kit"
+                    value={newGear.subtitle}
+                    onChange={(e) => setNewGear({ ...newGear, subtitle: e.target.value })}
+                    className="mt-1 w-full border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                  />
+                </div>
+                <div className="sm:col-span-4">
+                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                    Gear Items (comma separated)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Rode Wireless PRO, Sony FX3"
+                    value={newGear.itemsText}
+                    onChange={(e) => setNewGear({ ...newGear, itemsText: e.target.value })}
+                    className="mt-1 w-full border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                  />
+                </div>
+                <div className="sm:col-span-5">
+                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                    Bottom Link
+                  </label>
+                  <select
+                    value={newGear.linkTo}
+                    onChange={(e) => setNewGear({ ...newGear, linkTo: e.target.value })}
+                    className="mt-1 w-full border border-[#CCC9C4] bg-[#FFFFFF] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                  >
+                    {GEAR_LINK_OPTIONS.map((opt) => (
+                      <option key={opt.to} value={opt.to}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="sm:col-span-5">
+                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                    3D Camera Hover Highlight
+                  </label>
+                  <select
+                    value={newGear.cameraPart}
+                    onChange={(e) =>
+                      setNewGear({ ...newGear, cameraPart: e.target.value as GearCameraPartId })
+                    }
+                    className="mt-1 w-full border border-[#CCC9C4] bg-[#FFFFFF] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                  >
+                    {GEAR_PART_OPTIONS.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="sm:col-span-2">
+                  <button
+                    type="button"
+                    onClick={handleAddGear}
+                    className="btn-pamidor-dark h-[38px] w-full !py-0 !text-xs"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Add Gear</span>
                   </button>
                 </div>
               </div>
