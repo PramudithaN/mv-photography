@@ -570,24 +570,30 @@ export function UnifiedCameraHome() {
       })();
       const targetRedBlend = designMorph.red;
 
-      // Subtle wireframe accent in Skillset dark band
+      // Full Solid -> Crisp White Wireframe morph showcased in the dark Skillset band (outside #design)
       const targetSkillWire = (() => {
         const el = skillsetWrapRef.current;
         if (!el) return 0;
         const r = el.getBoundingClientRect();
-        const enter = smoothstep(1 - (r.top - vh * 0.25) / (vh * 0.55));
-        const exit = smoothstep((r.bottom - vh * 0.25) / (vh * 0.55));
-        return clamp01(Math.min(enter, exit)) * 0.6;
+        const enter = smoothstep(1 - (r.top - vh * 0.35) / (vh * 0.65));
+        const exit = smoothstep((r.bottom - vh * 0.15) / (vh * 0.55));
+        return clamp01(Math.min(enter, exit));
       })();
 
-      // Direct, unobstructed Solid -> Wireframe transition driven by pinned #design scroll
-      const targetWireAmount = clamp01(Math.max(designMorph.wire, targetSkillWire));
+      // Wireframe morph plays across Skillset & smoothly resolves back into solid inside #disassembly
+      const targetDisassemblyWire = (() => {
+        const el = disassemblySecRef.current;
+        if (!el) return 0;
+        const r = el.getBoundingClientRect();
+        const enter = smoothstep(1 - (r.top - vh * 0.35) / (vh * 0.5));
+        const settle = smoothstep((r.top + vh * 0.05) / (vh * 0.55));
+        return clamp01(Math.min(enter, settle));
+      })();
+
+      const targetWireAmount = clamp01(Math.max(targetSkillWire, targetDisassemblyWire));
       const targetSolidAlpha = (() => {
-        if (designMorph.wire > 0.01) {
-          return lerp(1, 0.04, smoothstep(clamp01(designMorph.wire * 1.1)));
-        }
-        if (targetSkillWire > 0.01) {
-          return lerp(1, 0.08, smoothstep(clamp01(targetSkillWire / 0.5)));
+        if (targetWireAmount > 0.01) {
+          return lerp(1, 0.05, smoothstep(clamp01(targetWireAmount * 1.15)));
         }
         return 1;
       })();
