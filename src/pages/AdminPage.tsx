@@ -29,6 +29,7 @@ import {
   optimizeImagePair,
 } from '../utils/compressImage';
 import { createUuid, isSupabaseConfigured, supabase, uploadMediaBlob } from '../lib/supabase';
+import { SocialIcon } from '../components/ui/SocialIcon';
 import { runWithConcurrency } from '../utils/uploadQueue';
 import { extractPaletteFromBlob } from '../utils/extractPalette';
 import type { DesignMoodboardCategory, MoodboardItem } from '../data/designMoodboards';
@@ -128,11 +129,12 @@ export function AdminPage() {
   // Site settings local draft
   const [siteDraft, setSiteDraft] = useState(cms.site);
   const [newSocial, setNewSocial] = useState<SocialLinkItem>({
-    id: '',
-    label: '',
+    id: 'instagram',
+    label: 'Instagram',
     handle: '',
     href: '',
   });
+  const [editingSocialIndex, setEditingSocialIndex] = useState<number | null>(null);
   const [dragSocialIdx, setDragSocialIdx] = useState<number | null>(null);
   const [dragOverSocialIdx, setDragOverSocialIdx] = useState<number | null>(null);
   const [newClient, setNewClient] = useState<ClientItem>({
@@ -251,25 +253,85 @@ export function AdminPage() {
     showToast('Site details saved live across the portfolio.');
   };
 
-  const handleAddSocial = () => {
+  const SOCIAL_PRESETS = [
+    { id: 'instagram', label: 'Instagram', placeholder: 'https://instagram.com/username' },
+    { id: 'facebook', label: 'Facebook', placeholder: 'https://facebook.com/page' },
+    { id: 'behance', label: 'Behance', placeholder: 'https://behance.net/username' },
+    { id: 'pinterest', label: 'Pinterest', placeholder: 'https://pinterest.com/username' },
+    { id: 'whatsapp', label: 'WhatsApp', placeholder: 'https://wa.me/94763691002' },
+    { id: 'youtube', label: 'YouTube', placeholder: 'https://youtube.com/@channel' },
+    { id: 'linkedin', label: 'LinkedIn', placeholder: 'https://linkedin.com/in/profile' },
+    { id: 'x', label: 'X', placeholder: 'https://x.com/handle' },
+    { id: 'website', label: 'Website', placeholder: 'https://...' },
+  ] as const;
+
+  const normalizeSocialUrl = (raw: string) => {
+    const trimmed = raw.trim();
+    if (!trimmed) return '';
+    return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  };
+
+  const handleSaveSocial = () => {
     if (!newSocial.label.trim() || !newSocial.href.trim()) return;
+    const href = normalizeSocialUrl(newSocial.href);
+    const derivedHandle =
+      newSocial.handle.trim() ||
+      href.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '');
+    const platformId =
+      newSocial.id ||
+      newSocial.label.toLowerCase().replace(/[^a-z0-9]+/g, '-') ||
+      `social-${Date.now()}`;
+
+    if (editingSocialIndex !== null && siteDraft.socials[editingSocialIndex]) {
+      const updated: SocialLinkItem = {
+        id: platformId,
+        label: newSocial.label.trim(),
+        handle: derivedHandle,
+        href,
+      };
+      const nextSocials = siteDraft.socials.map((s, i) => (i === editingSocialIndex ? updated : s));
+      setSiteDraft({ ...siteDraft, socials: nextSocials });
+      cms.updateSite({ socials: nextSocials });
+      setEditingSocialIndex(null);
+      setNewSocial({ id: 'instagram', label: 'Instagram', handle: '', href: '' });
+      showToast('Social link updated live.');
+      return;
+    }
+
     const item: SocialLinkItem = {
-      id: newSocial.label.toLowerCase().replace(/[^a-z0-9]+/g, '-') || `social-${Date.now()}`,
+      id: platformId,
       label: newSocial.label.trim(),
-      handle: newSocial.handle.trim() || newSocial.label.trim(),
-      href: newSocial.href.trim(),
+      handle: derivedHandle,
+      href,
     };
     const nextSocials = [...siteDraft.socials, item];
     setSiteDraft({ ...siteDraft, socials: nextSocials });
     cms.updateSite({ socials: nextSocials });
-    setNewSocial({ id: '', label: '', handle: '', href: '' });
+    setNewSocial({ id: 'instagram', label: 'Instagram', handle: '', href: '' });
     showToast('Social link added.');
+  };
+
+  const handleStartEditSocial = (index: number) => {
+    const target = siteDraft.socials[index];
+    if (!target) return;
+    setEditingSocialIndex(index);
+    setNewSocial({ ...target });
+  };
+
+  const handleCancelEditSocial = () => {
+    setEditingSocialIndex(null);
+    setNewSocial({ id: 'instagram', label: 'Instagram', handle: '', href: '' });
   };
 
   const handleDeleteSocial = (index: number) => {
     const nextSocials = siteDraft.socials.filter((_, i) => i !== index);
     setSiteDraft({ ...siteDraft, socials: nextSocials });
     cms.updateSite({ socials: nextSocials });
+    if (editingSocialIndex === index) {
+      handleCancelEditSocial();
+    } else if (editingSocialIndex !== null && index < editingSocialIndex) {
+      setEditingSocialIndex(editingSocialIndex - 1);
+    }
     showToast('Social link removed.');
   };
 
@@ -1030,6 +1092,7 @@ export function AdminPage() {
                 {siteDraft.socials.map((soc, idx) => {
                   const isDragged = dragSocialIdx === idx;
                   const isDropTarget = dragOverSocialIdx === idx && dragSocialIdx !== idx;
+                  const isEditing = editingSocialIndex === idx;
                   return (
                     <div
                       key={`${soc.id}-${idx}`}
@@ -1055,14 +1118,19 @@ export function AdminPage() {
                         setDragSocialIdx(null);
                         setDragOverSocialIdx(null);
                       }}
-                      className={`flex cursor-grab items-center justify-between gap-3 py-3 transition-colors active:cursor-grabbing ${
+                      className={`flex cursor-grab items-center justify-between gap-2 py-3 transition-colors active:cursor-grabbing ${
                         isDragged ? 'opacity-45' : ''
+                      } ${
+                        isEditing ? 'bg-[var(--accent-tint)] px-2' : ''
                       } ${
                         isDropTarget ? 'bg-[var(--accent-tint)] border-t-2 border-t-[var(--accent-primary)]' : ''
                       }`}
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
                         <GripVertical className="h-4 w-4 shrink-0 text-[#9E9991]" aria-hidden="true" />
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-[#CCC9C4] bg-[#EFEEEB]/60 text-[#0A0A0A]">
+                          <SocialIcon id={soc.id || soc.label} className="h-3.5 w-3.5" />
+                        </span>
                         <div className="min-w-0">
                           <div className="font-archivo text-xs font-medium uppercase tracking-[0.06em]">
                             {soc.label}
@@ -1070,54 +1138,140 @@ export function AdminPage() {
                           <div className="truncate text-xs text-[#6B6862]">{soc.href}</div>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          requestConfirm({
-                            title: `Remove ${soc.label}?`,
-                            message: `Remove "${soc.handle}" from your portfolio socials and contact section?`,
-                            confirmLabel: 'Remove Link',
-                            onConfirm: () => handleDeleteSocial(idx),
-                          })
-                        }
-                        aria-label={`Remove ${soc.label}`}
-                        className="shrink-0 p-2 text-[#6B6862] transition-colors hover:text-[var(--accent-primary)]"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      <div className="flex shrink-0 items-center gap-0.5">
+                        <button
+                          type="button"
+                          onClick={() => handleStartEditSocial(idx)}
+                          aria-label={`Edit ${soc.label}`}
+                          title={`Edit ${soc.label}`}
+                          className="p-2 text-[#6B6862] transition-colors hover:text-[#0A0A0A]"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            requestConfirm({
+                              title: `Remove ${soc.label}?`,
+                              message: `Remove "${soc.handle}" from your portfolio socials and contact section?`,
+                              confirmLabel: 'Remove Link',
+                              onConfirm: () => handleDeleteSocial(idx),
+                            })
+                          }
+                          aria-label={`Remove ${soc.label}`}
+                          title={`Remove ${soc.label}`}
+                          className="p-2 text-[#6B6862] transition-colors hover:text-[var(--accent-primary)]"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
                   );
                 })}
               </div>
 
-              <div className="space-y-3 pt-2">
-                <div className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
-                  Add New Link
+              <div className="space-y-3.5 pt-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                    {editingSocialIndex !== null ? 'Edit Social Link' : 'Add New Link'}
+                  </span>
+                  {editingSocialIndex !== null && (
+                    <button
+                      type="button"
+                      onClick={handleCancelEditSocial}
+                      className="font-archivo text-[10px] font-medium uppercase text-[#0A0A0A] underline-offset-2 hover:underline"
+                    >
+                      Cancel
+                    </button>
+                  )}
                 </div>
-                <input
-                  type="text"
-                  placeholder="Platform (e.g. Instagram, WhatsApp)"
-                  value={newSocial.label}
-                  onChange={(e) => setNewSocial({ ...newSocial, label: e.target.value })}
-                  className="w-full border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
-                />
-                <input
-                  type="text"
-                  placeholder="Display handle (e.g. @minindu01)"
-                  value={newSocial.handle}
-                  onChange={(e) => setNewSocial({ ...newSocial, handle: e.target.value })}
-                  className="w-full border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
-                />
-                <input
-                  type="url"
-                  placeholder="https://..."
-                  value={newSocial.href}
-                  onChange={(e) => setNewSocial({ ...newSocial, href: e.target.value })}
-                  className="w-full border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
-                />
-                <button type="button" onClick={handleAddSocial} className="btn-pamidor-outline w-full">
-                  <Plus className="h-4 w-4" />
-                  <span>Add Social Link</span>
+
+                {/* Clickable Social Platform Presets */}
+                <div className="flex flex-wrap gap-1.5">
+                  {SOCIAL_PRESETS.map((preset) => {
+                    const active =
+                      newSocial.id === preset.id ||
+                      newSocial.label.toLowerCase() === preset.label.toLowerCase();
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() =>
+                          setNewSocial((prev) => ({
+                            ...prev,
+                            id: preset.id,
+                            label: preset.label,
+                          }))
+                        }
+                        className={`inline-flex items-center gap-1.5 border px-2.5 py-1.5 font-archivo text-[10px] font-medium uppercase tracking-[0.06em] transition-colors ${
+                          active
+                            ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
+                            : 'border-[#CCC9C4] bg-[#EFEEEB]/50 text-[#0A0A0A] hover:border-[#0A0A0A]'
+                        }`}
+                      >
+                        <SocialIcon id={preset.id} className="h-3 w-3" />
+                        <span>{preset.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div>
+                  <label className="block font-archivo text-[9px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                    Display Label
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Instagram · Southframes"
+                    value={newSocial.label}
+                    onChange={(e) => setNewSocial({ ...newSocial, label: e.target.value })}
+                    className="mt-1 w-full border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-archivo text-[9px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                    Profile URL
+                  </label>
+                  <input
+                    type="text"
+                    placeholder={
+                      SOCIAL_PRESETS.find((p) => p.id === newSocial.id)?.placeholder ??
+                      'https://...'
+                    }
+                    value={newSocial.href}
+                    onChange={(e) => setNewSocial({ ...newSocial, href: e.target.value })}
+                    className="mt-1 w-full border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-archivo text-[9px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                    Handle (optional, auto-filled from URL)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. @southframes.by.minindu"
+                    value={newSocial.handle}
+                    onChange={(e) => setNewSocial({ ...newSocial, handle: e.target.value })}
+                    className="mt-1 w-full border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={handleSaveSocial}
+                  disabled={!newSocial.label.trim() || !newSocial.href.trim()}
+                  className="btn-pamidor-outline w-full disabled:opacity-45"
+                >
+                  {editingSocialIndex !== null ? (
+                    <>
+                      <Check className="h-4 w-4" />
+                      <span>Save Changes</span>
+                    </>
+                  ) : (
+                    <>
+                      <Plus className="h-4 w-4" />
+                      <span>Add Social Link</span>
+                    </>
+                  )}
                 </button>
               </div>
             </div>
