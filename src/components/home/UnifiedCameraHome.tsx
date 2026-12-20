@@ -268,9 +268,12 @@ export function UnifiedCameraHome() {
   const handleHeroMouseMove = (e: React.MouseEvent<HTMLElement>) => {
     const x = e.clientX;
     const y = e.clientY;
+    const overCopy = Boolean(
+      (e.target as HTMLElement | null)?.closest('a, button, h1, p, [data-lens-hide="true"]')
+    );
     if (lensDomeRef.current) {
       lensDomeRef.current.style.transform = `translate3d(${x - LENS_HALF}px, ${y - LENS_HALF}px, 0)`;
-      lensDomeRef.current.style.opacity = '1';
+      lensDomeRef.current.style.opacity = overCopy ? '0.08' : '1';
     }
     if (lensInnerGridRef.current) {
       const vw = window.innerWidth || 1440;
@@ -955,14 +958,14 @@ export function UnifiedCameraHome() {
             </div>
             <div className="absolute inset-0 bg-[#EFEEEB]/50" />
 
-            {/* Curved Liquid-Glass Optical Lens Dome (follows cursor at 60fps behind the camera) */}
+            {/* Edgeless Curved Liquid-Glass Optical Lens Dome (follows cursor at 60fps behind the camera) */}
             <div
               ref={lensDomeRef}
-              className="pointer-events-none fixed left-0 top-0 hidden h-[280px] w-[280px] overflow-hidden rounded-full opacity-0 transition-opacity duration-200 lg:block"
+              className="pointer-events-none fixed left-0 top-0 hidden h-[280px] w-[280px] overflow-hidden rounded-full opacity-0 transition-opacity duration-300 lg:block"
               style={{
                 willChange: 'transform, opacity',
                 boxShadow:
-                  '0 32px 68px -10px rgba(10,10,10,0.34), 0 10px 24px -6px rgba(10,10,10,0.18), 0 0 0 1px rgba(255,255,255,0.65), 0 0 0 2px rgba(10,10,10,0.08)',
+                  '0 36px 76px -10px rgba(10,10,10,0.42), 0 14px 30px -6px rgba(10,10,10,0.22)',
               }}
             >
               {/* Magnified sharp grid warped through the spherical liquid-glass displacement filter */}
@@ -1014,12 +1017,12 @@ export function UnifiedCameraHome() {
                 }}
               />
 
-              {/* Sculpted dome shading & inner spherical vignette */}
+              {/* Sculpted dome shading & inner spherical vignette (completely edgeless, no border ring) */}
               <div
-                className="pointer-events-none absolute inset-0 rounded-full border border-white/80"
+                className="pointer-events-none absolute inset-0 rounded-full"
                 style={{
                   background:
-                    'radial-gradient(circle at 28% 22%, rgba(255,255,255,0.52) 0%, rgba(255,255,255,0.14) 22%, transparent 48%), radial-gradient(circle at 50% 50%, transparent 58%, rgba(10,10,10,0.28) 100%)',
+                    'radial-gradient(circle at 28% 22%, rgba(255,255,255,0.44) 0%, rgba(255,255,255,0.1) 22%, transparent 48%), radial-gradient(circle at 50% 50%, transparent 56%, rgba(10,10,10,0.32) 100%)',
                 }}
               />
 
@@ -1138,51 +1141,53 @@ export function UnifiedCameraHome() {
           </div>
 
           <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col items-start pt-4 lg:my-auto lg:pt-0">
-            <div
-              className="hero-rise flex items-center gap-2 font-archivo text-[11px] font-medium tracking-[0.1em] uppercase text-[#6B6862]"
-              style={{ animationDelay: '60ms' }}
-            >
-              <span className="h-1.5 w-1.5 bg-[var(--accent-primary)]" />
-              <span>Available for Commissions</span>
-            </div>
-
-            <h1
-              className="hero-rise mt-4 text-[clamp(3rem,8vw,7.25rem)] font-medium leading-[0.86] tracking-[-0.04em] text-[#0A0A0A]"
-              style={{ animationDelay: '160ms' }}
-            >
-              Minindu<br />Vithanage<span className="text-[var(--accent-primary)]">.</span>
-            </h1>
-
-            <p
-              className="hero-rise mt-5 max-w-md text-[15px] leading-[1.5] tracking-[-0.01em] text-[#6B6862] sm:text-lg"
-              style={{ animationDelay: '280ms' }}
-            >
-              Visual designer &amp; photographer crafting bold identities, photo manipulations, and timeless frames.
-            </p>
-
-            {/* Clear primary CTA + calm secondary text link */}
-            <div
-              className="hero-rise mt-8 flex flex-wrap items-center gap-6"
-              style={{ animationDelay: '390ms' }}
-            >
-              <button
-                type="button"
-                onClick={() => scrollToHomeSection('projects', 'smooth')}
-                className="inline-flex items-center gap-3 border border-[#D12424] bg-[#D12424] px-5 py-3 text-sm font-medium text-white transition-colors duration-300 hover:border-[#0A0A0A] hover:bg-[#0A0A0A]"
-                data-cursor="WORK"
+            <div data-lens-hide="true" className="w-fit max-w-full">
+              <div
+                className="hero-rise flex items-center gap-2 font-archivo text-[11px] font-medium tracking-[0.1em] uppercase text-[#6B6862]"
+                style={{ animationDelay: '60ms' }}
               >
-                <span>Explore Work</span>
-                <ArrowRight className="pamidor-arrow h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToHomeSection('contact', 'smooth')}
-                className="group/btn inline-flex items-center gap-2 border-b border-[#0A0A0A]/30 pb-1 text-sm font-medium text-[#0A0A0A] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
-                data-cursor="INQUIRE"
+                <span className="h-1.5 w-1.5 bg-[var(--accent-primary)]" />
+                <span>Available for Commissions</span>
+              </div>
+
+              <h1
+                className="hero-rise mt-4 text-[clamp(3rem,8vw,7.25rem)] font-medium leading-[0.86] tracking-[-0.04em] text-[#0A0A0A]"
+                style={{ animationDelay: '160ms' }}
               >
-                <span>Start a Project</span>
-                <ArrowRight className="pamidor-arrow h-3.5 w-3.5" />
-              </button>
+                Minindu<br />Vithanage<span className="text-[var(--accent-primary)]">.</span>
+              </h1>
+
+              <p
+                className="hero-rise mt-5 max-w-md text-[15px] leading-[1.5] tracking-[-0.01em] text-[#6B6862] sm:text-lg"
+                style={{ animationDelay: '280ms' }}
+              >
+                Visual designer &amp; photographer crafting bold identities, photo manipulations, and timeless frames.
+              </p>
+
+              {/* Clear primary CTA + calm secondary text link */}
+              <div
+                className="hero-rise mt-8 flex flex-wrap items-center gap-6"
+                style={{ animationDelay: '390ms' }}
+              >
+                <button
+                  type="button"
+                  onClick={() => scrollToHomeSection('projects', 'smooth')}
+                  className="inline-flex items-center gap-3 border border-[#D12424] bg-[#D12424] px-5 py-3 text-sm font-medium text-white transition-colors duration-300 hover:border-[#0A0A0A] hover:bg-[#0A0A0A]"
+                  data-cursor="WORK"
+                >
+                  <span>Explore Work</span>
+                  <ArrowRight className="pamidor-arrow h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollToHomeSection('contact', 'smooth')}
+                  className="group/btn inline-flex items-center gap-2 border-b border-[#0A0A0A]/30 pb-1 text-sm font-medium text-[#0A0A0A] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
+                  data-cursor="INQUIRE"
+                >
+                  <span>Start a Project</span>
+                  <ArrowRight className="pamidor-arrow h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
           </div>
 
