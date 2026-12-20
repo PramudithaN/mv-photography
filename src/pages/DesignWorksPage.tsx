@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react';
 import {
   MOODBOARD_GROUPS,
   type DesignMoodboardCategory,
@@ -23,7 +23,7 @@ const FILTER_TABS: Array<{ id: FilterTab; label: string }> = [
 ];
 
 export function DesignWorksPage() {
-  const { designMoodboards, designProjects } = usePortfolio();
+  const { designMoodboards } = usePortfolio();
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [extractedPalettes, setExtractedPalettes] = useState<Record<string, string[]>>({});
@@ -302,59 +302,6 @@ export function DesignWorksPage() {
         })}
       </div>
 
-      {/* Ruled Case Studies Directory (Pamidor Selected Projects Style) */}
-      <section className="mx-auto mt-24 max-w-[1440px] px-6 sm:px-10 lg:px-16">
-        <div className="mb-8 flex items-end justify-between border-b-[1.5px] border-[#CCC9C4] pb-6">
-          <div>
-            <span className="paren-label text-[var(--accent-primary)]">Full Case Studies</span>
-            <h2
-              className="mt-2 text-[clamp(1.75rem,3.6vw,3rem)] font-medium leading-[1] tracking-[-0.025em] text-[#0A0A0A]"
-              style={{ fontFamily: 'var(--font-space)' }}
-            >
-              Deep Dives
-            </h2>
-          </div>
-        </div>
-
-        {designProjects.length === 0 ? (
-          <div className="border-[1.5px] border-dashed border-[#B8B5B0] bg-[#FFFFFF]/60 px-6 py-14 text-center">
-            <span className="font-archivo text-[11px] font-medium tracking-[0.12em] uppercase text-[#6B6862]">
-              No Case Studies Yet
-            </span>
-            <p className="mt-2 text-sm text-[#6B6862]">
-              Full design deep dives will appear here once published.
-            </p>
-          </div>
-        ) : (
-          <div className="divide-y-[1.5px] divide-[#CCC9C4] border-b-[1.5px] border-[#CCC9C4]">
-            {designProjects.map((project) => (
-              <Link
-                key={project.slug}
-                to={`/design/${project.slug}`}
-                data-cursor="OPEN"
-                className="group flex flex-col justify-between gap-4 py-6 transition-colors sm:flex-row sm:items-center lg:py-8"
-              >
-                <div className="flex flex-wrap items-baseline gap-4">
-                  <span className="font-archivo text-xs font-medium tracking-[0.08em] text-[var(--accent-primary)]">
-                    {project.index}
-                  </span>
-                  <h3 className="text-[clamp(1.5rem,3vw,2.5rem)] font-medium leading-none tracking-[-0.02em] text-[#0A0A0A] transition-colors group-hover:text-[var(--accent-primary)]">
-                    {project.title}
-                  </h3>
-                  <span className="font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
-                    {project.category} · {project.year}
-                  </span>
-                </div>
-                <span className="inline-flex items-center gap-2 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[#0A0A0A] transition-colors group-hover:text-[var(--accent-primary)]">
-                  View Study
-                  <ArrowRight className="pamidor-arrow h-4 w-4" />
-                </span>
-              </Link>
-            ))}
-          </div>
-        )}
-      </section>
-
       {/* Sharp Night Full-Screen Inspector Lightbox */}
       {selectedItem && (
         <div
@@ -459,16 +406,6 @@ export function DesignWorksPage() {
                     />
                   ))}
                 </div>
-                {selectedItem.caseStudySlug && (
-                  <Link
-                    to={`/design/${selectedItem.caseStudySlug}`}
-                    onClick={() => setSelectedId(null)}
-                    className="btn-pamidor-light !py-2 !text-xs"
-                  >
-                    <span>Case Study</span>
-                    <ArrowRight className="pamidor-arrow h-3.5 w-3.5" />
-                  </Link>
-                )}
               </div>
             </div>
           </div>

@@ -245,7 +245,7 @@ export function SelectedProjectsSection() {
       {/* Asymmetric Designer Showcase Grid */}
       <div className="mx-auto mt-16 max-w-[1440px] px-6 sm:px-10 lg:mt-24 lg:px-16">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-[#CCC9C4] pb-4">
-          <span className="paren-label text-[var(--accent-primary)]">Featured Case Studies &amp; Studios</span>
+          <span className="paren-label text-[var(--accent-primary)]">Featured Studio Archives</span>
           <span className="font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[#6B6862]">
             {showcaseCards.length} Selected Entries
           </span>

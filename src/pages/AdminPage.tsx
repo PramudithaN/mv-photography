@@ -33,9 +33,9 @@ import { SocialIcon } from '../components/ui/SocialIcon';
 import { runWithConcurrency } from '../utils/uploadQueue';
 import { extractPaletteFromBlob } from '../utils/extractPalette';
 import type { DesignMoodboardCategory, MoodboardItem } from '../data/designMoodboards';
-import type { DesignCategory, DesignProject, PhotoItem, PhotographyDivision } from '../types/portfolio';
+import type { PhotoItem, PhotographyDivision } from '../types/portfolio';
 
-type AdminTab = 'settings' | 'photography' | 'design' | 'cases';
+type AdminTab = 'settings' | 'photography' | 'design';
 
 type UploadItemStatus = 'pending' | 'optimizing' | 'done' | 'error' | 'cancelled';
 
@@ -177,22 +177,6 @@ export function AdminPage() {
   const [designYear, setDesignYear] = useState(todayIsoDate);
   const [isDraggingDesign, setIsDraggingDesign] = useState(false);
   const designInputRef = useRef<HTMLInputElement | null>(null);
-
-  // Case study form state
-  const [caseDraft, setCaseDraft] = useState({
-    slug: '',
-    title: '',
-    subtitle: '',
-    category: 'Brand Identity' as DesignCategory,
-    year: todayIsoDate(),
-    client: '',
-    role: 'Lead Designer',
-    summary: '',
-    coverImage: '',
-  });
-  const [caseCoverUploading, setCaseCoverUploading] = useState(false);
-  const [isDraggingCaseCover, setIsDraggingCaseCover] = useState(false);
-  const caseCoverInputRef = useRef<HTMLInputElement | null>(null);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -704,80 +688,6 @@ export function AdminPage() {
     showToast(`Created "${albumName.trim()}" and selected it for upload.`);
   };
 
-  const handleCaseCoverUpload = async (file: File) => {
-    setCaseCoverUploading(true);
-    try {
-      if (supabase) {
-        const result = await optimizeImagePair(file);
-        const path = `cases/${createUuid()}-cover.webp`;
-        const publicUrl = await uploadMediaBlob(path, result.display.blob, result.display.blob.type || 'image/webp');
-        setCaseDraft((prev) => ({ ...prev, coverImage: publicUrl }));
-      } else {
-        const dataUrl = await compressImageFile(file, 1280, 0.82);
-        setCaseDraft((prev) => ({ ...prev, coverImage: dataUrl }));
-      }
-      showToast('Cover image ready.');
-    } catch {
-      showToast('Could not upload cover image.');
-    } finally {
-      setCaseCoverUploading(false);
-      if (caseCoverInputRef.current) caseCoverInputRef.current.value = '';
-    }
-  };
-
-  const handleAddCaseStudy = (e: FormEvent) => {
-    e.preventDefault();
-    if (!caseDraft.title.trim()) return;
-    const slug =
-      caseDraft.slug.trim() ||
-      caseDraft.title
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/(^-|-$)/g, '');
-    const indexStr = String(cms.designProjects.length + 1).padStart(2, '0');
-    const cover =
-      caseDraft.coverImage ||
-      cms.designProjects[0]?.coverImage ||
-      '';
-
-    const newProject: DesignProject = {
-      slug,
-      index: indexStr,
-      title: caseDraft.title.trim(),
-      subtitle: caseDraft.subtitle.trim() || 'Visual Identity & Direction',
-      category: (caseDraft.category.trim() || 'Brand Identity') as DesignCategory,
-      year: extractYear(caseDraft.year),
-      client: caseDraft.client.trim() || 'Private Commission',
-      role: caseDraft.role.trim() || 'Lead Designer',
-      deliverables: ['Visual Direction', 'Design System', 'Production'],
-      coverImage: cover,
-      summary: caseDraft.summary.trim() || 'Created and published from the Admin Console.',
-      challenge: 'Defining a sharp, cohesive visual presence tailored to the client brief.',
-      approach: 'Structured Swiss-grid hierarchy paired with deliberate tonal contrast.',
-      outcome: 'Delivered ready for both print and digital deployment.',
-      metrics: [
-        { label: 'Scope', value: 'Full Direction' },
-        { label: 'Year', value: extractYear(caseDraft.year) },
-        { label: 'Status', value: 'Published' },
-      ],
-      plates: cover ? [{ src: cover, caption: `FIG 01: ${caseDraft.title.trim()}`, aspect: 'wide' }] : [],
-    };
-    cms.upsertDesignProject(newProject);
-    setCaseDraft({
-      slug: '',
-      title: '',
-      subtitle: '',
-      category: 'Brand Identity' as DesignCategory,
-      year: todayIsoDate(),
-      client: '',
-      role: 'Lead Designer',
-      summary: '',
-      coverImage: '',
-    });
-    if (caseCoverInputRef.current) caseCoverInputRef.current.value = '';
-    showToast('Case study published.');
-  };
-
   if (!authed) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#EFEEEB] px-6 py-24 text-[#0A0A0A]">
@@ -873,7 +783,7 @@ export function AdminPage() {
                 requestConfirm({
                   title: 'Reset All Studio Data?',
                   message:
-                    'This will permanently clear all local edits, uploaded photos, albums, design works, and custom case studies, restoring the original default portfolio content.',
+                    'This will permanently clear all local edits, uploaded photos, albums, and design works, restoring the original default portfolio content.',
                   confirmLabel: 'Reset Everything',
                   requireText: 'RESET',
                   onConfirm: () => {
@@ -905,7 +815,6 @@ export function AdminPage() {
               { id: 'settings', label: 'Site Details & Socials' },
               { id: 'photography', label: `Photography (${cms.southframePhotos.length + cms.mininduPhotos.length})` },
               { id: 'design', label: `Design Works (${cms.designMoodboards.length})` },
-              { id: 'cases', label: `Case Studies (${cms.designProjects.length})` },
             ] as Array<{ id: AdminTab; label: string }>
           ).map((item) => (
             <button
@@ -2389,199 +2298,6 @@ export function AdminPage() {
             </div>
           );
         })()}
-
-        {/* TAB 4: CASE STUDIES */}
-        {tab === 'cases' && (
-          <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-12">
-            <form
-              onSubmit={handleAddCaseStudy}
-              className="space-y-4 border-[1.5px] border-[#CCC9C4] bg-[#FFFFFF] p-6 lg:col-span-5"
-            >
-              <h2 className="text-xl font-medium">New Case Study</h2>
-              <input
-                type="text"
-                required
-                placeholder="Project Title"
-                value={caseDraft.title}
-                onChange={(e) => setCaseDraft({ ...caseDraft, title: e.target.value })}
-                className="w-full border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
-              />
-              <input
-                type="text"
-                placeholder="Subtitle"
-                value={caseDraft.subtitle}
-                onChange={(e) => setCaseDraft({ ...caseDraft, subtitle: e.target.value })}
-                className="w-full border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
-              />
-              <div className="grid grid-cols-2 gap-3">
-                <input
-                  type="text"
-                  placeholder="Client"
-                  value={caseDraft.client}
-                  onChange={(e) => setCaseDraft({ ...caseDraft, client: e.target.value })}
-                  className="border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
-                />
-                <input
-                  type="date"
-                  aria-label="Case study date"
-                  value={caseDraft.year}
-                  onChange={(e) => setCaseDraft({ ...caseDraft, year: e.target.value })}
-                  className="border border-[#CCC9C4] bg-[#FFFFFF] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
-                />
-              </div>
-              <textarea
-                rows={3}
-                placeholder="Summary"
-                value={caseDraft.summary}
-                onChange={(e) => setCaseDraft({ ...caseDraft, summary: e.target.value })}
-                className="w-full resize-none border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
-              />
-              <div>
-                <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
-                  Cover Image
-                </label>
-                {caseDraft.coverImage ? (
-                  <div className="relative mt-1.5 overflow-hidden border border-[#CCC9C4] bg-[#0D0D0B]">
-                    <img
-                      src={caseDraft.coverImage}
-                      alt="Case study cover preview"
-                      className="aspect-[16/9] w-full object-cover"
-                    />
-                    <div className="flex items-center justify-between gap-2 border-t border-[#CCC9C4] bg-[#FFFFFF] px-3 py-2">
-                      <span className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-emerald-700">
-                        Cover ready
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => caseCoverInputRef.current?.click()}
-                          className="font-archivo text-[10px] font-medium uppercase text-[#0A0A0A] underline-offset-2 hover:underline"
-                        >
-                          Replace
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCaseDraft((prev) => ({ ...prev, coverImage: '' }));
-                            if (caseCoverInputRef.current) caseCoverInputRef.current.value = '';
-                          }}
-                          className="font-archivo text-[10px] font-medium uppercase text-[var(--accent-primary)] underline-offset-2 hover:underline"
-                        >
-                          Remove
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div
-                    onDragOver={(e: DragEvent) => {
-                      e.preventDefault();
-                      setIsDraggingCaseCover(true);
-                    }}
-                    onDragLeave={() => setIsDraggingCaseCover(false)}
-                    onDrop={(e: DragEvent) => {
-                      e.preventDefault();
-                      setIsDraggingCaseCover(false);
-                      const f = e.dataTransfer.files?.[0];
-                      if (f) void handleCaseCoverUpload(f);
-                    }}
-                    onClick={() => caseCoverInputRef.current?.click()}
-                    className={`mt-1.5 flex cursor-pointer flex-col items-center justify-center border-2 border-dashed px-4 py-6 text-center transition-colors ${
-                      isDraggingCaseCover
-                        ? 'border-[var(--accent-primary)] bg-[var(--accent-tint)]'
-                        : 'border-[#B8B5B0] bg-[#EFEEEB]/50 hover:border-[#0A0A0A]'
-                    }`}
-                  >
-                    <Upload className="h-5 w-5 text-[var(--accent-primary)]" />
-                    <span className="mt-2 text-xs font-medium text-[#0A0A0A]">
-                      {caseCoverUploading
-                        ? 'Optimizing cover image...'
-                        : 'Click or drop a cover image'}
-                    </span>
-                    <span className="mt-0.5 text-[11px] text-[#6B6862]">
-                      Recommended 16:9 landscape
-                    </span>
-                  </div>
-                )}
-                <input
-                  ref={caseCoverInputRef}
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) void handleCaseCoverUpload(f);
-                  }}
-                />
-              </div>
-              <button type="submit" className="btn-pamidor-dark w-full">
-                <Plus className="h-4 w-4" />
-                <span>Publish Case Study</span>
-              </button>
-            </form>
-
-            <div className="space-y-3 lg:col-span-7">
-              {cms.designProjects.length === 0 ? (
-                <div className="flex min-h-[200px] flex-col items-center justify-center border-[1.5px] border-dashed border-[#B8B5B0] bg-[#FFFFFF]/60 p-8 text-center">
-                  <span className="font-archivo text-[11px] font-medium tracking-[0.12em] uppercase text-[#6B6862]">
-                    No Case Studies Yet
-                  </span>
-                  <p className="mt-2 max-w-xs text-xs text-[#6B6862]">
-                    Use the form on the left to publish your first case study.
-                  </p>
-                </div>
-              ) : (
-              cms.designProjects.map((proj) => (
-                <div
-                  key={proj.slug}
-                  className="flex items-center justify-between gap-4 border-[1.5px] border-[#CCC9C4] bg-[#FFFFFF] p-4"
-                >
-                  <div className="flex min-w-0 items-center gap-4">
-                    <img
-                      src={proj.coverImage}
-                      alt={proj.title}
-                      className="h-16 w-24 shrink-0 bg-[#0D0D0B] object-cover"
-                    />
-                    <div className="min-w-0">
-                      <div className="font-archivo text-[10px] font-medium uppercase text-[var(--accent-primary)]">
-                        {proj.index} · {proj.category} · {proj.year}
-                      </div>
-                      <div className="truncate text-base font-medium">{proj.title}</div>
-                      <div className="truncate text-xs text-[#6B6862]">{proj.client}</div>
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <Link
-                      to={`/design/${proj.slug}`}
-                      className="border border-[#B8B5B0] px-3 py-1.5 font-archivo text-[10px] uppercase hover:border-[#0A0A0A]"
-                    >
-                      View
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        requestConfirm({
-                          title: `Delete case study "${proj.title}"?`,
-                          message:
-                            'This permanently removes the case study and its page from your portfolio.',
-                          confirmLabel: 'Delete Case Study',
-                          onConfirm: () => {
-                            cms.deleteDesignProject(proj.slug);
-                            showToast('Case study deleted.');
-                          },
-                        })
-                      }
-                      aria-label={`Delete case study ${proj.title}`}
-                      className="p-2 text-[#6B6862] hover:text-[var(--accent-primary)]"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              )))}
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Safeguard Confirmation Modal for Reset & Delete Actions */}
