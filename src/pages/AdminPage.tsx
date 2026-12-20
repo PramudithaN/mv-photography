@@ -149,6 +149,7 @@ export function AdminPage() {
     logo: '',
   });
   const [editingClientIndex, setEditingClientIndex] = useState<number | null>(null);
+  const [editingGearIndex, setEditingGearIndex] = useState<number | null>(null);
   const [clientLogoUploading, setClientLogoUploading] = useState(false);
   const [authorUploading, setAuthorUploading] = useState(false);
   const clientLogoInputRef = useRef<HTMLInputElement | null>(null);
@@ -424,7 +425,7 @@ export function AdminPage() {
     showToast('Client removed.');
   };
 
-  const handleAddGear = () => {
+  const handleSaveGear = () => {
     if (!newGear.title.trim()) return;
     const linkOpt =
       GEAR_LINK_OPTIONS.find((opt) => opt.to === newGear.linkTo) || GEAR_LINK_OPTIONS[0];
@@ -432,7 +433,37 @@ export function AdminPage() {
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
-    const nextIndex = String((siteDraft.gear ?? []).length + 1).padStart(2, '0');
+    const baseGear = siteDraft.gear ?? [];
+
+    if (editingGearIndex !== null && baseGear[editingGearIndex]) {
+      const existing = baseGear[editingGearIndex];
+      const updated: GearItem = {
+        ...existing,
+        code: newGear.code.trim().toUpperCase() || existing.code,
+        title: newGear.title.trim(),
+        subtitle: newGear.subtitle.trim() || 'Production equipment & tools',
+        items,
+        linkLabel: linkOpt.label,
+        linkTo: linkOpt.to,
+        cameraPart: newGear.cameraPart,
+      };
+      const nextGear = baseGear.map((g, i) => (i === editingGearIndex ? updated : g));
+      setSiteDraft({ ...siteDraft, gear: nextGear });
+      cms.updateSite({ gear: nextGear });
+      setEditingGearIndex(null);
+      setNewGear({
+        code: '',
+        title: '',
+        subtitle: '',
+        itemsText: '',
+        linkTo: GEAR_LINK_OPTIONS[0].to,
+        cameraPart: 'cam-front-lens',
+      });
+      showToast('Gear card updated live.');
+      return;
+    }
+
+    const nextIndex = String(baseGear.length + 1).padStart(2, '0');
     const entry: GearItem = {
       id: `gear-${Date.now()}`,
       code: newGear.code.trim().toUpperCase() || `${nextIndex} · KIT`,
@@ -443,7 +474,7 @@ export function AdminPage() {
       linkTo: linkOpt.to,
       cameraPart: newGear.cameraPart,
     };
-    const nextGear = [...(siteDraft.gear ?? []), entry];
+    const nextGear = [...baseGear, entry];
     setSiteDraft({ ...siteDraft, gear: nextGear });
     cms.updateSite({ gear: nextGear });
     setNewGear({
@@ -457,10 +488,41 @@ export function AdminPage() {
     showToast('Gear card added.');
   };
 
+  const handleStartEditGear = (index: number) => {
+    const target = (siteDraft.gear ?? [])[index];
+    if (!target) return;
+    setEditingGearIndex(index);
+    setNewGear({
+      code: target.code,
+      title: target.title,
+      subtitle: target.subtitle,
+      itemsText: target.items.join(', '),
+      linkTo: target.linkTo,
+      cameraPart: target.cameraPart,
+    });
+  };
+
+  const handleCancelEditGear = () => {
+    setEditingGearIndex(null);
+    setNewGear({
+      code: '',
+      title: '',
+      subtitle: '',
+      itemsText: '',
+      linkTo: GEAR_LINK_OPTIONS[0].to,
+      cameraPart: 'cam-front-lens',
+    });
+  };
+
   const handleDeleteGear = (index: number) => {
     const nextGear = (siteDraft.gear ?? []).filter((_, i) => i !== index);
     setSiteDraft({ ...siteDraft, gear: nextGear });
     cms.updateSite({ gear: nextGear });
+    if (editingGearIndex === index) {
+      handleCancelEditGear();
+    } else if (editingGearIndex !== null && index < editingGearIndex) {
+      setEditingGearIndex(editingGearIndex - 1);
+    }
     showToast('Gear card removed.');
   };
 
@@ -1469,28 +1531,42 @@ export function AdminPage() {
                   {(siteDraft.gear ?? []).map((gear, idx) => (
                     <div
                       key={`${gear.id}-${idx}`}
-                      className="flex flex-col justify-between gap-3 border border-[var(--border-rule)] bg-[var(--bg-primary)]/40 p-4"
+                      className={`flex flex-col justify-between gap-3 border p-4 transition-colors ${
+                        editingGearIndex === idx
+                          ? 'border-[var(--accent-primary)] bg-[var(--accent-tint)]'
+                          : 'border-[var(--border-rule)] bg-[var(--bg-primary)]/40'
+                      }`}
                     >
                       <div>
                         <div className="flex items-start justify-between gap-2">
                           <span className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--accent-primary)]">
                             {gear.code}
                           </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              requestConfirm({
-                                title: `Remove "${gear.title}"?`,
-                                message: `Remove "${gear.title}" from the Gear & Tools section?`,
-                                confirmLabel: 'Remove Card',
-                                onConfirm: () => handleDeleteGear(idx),
-                              })
-                            }
-                            aria-label={`Remove ${gear.title}`}
-                            className="p-1 text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)]"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                          <div className="flex items-center gap-0.5">
+                            <button
+                              type="button"
+                              onClick={() => handleStartEditGear(idx)}
+                              aria-label={`Edit ${gear.title}`}
+                              className="p-1 text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)]"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                requestConfirm({
+                                  title: `Remove "${gear.title}"?`,
+                                  message: `Remove "${gear.title}" from the Gear & Tools section?`,
+                                  confirmLabel: 'Remove Card',
+                                  onConfirm: () => handleDeleteGear(idx),
+                                })
+                              }
+                              aria-label={`Remove ${gear.title}`}
+                              className="p-1 text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)]"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                         </div>
                         <div className="mt-1.5 text-sm font-medium text-[var(--text-primary)]">{gear.title}</div>
                         <div className="mt-0.5 text-xs text-[var(--text-secondary)]">{gear.subtitle}</div>
@@ -1509,6 +1585,20 @@ export function AdminPage() {
               )}
 
               <div className="grid grid-cols-1 gap-3 border-t border-[var(--border-rule)] pt-5 sm:grid-cols-12 sm:items-end">
+                <div className="flex items-center justify-between gap-2 sm:col-span-12">
+                  <span className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                    {editingGearIndex !== null ? 'Editing Gear Card' : 'Add Gear Card'}
+                  </span>
+                  {editingGearIndex !== null && (
+                    <button
+                      type="button"
+                      onClick={handleCancelEditGear}
+                      className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--accent-primary)] hover:underline"
+                    >
+                      Cancel Edit
+                    </button>
+                  )}
+                </div>
                 <div className="sm:col-span-2">
                   <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
                     Label Code
@@ -1594,11 +1684,20 @@ export function AdminPage() {
                 <div className="sm:col-span-2">
                   <button
                     type="button"
-                    onClick={handleAddGear}
+                    onClick={handleSaveGear}
                     className="inline-flex items-center justify-center gap-2 border border-[var(--text-primary)] bg-[var(--text-primary)] px-4 py-2.5 text-sm font-medium text-[var(--bg-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white h-[38px] w-full !py-0 !text-xs"
                   >
-                    <Plus className="h-3.5 w-3.5" />
-                    <span>Add Gear</span>
+                    {editingGearIndex !== null ? (
+                      <>
+                        <Check className="h-3.5 w-3.5" />
+                        <span>Save Gear</span>
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="h-3.5 w-3.5" />
+                        <span>Add Gear</span>
+                      </>
+                    )}
                   </button>
                 </div>
               </div>
