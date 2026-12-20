@@ -426,15 +426,29 @@ export function UnifiedCameraHome() {
     camera.position.set(0, 0.1, 8.8);
     camera.lookAt(0, 0, 0.15);
 
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xc8c6c2, 1.6));
-    const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
-    keyLight.position.set(-4, 7, 8);
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0xc8c6c2, 1.55);
+    scene.add(hemiLight);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.15);
+    keyLight.position.set(-4.5, 6.5, 7.5);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.width = 1024;
+    keyLight.shadow.mapSize.height = 1024;
+    keyLight.shadow.camera.near = 1;
+    keyLight.shadow.camera.far = 24;
+    keyLight.shadow.camera.left = -3.5;
+    keyLight.shadow.camera.right = 3.5;
+    keyLight.shadow.camera.top = 3.5;
+    keyLight.shadow.camera.bottom = -3.5;
+    keyLight.shadow.bias = -0.0005;
+    keyLight.shadow.normalBias = 0.025;
     scene.add(keyLight);
-    const fillLight = new THREE.DirectionalLight(0xf5f3ef, 1.2);
+
+    const fillLight = new THREE.DirectionalLight(0xf5f3ef, 1.15);
     fillLight.position.set(5, -3, 5);
     scene.add(fillLight);
+
     const rimLight = new THREE.DirectionalLight(0xffffff, 0.95);
-    rimLight.position.set(0, 5, -6);
+    rimLight.position.set(0.5, 5, -6);
     scene.add(rimLight);
 
     const renderer = new THREE.WebGLRenderer({
@@ -444,9 +458,51 @@ export function UnifiedCameraHome() {
     });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(width, height);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.06;
+    renderer.toneMappingExposure = 1.05;
     host.appendChild(renderer.domElement);
+
+    // Procedural Studio + Website Reflection Environment Map (for realistic lens & metallic reflections)
+    const envCanvas = document.createElement('canvas');
+    envCanvas.width = 512;
+    envCanvas.height = 256;
+    const ectx = envCanvas.getContext('2d');
+    if (ectx) {
+      const bgGrad = ectx.createLinearGradient(0, 0, 0, 256);
+      bgGrad.addColorStop(0, '#181816');
+      bgGrad.addColorStop(0.5, '#0d0d0b');
+      bgGrad.addColorStop(1, '#141412');
+      ectx.fillStyle = bgGrad;
+      ectx.fillRect(0, 0, 512, 256);
+
+      // Softbox studio key reflection (top-left)
+      const softLeft = ectx.createLinearGradient(40, 20, 190, 95);
+      softLeft.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+      softLeft.addColorStop(1, 'rgba(239, 238, 235, 0.15)');
+      ectx.fillStyle = softLeft;
+      ectx.fillRect(40, 22, 145, 54);
+
+      // Secondary studio strip (top-right)
+      ectx.fillStyle = 'rgba(239, 238, 235, 0.65)';
+      ectx.fillRect(320, 32, 120, 28);
+
+      // Website 70/20/10 horizon reflection cards (subtle crimson & off-white studio bounce)
+      ectx.fillStyle = 'rgba(209, 36, 36, 0.55)';
+      ectx.fillRect(90, 145, 130, 18);
+      ectx.fillStyle = 'rgba(239, 238, 235, 0.35)';
+      ectx.fillRect(250, 148, 165, 12);
+    }
+    const envTex = new THREE.CanvasTexture(envCanvas);
+    envTex.mapping = THREE.EquirectangularReflectionMapping;
+    envTex.colorSpace = THREE.SRGBColorSpace;
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envRT = pmrem.fromEquirectangular(envTex);
+    // Apply reflection map ONLY to frontGlass (and keep scene.environment null so white chassis stays bright)
+    const lensEnvTex = envRT.texture;
+    envTex.dispose();
+    pmrem.dispose();
 
     const driftGroup = new THREE.Group();
     const pivotRoot = new THREE.Group();
@@ -475,7 +531,8 @@ export function UnifiedCameraHome() {
       depthTest: false,
       depthWrite: false,
     });
-    const darkEdgeColor = new THREE.Color(0xe6e3dc);
+    const solidBodyEdgeColor = new THREE.Color(0x242320);
+    const darkWireEdgeColor = new THREE.Color(0xe6e3dc);
     const lightThemeEdgeColor = new THREE.Color(0x0a0a0a);
     const whiteEdgeColor = new THREE.Color(0xffffff);
     const wireGeometries: Array<{ geo: THREE.BufferGeometry; maxCount: number }> = [];
@@ -503,8 +560,41 @@ export function UnifiedCameraHome() {
 
         model.traverse((obj) => {
           if (obj instanceof THREE.Mesh) {
+            obj.castShadow = true;
+            obj.receiveShadow = true;
+            const isFrontGlass =
+              obj.name === 'frontGlass' || obj.parent?.name === 'frontGlass';
             const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-            mats.forEach((m) => {
+            const updatedMats = mats.map((m) => {
+              if (!m) return m;
+              if (
+                isFrontGlass &&
+                (m instanceof THREE.MeshStandardMaterial ||
+                  m instanceof THREE.MeshPhysicalMaterial)
+              ) {
+                const lum = m.color.r * 0.299 + m.color.g * 0.587 + m.color.b * 0.114;
+                // Only apply dark optical glass reflection to the dark glass disc, keeping the white outer bezel ring white
+                if (lum < 0.25) {
+                  const glassMat = m.clone();
+                  glassMat.color.setHex(0x0b0d10);
+                  glassMat.roughness = 0.04;
+                  glassMat.metalness = 0.22;
+                  glassMat.envMap = lensEnvTex;
+                  glassMat.envMapIntensity = 2.6;
+                  if (glassMat instanceof THREE.MeshPhysicalMaterial) {
+                    glassMat.clearcoat = 1;
+                    glassMat.clearcoatRoughness = 0.03;
+                    glassMat.reflectivity = 1;
+                  }
+                  glassMat.needsUpdate = true;
+                  return glassMat;
+                }
+              }
+              return m;
+            });
+            obj.material = Array.isArray(obj.material) ? updatedMats : updatedMats[0];
+
+            updatedMats.forEach((m) => {
               if (m && !seenMaterials.has(m)) {
                 seenMaterials.add(m);
                 trackedMaterials.push({
@@ -906,17 +996,17 @@ export function UnifiedCameraHome() {
       });
 
       // Seamless Solid <-> Crisp White Wireframe morph strictly inside Design Direction / Skillset
+      const isDarkMode = themeRef.current === 'dark';
       const wireEase = smoothstep(cur.wireAmount);
       // Fast trace-in curve so wireframe draws visibly over the dissolving solid body
       const drawProgress = smoothstep(clamp01(cur.wireAmount * 1.15));
-      // Razor-crisp CAD wireframe (clean edges without chalky white smudge on dense lens rings)
-      // Crisp graphite blueprint wireframe on light studio canvas, white only if over dark/red
+      // Dark graphite edges on solid white camera body preserve dial/bevel details; white wireframe on red/blueprint
       const onDarkCanvas = clamp01(cur.redBlend * 1.6);
-      const baseEdge = themeRef.current === 'light' ? lightThemeEdgeColor : darkEdgeColor;
-      edgeMat.color.copy(baseEdge).lerp(whiteEdgeColor, onDarkCanvas);
-      edgeMat.opacity = lerp(0.14, 0.92, wireEase);
+      const wireTargetEdge = isDarkMode ? darkWireEdgeColor : lightThemeEdgeColor;
+      edgeMat.color.copy(solidBodyEdgeColor).lerp(wireTargetEdge, clamp01(wireEase + onDarkCanvas));
+      edgeMat.opacity = lerp(0.18, 0.92, wireEase);
 
-      wireframeMat.color.copy(baseEdge).lerp(whiteEdgeColor, onDarkCanvas);
+      wireframeMat.color.copy(wireTargetEdge).lerp(whiteEdgeColor, onDarkCanvas);
       wireframeMat.visible = drawProgress > 0.01;
       wireframeMat.opacity = wireEase * (onDarkCanvas > 0.3 ? 0.22 : 0.34);
       for (let i = 0; i < wireGeometries.length; i++) {
@@ -972,6 +1062,7 @@ export function UnifiedCameraHome() {
       window.removeEventListener('pointerup', onPointerEnd);
       window.removeEventListener('pointercancel', onPointerEnd);
       dracoLoader.dispose();
+      envRT.dispose();
       edgeMat.dispose();
       wireframeMat.dispose();
       renderer.dispose();
