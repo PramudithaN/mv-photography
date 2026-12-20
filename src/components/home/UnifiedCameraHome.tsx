@@ -126,10 +126,24 @@ function SocialIcon({ id, label }: { id?: string; label: string }) {
   return <Globe className={cls} aria-hidden="true" />;
 }
 
+const ADOBE_TOOL_NAMES: Record<'Ps' | 'Ai' | 'Ae' | 'Pr', string> = {
+  Ps: 'Photoshop',
+  Ai: 'Illustrator',
+  Ae: 'After Effects',
+  Pr: 'Premiere Pro',
+};
+
 function AdobeToolBadge({ code }: { code: 'Ps' | 'Ai' | 'Ae' | 'Pr' }) {
+  const fullName = ADOBE_TOOL_NAMES[code];
   return (
-    <div className="flex h-11 w-11 items-center justify-center border border-white/30 bg-black/25 font-sans text-sm font-bold tracking-tight text-white transition-colors hover:border-white hover:bg-white hover:text-[#0A0A0A]">
-      {code}
+    <div
+      title={fullName}
+      className="group relative flex h-11 w-11 items-center justify-center border border-white/30 bg-black/25 font-sans text-sm font-bold tracking-tight text-white transition-colors hover:border-white hover:bg-white hover:text-[#0A0A0A]"
+    >
+      <span>{code}</span>
+      <span className="pointer-events-none absolute -bottom-7 left-1/2 -translate-x-1/2 whitespace-nowrap bg-[#0A0A0A] px-2 py-0.5 font-archivo text-[9px] font-medium tracking-[0.08em] uppercase text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+        {fullName}
+      </span>
     </div>
   );
 }
@@ -166,7 +180,8 @@ const EXPLODE_DELTAS: Record<string, { x?: number; y?: number; z?: number }> = {
 };
 
 export function UnifiedCameraHome() {
-  const { site } = usePortfolio();
+  const { site, designMoodboards } = usePortfolio();
+  const featuredDesignPlates = designMoodboards.slice(0, 4);
   const storyRef = useRef<HTMLDivElement | null>(null);
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
   const navigate = useNavigate();
@@ -954,17 +969,18 @@ export function UnifiedCameraHome() {
         >
           <div className="sticky top-0 flex h-[100svh] items-end px-6 pb-12 pt-20 sm:px-10 lg:items-center lg:py-24 lg:px-16">
             <div
-              className="mx-auto w-full max-w-[1440px] transition-opacity duration-200"
+              className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-8 transition-opacity duration-200 lg:grid-cols-12"
               style={{ opacity: Math.max(0, Math.min(1, (redBlend - 0.15) / 0.45)) }}
             >
-              <div className="max-w-xl">
-                <span className="paren-label text-white/80">Design Direction · Systems</span>
-                <h2 className="mt-3 text-[clamp(2rem,6vw,5.25rem)] font-medium leading-[0.94] tracking-[-0.03em] text-white sm:mt-5">
-                  Great design is measured light &amp; structure.
+              {/* Left: Designer Copy, Software Stack & CTA */}
+              <div className="max-w-xl lg:col-span-5">
+                <span className="paren-label text-white/80">Visual Craft · Design Archive</span>
+                <h2 className="mt-3 text-[clamp(2rem,5.4vw,4.75rem)] font-medium leading-[0.94] tracking-[-0.03em] text-white sm:mt-5">
+                  Bold visuals, manipulations &amp; brand worlds.
                 </h2>
                 <p className="mt-4 max-w-md text-sm leading-relaxed text-white/85 sm:mt-6 sm:text-base">
-                  From monolithic brand identities and packaging to Swiss-grid digital platforms,
-                  every pixel obeys the same discipline as a 50mm lens.
+                  From surreal photo manipulations and event posters to logos and visual campaigns,
+                  every piece is crafted for mood, contrast, and unmistakable presence.
                 </p>
 
                 <div className="mt-6 flex items-center gap-3 sm:mt-8">
@@ -974,12 +990,103 @@ export function UnifiedCameraHome() {
                   <AdobeToolBadge code="Pr" />
                 </div>
 
-                <div className="mt-7 flex flex-wrap gap-4 sm:mt-10">
+                <div className="mt-10 flex flex-wrap gap-4">
                   <Link to="/design" className="btn-pamidor-light" data-cursor="ARCHIVE">
                     <span>Open Design Archive</span>
                     <ArrowRight className="pamidor-arrow h-4 w-4" />
                   </Link>
                 </div>
+
+                {/* Mobile compact strip of live design works */}
+                {featuredDesignPlates.length > 0 && (
+                  <div className="mt-6 flex gap-2.5 overflow-x-auto pb-1 lg:hidden">
+                    {featuredDesignPlates.map((item) => (
+                      <Link
+                        key={item.id}
+                        to="/design"
+                        className="relative h-16 w-20 shrink-0 overflow-hidden border border-white/30 bg-black/40"
+                      >
+                        <img
+                          src={item.thumbSrc || item.src}
+                          alt={item.alt}
+                          loading="lazy"
+                          className="h-full w-full object-cover"
+                        />
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Right: Clear perimeter frame around the live 3D camera */}
+              <div className="relative hidden h-[68vh] lg:col-span-7 lg:block">
+                {featuredDesignPlates[0] && (
+                  <Link
+                    to="/design"
+                    data-cursor="OPEN"
+                    className="group absolute left-6 top-2 w-36 -rotate-[4deg] overflow-hidden border border-white/35 bg-black/40 shadow-[0_24px_50px_-14px_rgba(0,0,0,0.55)] transition-all duration-500 hover:z-20 hover:rotate-0 hover:scale-105 hover:border-white xl:w-44"
+                  >
+                    <div className="aspect-[4/3] w-full overflow-hidden">
+                      <img
+                        src={featuredDesignPlates[0].thumbSrc || featuredDesignPlates[0].src}
+                        alt={featuredDesignPlates[0].alt}
+                        loading="lazy"
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                  </Link>
+                )}
+
+                {featuredDesignPlates[1] && (
+                  <Link
+                    to="/design"
+                    data-cursor="OPEN"
+                    className="group absolute right-4 top-6 w-32 rotate-[5deg] overflow-hidden border border-white/35 bg-black/40 shadow-[0_24px_50px_-14px_rgba(0,0,0,0.55)] transition-all duration-500 hover:z-20 hover:rotate-0 hover:scale-105 hover:border-white xl:w-40"
+                  >
+                    <div className="aspect-[4/5] w-full overflow-hidden">
+                      <img
+                        src={featuredDesignPlates[1].thumbSrc || featuredDesignPlates[1].src}
+                        alt={featuredDesignPlates[1].alt}
+                        loading="lazy"
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                  </Link>
+                )}
+
+                {featuredDesignPlates[2] && (
+                  <Link
+                    to="/design"
+                    data-cursor="OPEN"
+                    className="group absolute bottom-4 left-10 w-36 rotate-[3deg] overflow-hidden border border-white/35 bg-black/40 shadow-[0_24px_50px_-14px_rgba(0,0,0,0.55)] transition-all duration-500 hover:z-20 hover:rotate-0 hover:scale-105 hover:border-white xl:w-44"
+                  >
+                    <div className="aspect-[4/3] w-full overflow-hidden">
+                      <img
+                        src={featuredDesignPlates[2].thumbSrc || featuredDesignPlates[2].src}
+                        alt={featuredDesignPlates[2].alt}
+                        loading="lazy"
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                  </Link>
+                )}
+
+                {featuredDesignPlates[3] && (
+                  <Link
+                    to="/design"
+                    data-cursor="OPEN"
+                    className="group absolute bottom-2 right-6 w-36 -rotate-[3deg] overflow-hidden border border-white/35 bg-black/40 shadow-[0_24px_50px_-14px_rgba(0,0,0,0.55)] transition-all duration-500 hover:z-20 hover:rotate-0 hover:scale-105 hover:border-white xl:w-44"
+                  >
+                    <div className="aspect-[4/3] w-full overflow-hidden">
+                      <img
+                        src={featuredDesignPlates[3].thumbSrc || featuredDesignPlates[3].src}
+                        alt={featuredDesignPlates[3].alt}
+                        loading="lazy"
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                  </Link>
+                )}
               </div>
             </div>
           </div>
