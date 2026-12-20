@@ -1286,40 +1286,99 @@ export function UnifiedCameraHome() {
           </div>
         </section>
 
-        {/* 2. PRACTICE & BIO (Transparent above on mobile so camera stays crisp & un-hazed) */}
+        {/* 2. PRACTICE & BIO (Bold editorial portrait + manifesto + live stats, crisp un-hazed 3D camera on right) */}
         <section
           id="about-intro"
           ref={bioSecRef}
-          className="relative flex min-h-[95svh] items-center border-t-[1.5px] border-[#CCC9C4] bg-transparent px-6 py-24 sm:px-10 lg:bg-[#E2DFD9]/72 lg:px-16"
+          className="relative flex min-h-[95svh] items-center overflow-hidden border-t-[1.5px] border-[#CCC9C4] bg-transparent px-6 py-24 sm:px-10 lg:px-16"
         >
-          <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-12 lg:grid-cols-12">
-            <div className="bg-[#EFEEEB]/95 p-6 backdrop-blur-md lg:col-span-6 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
-              <span className="paren-label text-[#6B6862]">Practice &amp; Philosophy</span>
-              <h2 className="mt-4 text-[clamp(2.25rem,5.2vw,4.5rem)] font-medium leading-[0.95] tracking-[-0.03em] text-[#0A0A0A]">
-                Minindu<span className="text-[var(--accent-primary)]">.</span>
-              </h2>
-              <p className="mt-5 text-[clamp(1.125rem,1.8vw,1.5rem)] font-medium leading-[1.3] tracking-[-0.015em] text-[#0A0A0A]">
-                Designer &amp; photographer crafting brands, interfaces, and commercial shoots
-                through <span className="text-[var(--accent-primary)]">Southframe</span>.
-              </p>
-              <p className="mt-3 max-w-md text-sm leading-relaxed text-[#6B6862] sm:text-base">
-                {site.extendedBio}
-              </p>
+          {/* Giant subtle chapter watermark */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-10 right-[-1vw] select-none font-display text-[clamp(8rem,20vw,18rem)] font-semibold leading-none tracking-[-0.05em] text-[#0A0A0A]/[0.03]"
+          >
+            02
+          </span>
 
-              <div className="mt-8 flex items-center gap-5">
-                <div className="h-20 w-20 shrink-0 -rotate-[5deg] overflow-hidden bg-[#0D0D0B] shadow-[0_14px_32px_-10px_rgba(10,10,10,0.3)]">
+          <div className="relative z-10 mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
+            {/* Editorial Author Portrait Frame */}
+            <div className="max-w-[300px] lg:col-span-3 lg:max-w-none">
+              <div className="border-[1.5px] border-[#0A0A0A]/15 bg-[#FFFFFF] p-2 shadow-[0_24px_56px_-18px_rgba(10,10,10,0.22)]">
+                <div className="aspect-[4/5] w-full overflow-hidden bg-[#0D0D0B]">
                   <img
                     src={site.authorImage || MININDU_PHOTOS[3].src}
                     alt={site.name}
                     loading="lazy"
-                    className="h-full w-full object-cover object-top"
+                    className="h-full w-full object-cover object-top transition-transform duration-700 hover:scale-[1.03]"
                   />
                 </div>
-                <div className="text-xs text-[#6B6862]">
-                  <div className="font-archivo font-medium tracking-[0.08em] uppercase text-[#0A0A0A]">
-                    @minindu01
+                <div className="flex items-center justify-between gap-2 px-1 pt-2.5 pb-1 font-archivo text-[10px] font-medium tracking-[0.1em] uppercase">
+                  <span className="text-[#0A0A0A]">@minindu01</span>
+                  <span className="truncate text-[#6B6862]">Sri Lanka</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Manifesto, Discipline Tags & Live Stats */}
+            <div className="bg-[#EFEEEB]/90 p-6 backdrop-blur-sm lg:col-span-5 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+              <div className="flex items-center gap-2 font-archivo text-[11px] font-medium tracking-[0.12em] uppercase text-[#6B6862]">
+                <span className="h-1.5 w-1.5 bg-[var(--accent-primary)]" />
+                <span>Practice &amp; Philosophy</span>
+              </div>
+
+              <h2 className="mt-4 text-[clamp(2.5rem,5vw,4.5rem)] font-medium leading-[0.94] tracking-[-0.03em] text-[#0A0A0A]">
+                Minindu<span className="text-[var(--accent-primary)]">.</span>
+              </h2>
+
+              <p className="mt-4 text-[clamp(1.125rem,1.65vw,1.45rem)] font-medium leading-[1.32] tracking-[-0.015em] text-[#0A0A0A]">
+                Visual designer &amp; photographer crafting bold identities, photo manipulations, and
+                commercial shoots through{' '}
+                <span className="text-[var(--accent-primary)]">Southframe</span>.
+              </p>
+
+              <p className="mt-3 max-w-md text-sm leading-relaxed text-[#6B6862] sm:text-[15px]">
+                {site.extendedBio}
+              </p>
+
+              {/* Minimal Discipline Tags */}
+              <div className="mt-6 flex flex-wrap gap-2">
+                {['Brand Identity', 'Photo Manipulation', 'Commercial Shoots', 'Editorial'].map(
+                  (tag) => (
+                    <span
+                      key={tag}
+                      className="border border-[#0A0A0A]/15 bg-[#FFFFFF]/70 px-2.5 py-1 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#0A0A0A]"
+                    >
+                      {tag}
+                    </span>
+                  )
+                )}
+              </div>
+
+              {/* Live Dynamic Portfolio Counters */}
+              <div className="mt-8 grid grid-cols-3 gap-4 border-t-[1.5px] border-[#CCC9C4] pt-5">
+                <div>
+                  <div className="font-display text-2xl font-medium tracking-[-0.03em] text-[#0A0A0A] sm:text-3xl">
+                    {southframePhotos.length + mininduPhotos.length}
                   </div>
-                  <div className="mt-0.5">{site.location}</div>
+                  <div className="mt-0.5 font-archivo text-[9px] font-medium tracking-[0.1em] uppercase text-[#6B6862]">
+                    Archive Frames
+                  </div>
+                </div>
+                <div>
+                  <div className="font-display text-2xl font-medium tracking-[-0.03em] text-[#0A0A0A] sm:text-3xl">
+                    {designMoodboards.length}
+                  </div>
+                  <div className="mt-0.5 font-archivo text-[9px] font-medium tracking-[0.1em] uppercase text-[#6B6862]">
+                    Design Works
+                  </div>
+                </div>
+                <div>
+                  <div className="font-display text-2xl font-medium tracking-[-0.03em] text-[#0A0A0A] sm:text-3xl">
+                    {(site.clients ?? []).length}
+                  </div>
+                  <div className="mt-0.5 font-archivo text-[9px] font-medium tracking-[0.1em] uppercase text-[#6B6862]">
+                    Clients
+                  </div>
                 </div>
               </div>
             </div>
