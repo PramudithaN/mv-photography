@@ -439,6 +439,7 @@ export function UnifiedCameraHome() {
   const [progress, setProgress] = useState(0);
   const [redBlend, setRedBlend] = useState(0);
   const [heroGridOpacity, setHeroGridOpacity] = useState(1);
+  const [disassemblyPhase, setDisassemblyPhase] = useState<'solid' | 'wireframe' | 'exploded'>('solid');
   const [canvasOpacity, setCanvasOpacity] = useState(1);
   const [cameraModelOpacity, setCameraModelOpacity] = useState(1);
 
@@ -657,6 +658,7 @@ export function UnifiedCameraHome() {
       designLocalP: number;
       heroMosaicFade: number;
       cameraModelFade: number;
+      disPhase: 'solid' | 'wireframe' | 'exploded';
     } => {
       const vh = window.innerHeight || 800;
       const isMobile = window.innerWidth < 768;
@@ -691,26 +693,31 @@ export function UnifiedCameraHome() {
       })();
       const targetRedBlend = designMorph.red;
 
-      // Wireframe morph plays prominently on entry to #disassembly (light studio canvas),
-      // so the solid -> technical blueprint wireframe -> solid 11-part explode is unmistakably visible!
-      const targetDisassemblyWire = (() => {
+      // Dedicated pinned runway inside #disassembly (Gear & Tools) so BOTH transitions are 100% visible:
+      // 0.00 -> 0.16: Solid  |  0.16 -> 0.40: Solid -> Wireframe  |  0.40 -> 0.58: Hold Wireframe
+      // 0.58 -> 0.82: Wireframe -> Back to Solid (exploded)  |  0.82 -> 1.00: Solid Exploded
+      const disLocalP = (() => {
         const el = disassemblySecRef.current;
         if (!el) return 0;
         const r = el.getBoundingClientRect();
-        // Enter from below viewport bottom (r.top: 0.95*vh -> 0.25*vh) -> full 1.0 wireframe
-        const enter = smoothstep(1 - (r.top - vh * 0.22) / (vh * 0.65));
-        // Resolve back into solid as section settles into center (r.top: 0.08*vh -> -0.35*vh)
-        const settle = smoothstep((r.top + vh * 0.35) / (vh * 0.45));
-        return clamp01(Math.min(enter, settle));
+        const travel = Math.max(1, r.height - vh);
+        return clamp01(-r.top / travel);
       })();
+
+      const disWireIn = smoothstep(clamp01((disLocalP - 0.16) / 0.24));
+      const disWireOut = 1 - smoothstep(clamp01((disLocalP - 0.58) / 0.24));
+      const targetDisassemblyWire = clamp01(Math.min(disWireIn, disWireOut));
 
       const targetWireAmount = targetDisassemblyWire;
       const targetSolidAlpha = (() => {
         if (targetWireAmount > 0.01) {
-          return lerp(1, 0.08, smoothstep(clamp01(targetWireAmount * 1.15)));
+          return lerp(1, 0.04, smoothstep(clamp01(targetWireAmount * 1.15)));
         }
         return 1;
       })();
+
+      const disPhase: 'solid' | 'wireframe' | 'exploded' =
+        targetWireAmount > 0.45 ? 'wireframe' : disLocalP > 0.65 ? 'exploded' : 'solid';
 
       // Contact smoothly fades camera out so the dark contact card & footer are crisp
       const contactFade = (() => {
@@ -720,14 +727,13 @@ export function UnifiedCameraHome() {
         return smoothstep((r.top - vh * 0.18) / (vh * 0.55));
       })();
 
-      // Disassembly explodes ONLY while #disassembly is actually framed on screen
+      // Disassembly explodes smoothly across the pinned runway (peaks as wireframe resolves back to solid)
       const targetExplode = (() => {
         const el = disassemblySecRef.current;
         if (!el) return 0;
         const r = el.getBoundingClientRect();
-        const center = r.top + r.height * 0.5;
-        const t = 1 - Math.abs(center - vh * 0.5) / (r.height * 0.6 + vh * 0.35);
-        return smoothstep(clamp01(t * 1.15));
+        if (r.top >= vh || r.bottom <= 0) return 0;
+        return smoothstep(clamp01((disLocalP - 0.38) / 0.42));
       })();
 
       // Local scroll progress inside each key section for continuous live rotation
@@ -853,6 +859,7 @@ export function UnifiedCameraHome() {
         designLocalP,
         heroMosaicFade,
         cameraModelFade: designHideFade,
+        disPhase,
         pose: {
           ...out,
           redBlend: targetRedBlend,
@@ -865,7 +872,7 @@ export function UnifiedCameraHome() {
 
     let rafId = 0;
     const tick = (timeMs: number) => {
-      const { pose: tgt, pagePct, heroMosaicFade, cameraModelFade } = computeTargetPose();
+      const { pose: tgt, pagePct, heroMosaicFade, cameraModelFade, disPhase } = computeTargetPose();
       const k = prefersReduced ? 1 : 0.085;
 
       cur.px = lerp(cur.px, tgt.px, k);
@@ -960,6 +967,7 @@ export function UnifiedCameraHome() {
       setCameraModelOpacity((prev) =>
         Math.abs(prev - cameraModelFade) < 0.01 ? prev : cameraModelFade
       );
+      setDisassemblyPhase((prev) => (prev === disPhase ? prev : disPhase));
       setCanvasOpacity((prev) => (Math.abs(prev - cur.canvasOpacity) < 0.01 ? prev : cur.canvasOpacity));
 
       rafId = requestAnimationFrame(tick);
@@ -1446,67 +1454,83 @@ export function UnifiedCameraHome() {
           <SkillsetBandSection />
         </div>
 
-        {/* 6. GEAR & TOOLS (Paired with exploded 3D camera, crisp solid cards) */}
+        {/* 6. GEAR & TOOLS (Pinned runway showcasing Solid -> Wireframe -> Solid Exploded transitions) */}
         <section
           id="disassembly"
           ref={disassemblySecRef}
-          className="relative flex min-h-[108svh] flex-col justify-between border-t-[1.5px] border-[#CCC9C4] px-6 pt-24 pb-16 sm:px-10 lg:px-16"
+          className="relative h-[260vh] border-t-[1.5px] border-[#CCC9C4]"
         >
-          <div className="mx-auto flex w-full max-w-[1440px] flex-col items-start">
-            <span className="paren-label text-[var(--accent-primary)]">
-              Kit &amp; Workflow · {(site.gear ?? []).length} Categories
-            </span>
-            <h2 className="mt-3 text-[clamp(2rem,4.5vw,3.75rem)] font-medium leading-[0.95] tracking-[-0.03em] text-[#0A0A0A]">
-              Gear &amp; Tools<span className="text-[var(--accent-primary)]">.</span>
-            </h2>
-          </div>
+          <div className="sticky top-0 flex h-[100svh] flex-col justify-between overflow-hidden px-6 pt-20 pb-6 sm:px-10 sm:pt-24 sm:pb-10 lg:px-16">
+            <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-end justify-between gap-4">
+              <div className="flex flex-col items-start">
+                <span className="paren-label text-[var(--accent-primary)]">
+                  Kit &amp; Workflow · {(site.gear ?? []).length} Categories
+                </span>
+                <h2 className="mt-2 text-[clamp(1.75rem,4.5vw,3.75rem)] font-medium leading-[0.95] tracking-[-0.03em] text-[#0A0A0A] sm:mt-3">
+                  Gear &amp; Tools<span className="text-[var(--accent-primary)]">.</span>
+                </h2>
+              </div>
 
-          <div className="relative z-10 mx-auto mt-auto grid w-full max-w-[1440px] grid-cols-2 gap-3 pt-56 sm:gap-4 sm:pt-60 lg:grid-cols-4 lg:pt-72">
-            {(site.gear ?? []).map((gear) => {
-              const isActive = activeLayer === gear.cameraPart;
-              return (
-                <button
-                  key={gear.id}
-                  type="button"
-                  onMouseEnter={() => setActiveLayer(gear.cameraPart)}
-                  onMouseLeave={() => setActiveLayer(null)}
-                  onClick={() => handleNavigate(gear.linkTo)}
-                  data-cursor="OPEN"
-                  className="group flex flex-col justify-between border-[1.5px] p-3.5 text-left shadow-[0_8px_24px_-16px_rgba(10,10,10,0.28)] transition-colors duration-200 active:scale-[0.985] sm:p-5"
-                  style={{
-                    backgroundColor: isActive ? '#FFFFFF' : '#EFEEEB',
-                    borderColor: isActive ? 'var(--accent-primary)' : '#CCC9C4',
-                  }}
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate font-archivo text-[9px] font-medium tracking-[0.1em] uppercase text-[var(--accent-primary)] sm:text-[10px]">
-                        {gear.code}
-                      </span>
-                      <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#6B6862] transition-colors group-hover:text-[var(--accent-primary)]" />
+              {/* Subtle Live Transition Phase Indicator */}
+              <div className="inline-flex items-center gap-2 border border-[#CCC9C4] bg-[#EFEEEB]/90 px-3 py-1.5 font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-[#0A0A0A] backdrop-blur-sm">
+                <span className="h-1.5 w-1.5 bg-[var(--accent-primary)]" />
+                <span>
+                  {disassemblyPhase === 'solid'
+                    ? '01 · Solid Assembly'
+                    : disassemblyPhase === 'wireframe'
+                      ? '02 · Blueprint Wireframe'
+                      : '03 · Exploded View'}
+                </span>
+              </div>
+            </div>
+
+            <div className="relative z-10 mx-auto mt-auto grid w-full max-w-[1440px] grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
+              {(site.gear ?? []).map((gear) => {
+                const isActive = activeLayer === gear.cameraPart;
+                return (
+                  <button
+                    key={gear.id}
+                    type="button"
+                    onMouseEnter={() => setActiveLayer(gear.cameraPart)}
+                    onMouseLeave={() => setActiveLayer(null)}
+                    onClick={() => handleNavigate(gear.linkTo)}
+                    data-cursor="OPEN"
+                    className="group flex flex-col justify-between border-[1.5px] p-3 text-left shadow-[0_8px_24px_-16px_rgba(10,10,10,0.28)] transition-colors duration-200 active:scale-[0.985] sm:p-4 lg:p-5"
+                    style={{
+                      backgroundColor: isActive ? '#FFFFFF' : '#EFEEEB',
+                      borderColor: isActive ? 'var(--accent-primary)' : '#CCC9C4',
+                    }}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate font-archivo text-[9px] font-medium tracking-[0.1em] uppercase text-[var(--accent-primary)] sm:text-[10px]">
+                          {gear.code}
+                        </span>
+                        <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#6B6862] transition-colors group-hover:text-[var(--accent-primary)]" />
+                      </div>
+                      <div className="mt-1.5 font-sans text-xs font-medium leading-tight text-[#0A0A0A] sm:mt-2 sm:text-base">
+                        {gear.title}
+                      </div>
+                      <div className="mt-1 hidden text-xs leading-relaxed text-[#6B6862] lg:block">
+                        {gear.subtitle}
+                      </div>
+                      {gear.items.length > 0 && (
+                        <ul className="mt-2 hidden space-y-0.5 border-t border-[#CCC9C4]/70 pt-2 text-[11px] leading-snug text-[#0A0A0A]/85 sm:block">
+                          {gear.items.slice(0, 3).map((entry, idx) => (
+                            <li key={`${gear.id}-item-${idx}`} className="truncate">
+                              {entry}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
-                    <div className="mt-2 font-sans text-sm font-medium leading-tight text-[#0A0A0A] sm:text-base">
-                      {gear.title}
+                    <div className="mt-2.5 border-t border-[#CCC9C4] pt-2 font-archivo text-[9px] font-medium tracking-[0.08em] uppercase text-[#0A0A0A] transition-colors group-hover:text-[var(--accent-primary)] sm:mt-3 sm:pt-2.5 sm:text-[10px]">
+                      {gear.linkLabel}
                     </div>
-                    <div className="mt-1 hidden text-xs leading-relaxed text-[#6B6862] sm:block">
-                      {gear.subtitle}
-                    </div>
-                    {gear.items.length > 0 && (
-                      <ul className="mt-2.5 space-y-1 border-t border-[#CCC9C4]/70 pt-2.5 text-[11px] leading-snug text-[#0A0A0A]/85 sm:text-xs">
-                        {gear.items.map((entry, idx) => (
-                          <li key={`${gear.id}-item-${idx}`} className="truncate">
-                            {entry}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                  <div className="mt-3 border-t border-[#CCC9C4] pt-2.5 font-archivo text-[9px] font-medium tracking-[0.08em] uppercase text-[#0A0A0A] transition-colors group-hover:text-[var(--accent-primary)] sm:text-[10px]">
-                    {gear.linkLabel}
-                  </div>
-                </button>
-              );
-            })}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </section>
 
