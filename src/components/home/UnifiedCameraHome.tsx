@@ -1301,97 +1301,104 @@ export function UnifiedCameraHome() {
           </div>
         </section>
 
-        {/* 2. PRACTICE & BIO (Bold editorial portrait + manifesto + live stats, crisp un-hazed 3D camera on right) */}
+        {/* 2. PRACTICE & BIO (Powerful high-contrast editorial magazine spread, zero camera overlap) */}
         <section
           id="about-intro"
           ref={bioSecRef}
-          className="relative flex min-h-[95svh] items-center overflow-hidden border-t-[1.5px] border-[#CCC9C4] bg-transparent px-6 py-24 sm:px-10 lg:px-16"
+          data-cursor-invert="true"
+          className="relative z-10 overflow-hidden border-t-[1.5px] border-[#0A0A0A] bg-[#0A0A0A] text-white"
         >
-          {/* Giant subtle chapter watermark */}
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-10 right-[-1vw] select-none font-display text-[clamp(8rem,20vw,18rem)] font-semibold leading-none tracking-[-0.05em] text-[#0A0A0A]/[0.03]"
-          >
-            02
-          </span>
-
-          <div className="relative z-10 mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
-            {/* Editorial Author Portrait Frame */}
-            <div className="max-w-[300px] lg:col-span-3 lg:max-w-none">
-              <div className="border-[1.5px] border-[#0A0A0A]/15 bg-[#FFFFFF] p-2 shadow-[0_24px_56px_-18px_rgba(10,10,10,0.22)]">
-                <div className="aspect-[4/5] w-full overflow-hidden bg-[#0D0D0B]">
-                  <img
-                    src={site.authorImage || MININDU_PHOTOS[3].src}
-                    alt={site.name}
-                    loading="lazy"
-                    className="h-full w-full object-cover object-top transition-transform duration-700 hover:scale-[1.03]"
-                  />
+          <div className="mx-auto grid w-full max-w-[1600px] grid-cols-1 lg:grid-cols-12">
+            {/* Left: Edge-to-Edge Full-Bleed Portrait (zero Polaroid box, zero overlap on mobile) */}
+            <div className="group relative aspect-[4/5] w-full overflow-hidden bg-[#141414] sm:aspect-[16/10] lg:col-span-5 lg:aspect-auto lg:min-h-[86svh]">
+              <img
+                src={site.authorImage || MININDU_PHOTOS[3].src}
+                alt={site.name}
+                loading="lazy"
+                className="h-full w-full object-cover object-top grayscale-[35%] transition-all duration-700 ease-out group-hover:scale-[1.03] group-hover:grayscale-0"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
+              <div className="absolute bottom-6 left-6 right-6 flex items-end justify-between gap-4 sm:bottom-8 sm:left-8 sm:right-8">
+                <div>
+                  <span className="inline-block bg-[#D12424] px-2 py-0.5 font-archivo text-[9px] font-medium tracking-[0.14em] uppercase text-white">
+                    Founder · Southframe
+                  </span>
+                  <div className="mt-2 font-display text-2xl font-medium leading-none tracking-[-0.03em] text-white sm:text-3xl">
+                    {site.name}
+                  </div>
                 </div>
-                <div className="flex items-center justify-between gap-2 px-1 pt-2.5 pb-1 font-archivo text-[10px] font-medium tracking-[0.1em] uppercase">
-                  <span className="text-[#0A0A0A]">@minindu01</span>
-                  <span className="truncate text-[#6B6862]">Sri Lanka</span>
-                </div>
+                <span className="font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-white/75">
+                  @minindu01
+                </span>
               </div>
             </div>
 
-            {/* Manifesto, Discipline Tags & Live Stats */}
-            <div className="bg-[#EFEEEB]/90 p-6 backdrop-blur-sm lg:col-span-5 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
-              <div className="flex items-center gap-2 font-archivo text-[11px] font-medium tracking-[0.12em] uppercase text-[#6B6862]">
-                <span className="h-1.5 w-1.5 bg-[var(--accent-primary)]" />
-                <span>Practice &amp; Philosophy</span>
-              </div>
+            {/* Right: Commanding Dark Typographic Manifesto, Index & Live Stats */}
+            <div className="flex flex-col justify-between px-6 py-16 sm:px-10 sm:py-20 lg:col-span-7 lg:px-16 lg:py-24">
+              <div>
+                <div className="flex items-center justify-between border-b border-white/15 pb-5">
+                  <span className="inline-flex items-center gap-2 font-archivo text-[11px] font-medium tracking-[0.12em] uppercase text-[#ff6b6b]">
+                    <span className="h-1.5 w-1.5 bg-[#D12424]" />
+                    02 · Practice &amp; Philosophy
+                  </span>
+                  <span className="hidden font-archivo text-[10px] tracking-[0.12em] uppercase text-white/50 sm:inline">
+                    {site.location}
+                  </span>
+                </div>
 
-              <h2 className="mt-4 text-[clamp(2.5rem,5vw,4.5rem)] font-medium leading-[0.94] tracking-[-0.03em] text-[#0A0A0A]">
-                Minindu<span className="text-[var(--accent-primary)]">.</span>
-              </h2>
+                <h2 className="mt-8 text-[clamp(2.25rem,5vw,4.75rem)] font-medium leading-[0.94] tracking-[-0.035em] text-white lg:mt-10">
+                  Obsessed with light, mood &amp;{' '}
+                  <span className="text-[#D12424]">visual impact.</span>
+                </h2>
 
-              <p className="mt-4 text-[clamp(1.125rem,1.65vw,1.45rem)] font-medium leading-[1.32] tracking-[-0.015em] text-[#0A0A0A]">
-                Visual designer &amp; photographer crafting bold identities, photo manipulations, and
-                commercial shoots through{' '}
-                <span className="text-[var(--accent-primary)]">Southframe</span>.
-              </p>
+                <p className="mt-6 max-w-xl text-sm leading-relaxed text-white/70 sm:text-base lg:text-lg">
+                  {site.extendedBio}
+                </p>
 
-              <p className="mt-3 max-w-md text-sm leading-relaxed text-[#6B6862] sm:text-[15px]">
-                {site.extendedBio}
-              </p>
-
-              {/* Minimal Discipline Tags */}
-              <div className="mt-6 flex flex-wrap gap-2">
-                {['Brand Identity', 'Photo Manipulation', 'Commercial Shoots', 'Editorial'].map(
-                  (tag) => (
-                    <span
-                      key={tag}
-                      className="border border-[#0A0A0A]/15 bg-[#FFFFFF]/70 px-2.5 py-1 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#0A0A0A]"
+                {/* Numbered Studio Discipline Index (no generic pill badges) */}
+                <div className="mt-10 grid grid-cols-1 gap-0 border-t border-white/15 sm:grid-cols-2">
+                  {[
+                    { num: '01', label: 'Brand Identity' },
+                    { num: '02', label: 'Photo Manipulation' },
+                    { num: '03', label: 'Commercial Shoots' },
+                    { num: '04', label: 'Editorial Direction' },
+                  ].map((item) => (
+                    <div
+                      key={item.num}
+                      className="flex items-center gap-4 border-b border-white/15 py-4 pr-4"
                     >
-                      {tag}
-                    </span>
-                  )
-                )}
+                      <span className="font-mono text-[11px] text-[#ff6b6b]">{item.num}</span>
+                      <span className="text-sm font-medium tracking-[-0.01em] text-white sm:text-base">
+                        {item.label}
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </div>
 
-              {/* Live Dynamic Portfolio Counters */}
-              <div className="mt-8 grid grid-cols-3 gap-4 border-t-[1.5px] border-[#CCC9C4] pt-5">
+              {/* Bold Live Portfolio Counters */}
+              <div className="mt-12 grid grid-cols-3 gap-6 border-t border-white/15 pt-8">
                 <div>
-                  <div className="font-display text-2xl font-medium tracking-[-0.03em] text-[#0A0A0A] sm:text-3xl">
+                  <div className="font-display text-3xl font-medium leading-none tracking-[-0.04em] text-white sm:text-5xl">
                     {southframePhotos.length + mininduPhotos.length}
                   </div>
-                  <div className="mt-0.5 font-archivo text-[9px] font-medium tracking-[0.1em] uppercase text-[#6B6862]">
+                  <div className="mt-2 font-archivo text-[9px] font-medium tracking-[0.12em] uppercase text-white/55 sm:text-[10px]">
                     Archive Frames
                   </div>
                 </div>
                 <div>
-                  <div className="font-display text-2xl font-medium tracking-[-0.03em] text-[#0A0A0A] sm:text-3xl">
+                  <div className="font-display text-3xl font-medium leading-none tracking-[-0.04em] text-white sm:text-5xl">
                     {designMoodboards.length}
                   </div>
-                  <div className="mt-0.5 font-archivo text-[9px] font-medium tracking-[0.1em] uppercase text-[#6B6862]">
+                  <div className="mt-2 font-archivo text-[9px] font-medium tracking-[0.12em] uppercase text-white/55 sm:text-[10px]">
                     Design Works
                   </div>
                 </div>
                 <div>
-                  <div className="font-display text-2xl font-medium tracking-[-0.03em] text-[#0A0A0A] sm:text-3xl">
+                  <div className="font-display text-3xl font-medium leading-none tracking-[-0.04em] text-white sm:text-5xl">
                     {(site.clients ?? []).length}
                   </div>
-                  <div className="mt-0.5 font-archivo text-[9px] font-medium tracking-[0.1em] uppercase text-[#6B6862]">
+                  <div className="mt-2 font-archivo text-[9px] font-medium tracking-[0.12em] uppercase text-white/55 sm:text-[10px]">
                     Clients
                   </div>
                 </div>
