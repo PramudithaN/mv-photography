@@ -20,6 +20,7 @@ create table if not exists public.site_settings (
   extended_bio text not null,
   author_image text default '',
   socials jsonb not null default '[]'::jsonb,
+  clients jsonb not null default '[]'::jsonb,
   updated_at timestamptz not null default now()
 );
 

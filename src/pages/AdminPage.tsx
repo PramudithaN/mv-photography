@@ -13,7 +13,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { usePortfolio, type SocialLinkItem } from '../context/PortfolioContext';
+import { usePortfolio, type ClientItem, type SocialLinkItem } from '../context/PortfolioContext';
 import {
   blobToDataUrl,
   buildStoragePaths,
@@ -125,6 +125,12 @@ export function AdminPage() {
     label: '',
     handle: '',
     href: '',
+  });
+  const [newClient, setNewClient] = useState<ClientItem>({
+    id: '',
+    name: '',
+    sector: '',
+    logo: '',
   });
 
   // Photography state
@@ -241,6 +247,48 @@ export function AdminPage() {
     setSiteDraft({ ...siteDraft, socials: nextSocials });
     cms.updateSite({ socials: nextSocials });
     showToast('Social link removed.');
+  };
+
+  const handleClientLogoUpload = async (file: File) => {
+    try {
+      let logoUrl: string;
+      if (supabase) {
+        const result = await optimizeImagePair(file);
+        logoUrl = await uploadMediaBlob(
+          `site/client-${Date.now()}.webp`,
+          result.thumb.blob,
+          result.thumb.blob.type || 'image/webp'
+        );
+      } else {
+        logoUrl = await compressImageFile(file, 480, 0.85);
+      }
+      setNewClient((prev) => ({ ...prev, logo: logoUrl }));
+      showToast('Client logo ready. Click Add Client to save.');
+    } catch {
+      showToast('Could not upload client logo.');
+    }
+  };
+
+  const handleAddClient = () => {
+    if (!newClient.name.trim()) return;
+    const item: ClientItem = {
+      id: newClient.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || `client-${Date.now()}`,
+      name: newClient.name.trim(),
+      sector: newClient.sector.trim(),
+      ...(newClient.logo ? { logo: newClient.logo } : {}),
+    };
+    const nextClients = [...(siteDraft.clients ?? []), item];
+    setSiteDraft({ ...siteDraft, clients: nextClients });
+    cms.updateSite({ clients: nextClients });
+    setNewClient({ id: '', name: '', sector: '', logo: '' });
+    showToast('Client added.');
+  };
+
+  const handleDeleteClient = (index: number) => {
+    const nextClients = (siteDraft.clients ?? []).filter((_, i) => i !== index);
+    setSiteDraft({ ...siteDraft, clients: nextClients });
+    cms.updateSite({ clients: nextClients });
+    showToast('Client removed.');
   };
 
   const runPhotoQueue = async (queueItems: UploadQueueItem[]) => {
@@ -895,6 +943,125 @@ export function AdminPage() {
                   <Plus className="h-4 w-4" />
                   <span>Add Social Link</span>
                 </button>
+              </div>
+            </div>
+
+            {/* Trusted Clients & Collaborators Manager */}
+            <div className="space-y-6 border-[1.5px] border-[#CCC9C4] bg-[#FFFFFF] p-6 sm:p-8 lg:col-span-12">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-medium tracking-[-0.015em]">
+                    Trusted Clients &amp; Collaborators
+                  </h2>
+                  <p className="mt-1 text-xs text-[#6B6862]">
+                    Shown below the Visual Archive on the home page. Upload an optional logo or leave
+                    blank for a clean typographic wordmark.
+                  </p>
+                </div>
+                <span className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                  {(siteDraft.clients ?? []).length} Clients
+                </span>
+              </div>
+
+              {(siteDraft.clients ?? []).length > 0 && (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {(siteDraft.clients ?? []).map((client, idx) => (
+                    <div
+                      key={`${client.id}-${idx}`}
+                      className="flex items-center justify-between gap-3 border border-[#CCC9C4] bg-[#EFEEEB]/40 p-3.5"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        {client.logo ? (
+                          <img
+                            src={client.logo}
+                            alt={client.name}
+                            className="h-8 w-12 shrink-0 object-contain grayscale"
+                          />
+                        ) : null}
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-medium text-[#0A0A0A]">
+                            {client.name}
+                          </div>
+                          {client.sector && (
+                            <div className="truncate font-archivo text-[10px] uppercase text-[#6B6862]">
+                              {client.sector}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          requestConfirm({
+                            title: `Remove ${client.name}?`,
+                            message: `Remove "${client.name}" from the Trusted Clients strip?`,
+                            confirmLabel: 'Remove Client',
+                            onConfirm: () => handleDeleteClient(idx),
+                          })
+                        }
+                        aria-label={`Remove ${client.name}`}
+                        className="shrink-0 p-2 text-[#6B6862] transition-colors hover:text-[var(--accent-primary)]"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-3 border-t border-[#CCC9C4] pt-5 sm:grid-cols-12 sm:items-end">
+                <div className="sm:col-span-4">
+                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                    Client / Brand Name
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Cinnamon Grand"
+                    value={newClient.name}
+                    onChange={(e) => setNewClient({ ...newClient, name: e.target.value })}
+                    className="mt-1 w-full border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                  />
+                </div>
+                <div className="sm:col-span-3">
+                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                    Sector (optional)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Hospitality"
+                    value={newClient.sector}
+                    onChange={(e) => setNewClient({ ...newClient, sector: e.target.value })}
+                    className="mt-1 w-full border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                  />
+                </div>
+                <div className="sm:col-span-3">
+                  <label className="inline-flex h-[38px] w-full cursor-pointer items-center justify-center gap-2 border border-dashed border-[#B8B5B0] bg-[#EFEEEB]/50 px-3 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#0A0A0A] transition-colors hover:border-[#0A0A0A]">
+                    <Upload className="h-3.5 w-3.5" />
+                    <span className="truncate">
+                      {newClient.logo ? 'Logo Added' : 'Upload Logo (optional)'}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) void handleClientLogoUpload(file);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                </div>
+                <div className="sm:col-span-2">
+                  <button
+                    type="button"
+                    onClick={handleAddClient}
+                    className="btn-pamidor-dark h-[38px] w-full !py-0 !text-xs"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Add</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>

@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { usePortfolio } from '../../context/PortfolioContext';
-import { CLIENTS } from '../../data/clients';
 
 interface MarqueeTile {
   id: string;
@@ -27,7 +26,8 @@ interface ShowcaseCard {
 }
 
 export function SelectedProjectsSection() {
-  const { southframePhotos, mininduPhotos, designMoodboards, designProjects } = usePortfolio();
+  const { site, southframePhotos, mininduPhotos, designMoodboards, designProjects } = usePortfolio();
+  const clients = site.clients ?? [];
 
   // Row 1: Live photography interleaved (Southframe + Minindu Personal)
   const photoRow = useMemo<MarqueeTile[]>(() => {
@@ -318,18 +318,19 @@ export function SelectedProjectsSection() {
         </div>
 
         {/* Clients & Collaborators Strip */}
+        {clients.length > 0 && (
         <div className="mt-20 border-t-[1.5px] border-[#CCC9C4] pt-10 lg:mt-24">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <span className="paren-label text-[#6B6862]">
               Trusted By · Clients &amp; Collaborators
             </span>
             <span className="font-archivo text-[10px] tracking-[0.1em] uppercase text-[#6B6862]">
-              Selected Partnerships
+              {clients.length} Selected {clients.length === 1 ? 'Partnership' : 'Partnerships'}
             </span>
           </div>
 
           <div className="mt-8 grid grid-cols-2 gap-x-8 gap-y-6 sm:grid-cols-3 lg:grid-cols-6">
-            {CLIENTS.map((client) => (
+            {clients.map((client) => (
               <div
                 key={client.id}
                 className="group flex flex-col justify-center border-l border-[#CCC9C4] pl-4 transition-colors hover:border-[#0A0A0A]"
@@ -348,13 +349,16 @@ export function SelectedProjectsSection() {
                     {client.name}
                   </span>
                 )}
-                <span className="mt-0.5 font-archivo text-[9px] font-medium tracking-[0.1em] uppercase text-[#6B6862]/80">
-                  {client.sector}
-                </span>
+                {client.sector && (
+                  <span className="mt-0.5 font-archivo text-[9px] font-medium tracking-[0.1em] uppercase text-[#6B6862]/80">
+                    {client.sector}
+                  </span>
+                )}
               </div>
             ))}
           </div>
         </div>
+        )}
       </div>
     </section>
   );

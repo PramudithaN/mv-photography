@@ -4,6 +4,7 @@ import { SOUTHFRAME_PHOTOS } from '../data/southframe';
 import { MININDU_PHOTOS } from '../data/minindu';
 import { DESIGN_MOODBOARD_ITEMS, type MoodboardItem } from '../data/designMoodboards';
 import { DESIGN_PROJECTS } from '../data/design';
+import { CLIENTS, type ClientItem } from '../data/clients';
 import { createUuid, isSupabaseConfigured, isUuid, supabase } from '../lib/supabase';
 import type { DesignProject, PhotoItem, PhotographyDivision } from '../types/portfolio';
 
@@ -13,6 +14,8 @@ export interface SocialLinkItem {
   handle: string;
   href: string;
 }
+
+export type { ClientItem };
 
 export interface SiteSettings {
   brandWordmark: string;
@@ -29,6 +32,7 @@ export interface SiteSettings {
   extendedBio: string;
   authorImage: string;
   socials: SocialLinkItem[];
+  clients: ClientItem[];
 }
 
 export interface PhotoAlbum {
@@ -85,6 +89,7 @@ const DEFAULT_DATA: PortfolioStoreData = {
     extendedBio: SITE_INFO.extendedBio,
     authorImage: MININDU_PHOTOS[3]?.src || '',
     socials: SITE_INFO.socials,
+    clients: CLIENTS,
   },
   albums: [
     {
@@ -153,6 +158,7 @@ function mapSiteToDb(site: SiteSettings) {
     extended_bio: site.extendedBio,
     author_image: site.authorImage || '',
     socials: site.socials,
+    clients: site.clients,
     updated_at: new Date().toISOString(),
   };
 }
@@ -176,6 +182,12 @@ function mapSiteFromDb(row: Record<string, unknown>, fallback: SiteSettings): Si
         ? row.author_image
         : fallback.authorImage,
     socials: Array.isArray(row.socials) ? (row.socials as SocialLinkItem[]) : fallback.socials,
+    clients:
+      Array.isArray(row.clients) && row.clients.length > 0
+        ? (row.clients as ClientItem[])
+        : Array.isArray(row.clients)
+          ? []
+          : fallback.clients,
   };
 }
 
