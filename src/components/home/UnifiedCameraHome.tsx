@@ -1346,7 +1346,7 @@ export function UnifiedCameraHome() {
               <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between gap-4 sm:bottom-7 sm:left-7 sm:right-7">
                 <div>
                   <span className="inline-block bg-[#D12424] px-2 py-0.5 font-archivo text-[9px] font-medium tracking-[0.14em] uppercase text-white">
-                    Founder · Southframe
+                    Founder · Southframes
                   </span>
                   <div className="mt-2 font-display text-2xl font-medium leading-none tracking-[-0.03em] text-white sm:text-3xl">
                     {site.name}

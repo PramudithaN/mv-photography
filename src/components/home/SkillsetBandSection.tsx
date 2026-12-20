@@ -39,25 +39,7 @@ export function SkillsetBandSection() {
   const skillRows = useMemo<SkillRow[]>(() => {
     const rows: Omit<SkillRow, 'rotation' | 'offsetClass'>[] = [];
 
-    // 1. Brand Identity & Logos
-    const logoItems = designMoodboards.filter((m) => m.category === 'logos');
-    const brandProjects = designProjects.filter((p) => p.category === 'Brand Identity');
-    const brandImage = logoItems[0]?.thumbSrc || logoItems[0]?.src || brandProjects[0]?.coverImage;
-    if (brandImage) {
-      const total = logoItems.length + brandProjects.length;
-      rows.push({
-        id: 'brand-identity',
-        name: 'Brand & Identity',
-        description:
-          'Wordmarks, monograms, packaging systems, and cohesive visual rules built for print and screen.',
-        image: brandImage,
-        alt: logoItems[0]?.alt || brandProjects[0]?.title || 'Brand identity design',
-        to: '/design',
-        countLabel: `${total} ${total === 1 ? 'Work' : 'Works'}`,
-      });
-    }
-
-    // 2. Posters, Flyers & Photo Manipulation
+    // 1. Posters, Flyers & Photo Manipulation
     const flyerAndManipItems = designMoodboards.filter(
       (m) => m.category === 'flyers' || m.category === 'manipulations'
     );
@@ -93,18 +75,18 @@ export function SkillsetBandSection() {
       });
     }
 
-    // 4. Southframe Commercial Photography
+    // 3. Southframes Commercial Photography
     if (southframePhotos.length > 0) {
       const lead = southframePhotos[0];
       rows.push({
         id: 'southframe-studio',
-        name: site.studioName || 'Southframe Studio',
+        name: site.studioName || 'Southframes Studio',
         description: summarizeCategories(
           southframePhotos,
           'Commercial campaigns, architectural spaces, and live event coverage directed for modern brands.'
         ),
         image: lead.thumbSrc || lead.src,
-        alt: lead.alt || 'Southframe commercial studio photography',
+        alt: lead.alt || 'Southframes commercial studio photography',
         to: '/photography/southframe',
         countLabel: `${southframePhotos.length} ${southframePhotos.length === 1 ? 'Frame' : 'Frames'}`,
       });

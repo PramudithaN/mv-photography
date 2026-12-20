@@ -7,12 +7,12 @@ export const CAMERA_PARTS: CameraPartSpec[] = [
     name: 'Front Aspherical Glass & Hood',
     subtitle: '50mm f/1.4 · Commercial Precision',
     craftLink: {
-      label: 'Explore Southframe',
-      discipline: 'Southframe Studio',
+      label: 'Explore Southframes',
+      discipline: 'Southframes Studio',
       to: '/photography/southframe',
     },
     description:
-      'Engineered optical clarity and directional light control: the foundation of Southframe commercial, architectural, and event campaigns.',
+      'Engineered optical clarity and directional light control: the foundation of Southframes commercial, architectural, and event campaigns.',
     calloutAnchor: { x: 235, y: 610 },
     calloutBox: { x: 4, y: 540, align: 'left' },
   },

@@ -64,13 +64,13 @@ export function Footer() {
                 to="/photography/southframe"
                 className="transition-colors hover:text-[var(--accent-primary)]"
               >
-                Southframe
+                Southframes
               </Link>
               <Link
                 to="/photography/minindu"
                 className="transition-colors hover:text-[var(--accent-primary)]"
               >
-                Photography
+                Minindu Vithanage Photography
               </Link>
             </div>
           </div>

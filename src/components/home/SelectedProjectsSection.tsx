@@ -41,7 +41,7 @@ export function SelectedProjectsSection() {
           src: sf.thumbSrc || sf.src,
           alt: sf.alt,
           title: sf.title,
-          tag: 'Southframe',
+          tag: 'Southframes',
           to: '/photography/southframe',
           aspectClass: i % 2 === 0 ? 'aspect-[4/3]' : 'aspect-[4/5]',
         });
@@ -104,7 +104,7 @@ export function SelectedProjectsSection() {
         ? [
             {
               id: 'southframe-studio',
-              title: 'Southframe Studio',
+              title: 'Southframes Studio',
               category: 'Commercial & Events',
               year: sfLead.exif.year || '2026',
               client: 'Hospitality & Brands',
@@ -310,9 +310,9 @@ export function SelectedProjectsSection() {
           <Link
             to="/photography/southframe"
             className="btn-pamidor-outline"
-            data-cursor="SOUTHFRAME"
+            data-cursor="SOUTHFRAMES"
           >
-            <span>Southframe Studio</span>
+            <span>Southframes Studio</span>
             <ArrowRight className="pamidor-arrow h-4 w-4" />
           </Link>
         </div>

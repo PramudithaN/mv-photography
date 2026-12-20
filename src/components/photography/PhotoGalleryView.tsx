@@ -173,7 +173,7 @@ export function PhotoGalleryView({
                 className="text-5xl font-bold leading-[0.94] tracking-[-0.03em] text-[var(--text-primary)] sm:text-7xl"
                 style={{ fontFamily: 'var(--font-editorial-bold)' }}
               >
-                Southframe
+                Southframes
                 <span className="block">Studio</span>
               </h1>
               <span
@@ -486,7 +486,7 @@ export function PhotoGalleryView({
           <div className="pt-8 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
             {isSouthframe ? (
               <>
-                Commercial Studio · <span className="text-[var(--text-primary)]">Southframe</span>
+                Commercial Studio · <span className="text-[var(--text-primary)]">Southframes</span>
               </>
             ) : (
               <>

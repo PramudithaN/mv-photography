@@ -6,9 +6,9 @@ export const SITE_INFO = {
   location: 'Galle & Colombo, Sri Lanka · Available Worldwide',
   email: 'minindusathsara111@gmail.com',
   phone: '+94 76 369 1002',
-  studioName: 'Southframe',
+  studioName: 'Southframes',
   personalPhotoName: 'Minindu Vithanage Photography',
-  bio: 'Working at the intersection of visual design and optical storytelling, Minindu Vithanage crafts brand systems, digital interfaces, commercial campaigns through Southframe, and quiet personal studies under Minindu Vithanage Photography.',
+  bio: 'Working at the intersection of visual design and optical storytelling, Minindu Vithanage crafts brand systems, digital interfaces, commercial campaigns through Southframes, and quiet personal studies under Minindu Vithanage Photography.',
   extendedBio:
     'Measured light, negative space, and sharp structure across every screen and print.',
   socials: [
@@ -26,7 +26,7 @@ export const SITE_INFO = {
     },
     {
       index: '02',
-      title: 'Southframe Studio',
+      title: 'Southframes Studio',
       items: ['Commercial Campaigns', 'Architectural & Hospitality', 'Keynote & Gala Events', 'Luxury Product Photography'],
     },
     {

@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowRight,
   Check,
+  GripVertical,
   ImagePlus,
   LogOut,
   Pencil,
@@ -132,6 +133,8 @@ export function AdminPage() {
     handle: '',
     href: '',
   });
+  const [dragSocialIdx, setDragSocialIdx] = useState<number | null>(null);
+  const [dragOverSocialIdx, setDragOverSocialIdx] = useState<number | null>(null);
   const [newClient, setNewClient] = useState<ClientItem>({
     id: '',
     name: '',
@@ -268,6 +271,17 @@ export function AdminPage() {
     setSiteDraft({ ...siteDraft, socials: nextSocials });
     cms.updateSite({ socials: nextSocials });
     showToast('Social link removed.');
+  };
+
+  const handleReorderSocial = (fromIndex: number, toIndex: number) => {
+    if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) return;
+    const nextSocials = [...siteDraft.socials];
+    const [moved] = nextSocials.splice(fromIndex, 1);
+    if (!moved) return;
+    nextSocials.splice(toIndex, 0, moved);
+    setSiteDraft({ ...siteDraft, socials: nextSocials });
+    cms.updateSite({ socials: nextSocials });
+    showToast('Social link order updated.');
   };
 
   const handleClientLogoUpload = async (file: File) => {
@@ -458,7 +472,7 @@ export function AdminPage() {
             thumbSrc: thumbUrl,
             alt: cleanTitle,
             aspect: result.aspect,
-            description: `Uploaded via Admin CMS to ${photoDivision === 'southframe' ? 'Southframe' : 'Personal Archive'}.`,
+            description: `Uploaded via Admin CMS to ${photoDivision === 'southframe' ? 'Southframes' : 'Personal Archive'}.`,
             exif: {
               camera: result.exif.camera || photoExifCamera || 'Unknown Camera',
               lens: result.exif.lens || photoExifLens || 'Unknown Lens',
@@ -1003,36 +1017,77 @@ export function AdminPage() {
               </button>
             </form>
 
-            {/* Social Media Links Manager */}
+            {/* Social Media Links Manager (Draggable reorder) */}
             <div className="space-y-6 border-[1.5px] border-[#CCC9C4] bg-[#FFFFFF] p-6 sm:p-8 lg:col-span-5">
-              <h2 className="text-xl font-medium tracking-[-0.015em]">Social Media Links</h2>
+              <div className="flex items-end justify-between gap-2">
+                <h2 className="text-xl font-medium tracking-[-0.015em]">Social Media Links</h2>
+                <span className="font-archivo text-[10px] tracking-[0.08em] uppercase text-[#6B6862]">
+                  Drag to reorder
+                </span>
+              </div>
 
               <div className="divide-y divide-[#CCC9C4] border-y border-[#CCC9C4]">
-                {siteDraft.socials.map((soc, idx) => (
-                  <div key={`${soc.id}-${idx}`} className="flex items-center justify-between gap-3 py-3">
-                    <div className="min-w-0">
-                      <div className="font-archivo text-xs font-medium uppercase tracking-[0.06em]">
-                        {soc.label}
-                      </div>
-                      <div className="truncate text-xs text-[#6B6862]">{soc.href}</div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        requestConfirm({
-                          title: `Remove ${soc.label}?`,
-                          message: `Remove "${soc.handle}" from your portfolio socials and contact section?`,
-                          confirmLabel: 'Remove Link',
-                          onConfirm: () => handleDeleteSocial(idx),
-                        })
-                      }
-                      aria-label={`Remove ${soc.label}`}
-                      className="p-2 text-[#6B6862] transition-colors hover:text-[var(--accent-primary)]"
+                {siteDraft.socials.map((soc, idx) => {
+                  const isDragged = dragSocialIdx === idx;
+                  const isDropTarget = dragOverSocialIdx === idx && dragSocialIdx !== idx;
+                  return (
+                    <div
+                      key={`${soc.id}-${idx}`}
+                      draggable
+                      onDragStart={(e) => {
+                        setDragSocialIdx(idx);
+                        e.dataTransfer.effectAllowed = 'move';
+                      }}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = 'move';
+                        if (dragOverSocialIdx !== idx) setDragOverSocialIdx(idx);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        if (dragSocialIdx !== null) {
+                          handleReorderSocial(dragSocialIdx, idx);
+                        }
+                        setDragSocialIdx(null);
+                        setDragOverSocialIdx(null);
+                      }}
+                      onDragEnd={() => {
+                        setDragSocialIdx(null);
+                        setDragOverSocialIdx(null);
+                      }}
+                      className={`flex cursor-grab items-center justify-between gap-3 py-3 transition-colors active:cursor-grabbing ${
+                        isDragged ? 'opacity-45' : ''
+                      } ${
+                        isDropTarget ? 'bg-[var(--accent-tint)] border-t-2 border-t-[var(--accent-primary)]' : ''
+                      }`}
                     >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                ))}
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <GripVertical className="h-4 w-4 shrink-0 text-[#9E9991]" aria-hidden="true" />
+                        <div className="min-w-0">
+                          <div className="font-archivo text-xs font-medium uppercase tracking-[0.06em]">
+                            {soc.label}
+                          </div>
+                          <div className="truncate text-xs text-[#6B6862]">{soc.href}</div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          requestConfirm({
+                            title: `Remove ${soc.label}?`,
+                            message: `Remove "${soc.handle}" from your portfolio socials and contact section?`,
+                            confirmLabel: 'Remove Link',
+                            onConfirm: () => handleDeleteSocial(idx),
+                          })
+                        }
+                        aria-label={`Remove ${soc.label}`}
+                        className="shrink-0 p-2 text-[#6B6862] transition-colors hover:text-[var(--accent-primary)]"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
 
               <div className="space-y-3 pt-2">
@@ -1461,7 +1516,7 @@ export function AdminPage() {
                         : 'border-[#B8B5B0] bg-[#FFFFFF] text-[#0A0A0A] hover:border-[#0A0A0A]'
                     }`}
                   >
-                    {div === 'southframe' ? 'Southframe Studio' : 'Minindu Personal'}
+                    {div === 'southframe' ? 'Southframes Studio' : 'Minindu Personal'}
                   </button>
                 ))}
               </div>
@@ -1816,7 +1871,7 @@ export function AdminPage() {
                 <div>
                   <h3 className="text-lg font-medium">
                     {selectedAlbumId === '__all__' || !currentAlbum
-                      ? `All ${photoDivision === 'southframe' ? 'Southframe' : 'Minindu'} Photos`
+                      ? `All ${photoDivision === 'southframe' ? 'Southframes' : 'Minindu'} Photos`
                       : currentAlbum.name}
                   </h3>
                   <p className="text-xs text-[#6B6862]">

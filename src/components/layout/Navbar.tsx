@@ -133,7 +133,7 @@ export function Navbar() {
                   >
                     <div>
                       <div className="font-sans text-sm font-medium tracking-[-0.01em]">
-                        Southframe Studio
+                        Southframes Studio
                       </div>
                       <p className="mt-0.5 font-archivo text-[10px] tracking-[0.06em] uppercase opacity-70">
                         Commercial · Brand · Events
@@ -251,7 +251,7 @@ export function Navbar() {
               to="/photography/southframe"
               className="border-t border-[#CCC9C4] py-4 text-[clamp(2rem,8vw,2.75rem)] font-medium leading-[1.08] tracking-[-0.02em] text-[#0A0A0A] transition-colors hover:text-[var(--accent-primary)]"
             >
-              Southframe
+              Southframes
             </Link>
 
             <Link

@@ -2,7 +2,7 @@ import type { PhotoItem } from '../types/portfolio';
 import { assetUrl } from '../utils/assetPath';
 
 export const SOUTHFRAME_META = {
-  name: 'Southframe',
+  name: 'Southframes',
   tagline: 'Commercial, Brand & Event Photography Studio',
   subtitle: 'High-precision visual production engineered for brands, architecture, automotive campaigns, and flagship live events.',
   categories: ['All', 'Commercial', 'Events', 'Architecture', 'Campaigns'],
@@ -27,7 +27,7 @@ export const SOUTHFRAME_PHOTOS: PhotoItem[] = [
       aperture: 'f/8.0',
       shutter: '1/160s',
       iso: 'ISO 100',
-      location: 'Southframe Studio, Colombo',
+      location: 'Southframes Studio, Colombo',
       year: '2026',
       filmOrProfile: 'Capture One · Low-Key Neutral',
     },
@@ -52,7 +52,7 @@ export const SOUTHFRAME_PHOTOS: PhotoItem[] = [
       iso: 'ISO 1600',
       location: 'Lotus Hall, Colombo',
       year: '2026',
-      filmOrProfile: 'Southframe Live Grade',
+      filmOrProfile: 'Southframes Live Grade',
     },
   },
   {
@@ -98,7 +98,7 @@ export const SOUTHFRAME_PHOTOS: PhotoItem[] = [
       iso: 'ISO 100',
       location: 'Stage B, Colombo',
       year: '2026',
-      filmOrProfile: 'Southframe Commercial Dark',
+      filmOrProfile: 'Southframes Commercial Dark',
     },
   },
 ];

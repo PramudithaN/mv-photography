@@ -177,7 +177,10 @@ function mapSiteFromDb(row: Record<string, unknown>, fallback: SiteSettings): Si
     location: (row.location as string) ?? fallback.location,
     email: (row.email as string) ?? fallback.email,
     phone: (row.phone as string) ?? fallback.phone,
-    studioName: (row.studio_name as string) ?? fallback.studioName,
+    studioName:
+      typeof row.studio_name === 'string' && row.studio_name.trim() === 'Southframe'
+        ? 'Southframes'
+        : ((row.studio_name as string) ?? fallback.studioName),
     personalPhotoName: (row.personal_photo_name as string) ?? fallback.personalPhotoName,
     bio: (row.bio as string) ?? fallback.bio,
     extendedBio: (row.extended_bio as string) ?? fallback.extendedBio,
