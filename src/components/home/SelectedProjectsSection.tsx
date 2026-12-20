@@ -82,60 +82,62 @@ export function SelectedProjectsSection() {
     [designMoodboards]
   );
 
-  // Featured editorial showcase cards (live from Supabase)
+  // Featured editorial showcase cards (3 core studio archives: Design, Southframes, Fine-Art)
   const showcaseCards = useMemo<ShowcaseCard[]>(() => {
-    const projectCards: ShowcaseCard[] = designProjects.slice(0, 4).map((p) => ({
-      id: p.slug,
-      title: p.title,
-      category: p.category,
-      year: p.year,
-      client: p.client,
-      summary: p.summary,
-      to: `/design/${p.slug}`,
-      image: p.coverImage,
-      imageAlt: p.title,
-    }));
-
+    const dwLead = designMoodboards[0];
+    const dpLead = designProjects[0];
     const sfLead = southframePhotos[0];
     const mvLead = mininduPhotos[0];
 
-    const divisionCards: ShowcaseCard[] = [
-      ...(sfLead
-        ? [
-            {
-              id: 'southframe-studio',
-              title: 'Southframes Studio',
-              category: 'Commercial & Events',
-              year: sfLead.exif.year || '2026',
-              client: 'Hospitality & Brands',
-              summary:
-                'Campaign photography, live event coverage, and architectural imagery built for commercial impact.',
-              to: '/photography/southframe',
-              image: sfLead.thumbSrc || sfLead.src,
-              imageAlt: sfLead.alt,
-            },
-          ]
-        : []),
-      ...(mvLead
-        ? [
-            {
-              id: 'minindu-personal-archive',
-              title: 'Fine-Art Archive',
-              category: 'Editorial & Monochrome',
-              year: mvLead.exif.year || '2026',
-              client: 'Personal Studies',
-              summary:
-                'Portraiture, coastal atmosphere, and quiet monochrome street studies across Sri Lanka.',
-              to: '/photography/minindu',
-              image: mvLead.thumbSrc || mvLead.src,
-              imageAlt: mvLead.alt,
-            },
-          ]
-        : []),
-    ];
+    const cards: ShowcaseCard[] = [];
 
-    return [...projectCards, ...divisionCards];
-  }, [designProjects, southframePhotos, mininduPhotos]);
+    if (dwLead || dpLead) {
+      cards.push({
+        id: 'design-archive',
+        title: 'Design Archive',
+        category: 'Visual Design & Manipulation',
+        year: dwLead?.year || dpLead?.year || '2026',
+        client: 'Selected Works',
+        summary:
+          'Photo manipulations, event posters, brand identities, and visual campaigns crafted for unmistakable presence.',
+        to: '/design',
+        image: dwLead?.thumbSrc || dwLead?.src || dpLead?.coverImage || '',
+        imageAlt: dwLead?.alt || dpLead?.title || 'Design Archive showcase',
+      });
+    }
+
+    if (sfLead) {
+      cards.push({
+        id: 'southframe-studio',
+        title: 'Southframes Studio',
+        category: 'Commercial & Events',
+        year: sfLead.exif.year || '2026',
+        client: 'Hospitality & Brands',
+        summary:
+          'Campaign photography, live event coverage, and architectural imagery built for commercial impact.',
+        to: '/photography/southframe',
+        image: sfLead.thumbSrc || sfLead.src,
+        imageAlt: sfLead.alt,
+      });
+    }
+
+    if (mvLead) {
+      cards.push({
+        id: 'minindu-personal-archive',
+        title: 'Fine-Art Archive',
+        category: 'Editorial & Monochrome',
+        year: mvLead.exif.year || '2026',
+        client: 'Personal Studies',
+        summary:
+          'Portraiture, coastal atmosphere, and quiet monochrome street studies across Sri Lanka.',
+        to: '/photography/minindu',
+        image: mvLead.thumbSrc || mvLead.src,
+        imageAlt: mvLead.alt,
+      });
+    }
+
+    return cards;
+  }, [designMoodboards, designProjects, southframePhotos, mininduPhotos]);
 
   const repeatForMarquee = (tiles: MarqueeTile[]): MarqueeTile[] => {
     if (tiles.length === 0) return [];
