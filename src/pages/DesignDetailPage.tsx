@@ -47,11 +47,11 @@ export function DesignDetailPage() {
     <main className="min-h-screen bg-[var(--bg-primary)] pt-24 pb-24">
       <article className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
         {/* Top Back Navigation */}
-        <div className="flex flex-col items-start gap-2 border-b-[1.5px] border-[#CCC9C4] pb-5 pt-4 sm:flex-row sm:items-center sm:justify-between sm:pb-6">
+        <div className="flex flex-col items-start gap-2 border-b-[1.5px] border-[var(--border-rule)] pb-5 pt-4 sm:flex-row sm:items-center sm:justify-between sm:pb-6">
           <Link
             to="/#projects"
             data-cursor="BACK"
-            className="inline-flex min-h-[44px] items-center gap-2 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[#6B6862] transition-colors hover:text-[var(--accent-primary)]"
+            className="inline-flex min-h-[44px] items-center gap-2 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             All Design Case Studies
@@ -65,20 +65,20 @@ export function DesignDetailPage() {
         <header className="mt-12 grid grid-cols-1 gap-10 lg:grid-cols-12">
           <div className="lg:col-span-7">
             <h1
-              className="text-[clamp(2.5rem,7.2vw,6.25rem)] font-medium leading-[0.92] tracking-[-0.03em] text-[#0A0A0A]"
+              className="text-[clamp(2.5rem,7.2vw,6.25rem)] font-medium leading-[0.92] tracking-[-0.03em] text-[var(--text-primary)]"
               style={{ fontFamily: 'var(--font-space)' }}
             >
               {project.title}
             </h1>
-            <p className="mt-4 text-xl font-normal text-[#6B6862] sm:text-2xl">
+            <p className="mt-4 text-xl font-normal text-[var(--text-secondary)] sm:text-2xl">
               {project.subtitle}
             </p>
-            <p className="mt-6 max-w-2xl text-base leading-relaxed text-[#6B6862]">
+            <p className="mt-6 max-w-2xl text-base leading-relaxed text-[var(--text-secondary)]">
               {project.summary}
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-6 border-[1.5px] border-[#CCC9C4] bg-[#EFEEEB] p-6 lg:col-span-5">
+          <div className="grid grid-cols-2 gap-6 border-[1.5px] border-[var(--border-rule)] bg-[var(--bg-card)] p-6 lg:col-span-5">
             <div>
               <div className="font-mono text-[9px] tracking-[0.2em] uppercase text-[var(--text-muted)]">
                 Client

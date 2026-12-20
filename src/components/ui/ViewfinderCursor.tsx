@@ -1,19 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import { useTheme } from '../../context/ThemeContext';
 
 export function ViewfinderCursor() {
   const { pathname } = useLocation();
+  const { theme } = useTheme();
   const reticleRef = useRef<HTMLDivElement | null>(null);
   const dotRef = useRef<HTMLDivElement | null>(null);
   const [label, setLabel] = useState<string>('');
   const [active, setActive] = useState(false);
-  const [inverted, setInverted] = useState(false);
+  const [isLightSurface, setIsLightSurface] = useState(false);
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
     setLabel('');
     setActive(false);
-  }, [pathname]);
+  }, [pathname, theme]);
 
   useEffect(() => {
     const isFinePointer = window.matchMedia('(pointer: fine)').matches;
@@ -34,7 +36,15 @@ export function ViewfinderCursor() {
       setVisible(true);
 
       const target = e.target as HTMLElement | null;
-      setInverted(Boolean(target?.closest('[data-cursor-invert="true"]')));
+      const inInvertedDark = Boolean(target?.closest('[data-cursor-invert="true"]'));
+      const inExplicitLight = Boolean(target?.closest('[data-cursor-light="true"]'));
+      if (pathname.startsWith('/admin')) {
+        setIsLightSurface(true);
+      } else if (theme === 'light') {
+        setIsLightSurface(!inInvertedDark);
+      } else {
+        setIsLightSurface(inExplicitLight);
+      }
 
       const interactive = target?.closest<HTMLElement>('[data-cursor], a, button, [role="button"]');
       if (interactive) {
@@ -81,14 +91,14 @@ export function ViewfinderCursor() {
       document.removeEventListener('mouseleave', handleLeave);
       cancelAnimationFrame(rafId);
     };
-  }, []);
+  }, [pathname, theme]);
 
   const hasLabel = Boolean(label);
   const bracketColor = active
     ? 'var(--accent-primary)'
-    : inverted
-      ? 'rgba(239, 238, 235, 0.55)'
-      : 'rgba(10, 10, 10, 0.45)';
+    : isLightSurface
+      ? 'rgba(10, 10, 10, 0.5)'
+      : 'rgba(239, 238, 235, 0.65)';
 
   return (
     <>
@@ -150,11 +160,12 @@ export function ViewfinderCursor() {
           width: hasLabel ? 0 : 4,
           height: hasLabel ? 0 : 4,
           opacity: visible && !hasLabel ? 1 : 0,
+          boxShadow: isLightSurface ? 'none' : '0 0 4px rgba(0, 0, 0, 0.65)',
           backgroundColor: active
             ? 'var(--accent-primary)'
-            : inverted
-              ? '#EFEEEB'
-              : '#0A0A0A',
+            : isLightSurface
+              ? '#0A0A0A'
+              : '#EFEEEB',
         }}
       />
     </>

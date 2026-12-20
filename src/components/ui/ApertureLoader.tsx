@@ -29,7 +29,7 @@ export function ApertureLoader() {
       role="status"
       aria-live="polite"
       aria-label="Loading"
-      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#EFEEEB] transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[var(--bg-primary)] transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
         exiting ? 'pointer-events-none opacity-0' : 'opacity-100'
       }`}
     >
@@ -52,7 +52,7 @@ export function ApertureLoader() {
               cy="0"
               r="64"
               fill="none"
-              stroke="#0A0A0A"
+              stroke="var(--text-primary)"
               strokeWidth="1.4"
               strokeLinecap="round"
               strokeDasharray="68 134 44 156"
@@ -66,7 +66,7 @@ export function ApertureLoader() {
               cy="0"
               r="57"
               fill="none"
-              stroke="#0A0A0A"
+              stroke="var(--text-primary)"
               strokeWidth="1.6"
               strokeLinecap="round"
               strokeOpacity="0.72"
@@ -97,23 +97,23 @@ export function ApertureLoader() {
                 y="-43"
                 width="1.9"
                 height="7"
-                fill={deg === 0 ? '#D12424' : '#0A0A0A'}
+                fill={deg === 0 ? '#D12424' : 'var(--text-primary)'}
                 transform={`rotate(${deg})`}
               />
             ))}
           </g>
 
           {/* Fine concentric inner hairline */}
-          <circle cx="0" cy="0" r="33.5" fill="none" stroke="#0A0A0A" strokeWidth="0.75" strokeOpacity="0.35" />
+          <circle cx="0" cy="0" r="33.5" fill="none" stroke="var(--text-primary)" strokeWidth="0.75" strokeOpacity="0.35" />
 
           {/* Center double-ring optical core */}
-          <circle cx="0" cy="0" r="5.5" fill="none" stroke="#0A0A0A" strokeWidth="1" strokeOpacity="0.55" />
-          <circle cx="0" cy="0" r="2.2" fill="#0A0A0A" />
+          <circle cx="0" cy="0" r="5.5" fill="none" stroke="var(--text-primary)" strokeWidth="1" strokeOpacity="0.55" />
+          <circle cx="0" cy="0" r="2.2" fill="var(--text-primary)" />
         </svg>
       </div>
 
       {/* Plain minimal LOADING micro-label */}
-      <span className="mt-4 font-archivo text-[10px] font-medium tracking-[0.22em] uppercase text-[#6B6862]">
+      <span className="mt-4 font-archivo text-[10px] font-medium tracking-[0.22em] uppercase text-[var(--text-secondary)]">
         Loading
       </span>
     </div>

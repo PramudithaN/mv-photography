@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, ArrowUpRight, ChevronDown } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, ChevronDown, Moon, Sun } from 'lucide-react';
 import { usePortfolio } from '../../context/PortfolioContext';
+import { useTheme } from '../../context/ThemeContext';
 import { scrollToHomeSection } from '../../utils/scrollToSection';
 
 export function Navbar() {
   const { site } = usePortfolio();
+  const { theme, toggleTheme } = useTheme();
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [photoDropdown, setPhotoDropdown] = useState(false);
@@ -58,9 +60,9 @@ export function Navbar() {
       <header
         className="fixed inset-x-0 top-0 z-50 transition-all duration-300"
         style={{
-          backgroundColor: scrolled ? 'rgba(239, 238, 235, 0.92)' : 'transparent',
+          backgroundColor: scrolled ? 'var(--bg-header-scrolled)' : 'transparent',
           backdropFilter: scrolled ? 'blur(10px)' : 'none',
-          borderBottom: scrolled ? '1.5px solid #CCC9C4' : '1.5px solid transparent',
+          borderBottom: scrolled ? '1.5px solid var(--border-rule)' : '1.5px solid transparent',
         }}
       >
         <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between px-6 sm:px-10 lg:h-[72px] lg:px-16">
@@ -124,11 +126,11 @@ export function Navbar() {
 
               {photoDropdown && (
                 <div
-                  className="absolute right-0 top-full w-72 border border-[#CCC9C4] bg-[#EFEEEB] p-2 shadow-[0_18px_40px_-12px_rgba(10,10,10,0.22)]"
+                  className="absolute right-0 top-full w-72 border border-[var(--border-rule)] bg-[var(--bg-primary)] p-2 text-[var(--text-primary)] shadow-[0_18px_40px_-12px_rgba(0,0,0,0.45)]"
                 >
                   <Link
                     to="/photography/southframe"
-                    className="group/item flex items-start justify-between p-3 transition-colors hover:bg-[#0A0A0A] hover:text-white"
+                    className="group/item flex items-start justify-between p-3 transition-colors hover:bg-[var(--text-primary)] hover:text-[var(--bg-primary)]"
                     data-cursor="OPEN"
                   >
                     <div>
@@ -142,11 +144,11 @@ export function Navbar() {
                     <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 transition-transform group-hover/item:-translate-y-0.5 group-hover/item:translate-x-0.5 group-hover/item:text-[var(--accent-primary)]" />
                   </Link>
 
-                  <div className="my-1 h-px bg-[#CCC9C4]" />
+                  <div className="my-1 h-px bg-[var(--border-rule)]" />
 
                   <Link
                     to="/photography/minindu"
-                    className="group/item flex items-start justify-between p-3 transition-colors hover:bg-[#0A0A0A] hover:text-white"
+                    className="group/item flex items-start justify-between p-3 transition-colors hover:bg-[var(--text-primary)] hover:text-[var(--bg-primary)]"
                     data-cursor="OPEN"
                   >
                     <div>
@@ -165,8 +167,20 @@ export function Navbar() {
 
             <button
               type="button"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              data-cursor={theme === 'dark' ? 'LIGHT' : 'DARK'}
+              className="inline-flex h-[34px] items-center gap-1.5 border border-[var(--border-medium)] bg-transparent px-2.5 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-primary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
+            >
+              {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+              <span className="hidden lg:inline">{theme === 'dark' ? 'Light' : 'Dark'}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => scrollToSection('contact')}
-              className="group/btn inline-flex items-center gap-2 border border-[#0A0A0A] bg-[#0A0A0A] px-3.5 py-2 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-white transition-colors duration-300 hover:bg-transparent hover:text-[#0A0A0A]"
+              className="group/btn inline-flex items-center gap-2 border border-[var(--text-primary)] bg-[var(--text-primary)] px-3.5 py-2 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[var(--bg-primary)] transition-colors duration-300 hover:border-[#D12424] hover:bg-[#D12424] hover:text-white"
               data-cursor="INQUIRE"
             >
               Contact
@@ -174,26 +188,36 @@ export function Navbar() {
             </button>
           </nav>
 
-          {/* Pamidor Minimal 2-Line Hamburger (Mobile) */}
-          <button
-            type="button"
-            onClick={() => setMobileOpen((v) => !v)}
-            aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            aria-expanded={mobileOpen}
-            aria-controls="site-menu"
-            className="relative z-[60] flex h-11 w-11 flex-col items-end justify-center gap-[8px] md:hidden"
-          >
-            <span
-              className={`block h-[2px] w-8 bg-[#0A0A0A] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                mobileOpen ? 'translate-y-[5px] rotate-45' : ''
-              }`}
-            />
-            <span
-              className={`block h-[2px] w-8 bg-[#0A0A0A] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                mobileOpen ? '-translate-y-[5px] -rotate-45' : ''
-              }`}
-            />
-          </button>
+          {/* Mobile Theme Toggle + Minimal 2-Line Hamburger */}
+          <div className="flex items-center gap-2 md:hidden">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="relative z-[60] flex h-10 w-10 items-center justify-center border border-[var(--border-medium)] text-[var(--text-primary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
+            >
+              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileOpen((v) => !v)}
+              aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileOpen}
+              aria-controls="site-menu"
+              className="relative z-[60] flex h-11 w-11 flex-col items-end justify-center gap-[8px]"
+            >
+              <span
+                className={`block h-[2px] w-8 bg-[var(--text-primary)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  mobileOpen ? 'translate-y-[5px] rotate-45' : ''
+                }`}
+              />
+              <span
+                className={`block h-[2px] w-8 bg-[var(--text-primary)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  mobileOpen ? '-translate-y-[5px] -rotate-45' : ''
+                }`}
+              />
+            </button>
+          </div>
         </div>
       </header>
 
@@ -217,7 +241,7 @@ export function Navbar() {
           aria-modal="true"
           aria-label="Mobile navigation"
           data-lenis-prevent
-          className={`absolute inset-0 flex flex-col justify-between overflow-y-auto overscroll-contain bg-[#EFEEEB] px-6 pt-28 pb-10 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          className={`absolute inset-0 flex flex-col justify-between overflow-y-auto overscroll-contain bg-[var(--bg-primary)] px-6 pt-28 pb-10 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             mobileOpen ? 'translate-x-0' : 'translate-x-full'
           }`}
         >
@@ -227,7 +251,7 @@ export function Navbar() {
             <button
               type="button"
               onClick={() => scrollToSection('camera-blueprint')}
-              className="border-t border-[#CCC9C4] py-4 text-left text-[clamp(2rem,8vw,2.75rem)] font-medium leading-[1.08] tracking-[-0.02em] text-[#0A0A0A] transition-colors hover:text-[var(--accent-primary)]"
+              className="border-t border-[var(--border-rule)] py-4 text-left text-[clamp(2rem,8vw,2.75rem)] font-medium leading-[1.08] tracking-[-0.02em] text-[var(--text-primary)] transition-colors hover:text-[var(--accent-primary)]"
             >
               Optics
             </button>
@@ -235,28 +259,28 @@ export function Navbar() {
             <button
               type="button"
               onClick={() => scrollToSection('projects')}
-              className="border-t border-[#CCC9C4] py-4 text-left text-[clamp(2rem,8vw,2.75rem)] font-medium leading-[1.08] tracking-[-0.02em] text-[#0A0A0A] transition-colors hover:text-[var(--accent-primary)]"
+              className="border-t border-[var(--border-rule)] py-4 text-left text-[clamp(2rem,8vw,2.75rem)] font-medium leading-[1.08] tracking-[-0.02em] text-[var(--text-primary)] transition-colors hover:text-[var(--accent-primary)]"
             >
               Work
             </button>
 
             <Link
               to="/design"
-              className="border-t border-[#CCC9C4] py-4 text-[clamp(2rem,8vw,2.75rem)] font-medium leading-[1.08] tracking-[-0.02em] text-[#0A0A0A] transition-colors hover:text-[var(--accent-primary)]"
+              className="border-t border-[var(--border-rule)] py-4 text-left text-[clamp(2rem,8vw,2.75rem)] font-medium leading-[1.08] tracking-[-0.02em] text-[var(--text-primary)] transition-colors hover:text-[var(--accent-primary)]"
             >
               Design Archive
             </Link>
 
             <Link
               to="/photography/southframe"
-              className="border-t border-[#CCC9C4] py-4 text-[clamp(2rem,8vw,2.75rem)] font-medium leading-[1.08] tracking-[-0.02em] text-[#0A0A0A] transition-colors hover:text-[var(--accent-primary)]"
+              className="border-t border-[var(--border-rule)] py-4 text-left text-[clamp(2rem,8vw,2.75rem)] font-medium leading-[1.08] tracking-[-0.02em] text-[var(--text-primary)] transition-colors hover:text-[var(--accent-primary)]"
             >
               Southframes
             </Link>
 
             <Link
               to="/photography/minindu"
-              className="border-t border-[#CCC9C4] py-4 text-[clamp(2rem,8vw,2.75rem)] font-medium leading-[1.08] tracking-[-0.02em] text-[#0A0A0A] transition-colors hover:text-[var(--accent-primary)]"
+              className="border-t border-[var(--border-rule)] py-4 text-left text-[clamp(2rem,8vw,2.75rem)] font-medium leading-[1.08] tracking-[-0.02em] text-[var(--text-primary)] transition-colors hover:text-[var(--accent-primary)]"
             >
               Photography
             </Link>
@@ -264,7 +288,7 @@ export function Navbar() {
             <button
               type="button"
               onClick={() => scrollToSection('contact')}
-              className="border-y border-[#CCC9C4] py-4 text-left text-[clamp(2rem,8vw,2.75rem)] font-medium leading-[1.08] tracking-[-0.02em] text-[#0A0A0A] transition-colors hover:text-[var(--accent-primary)]"
+              className="border-y border-[var(--border-rule)] py-4 text-left text-[clamp(2rem,8vw,2.75rem)] font-medium leading-[1.08] tracking-[-0.02em] text-[var(--text-primary)] transition-colors hover:text-[var(--accent-primary)]"
             >
               Contact
             </button>
@@ -273,11 +297,11 @@ export function Navbar() {
           <div className="mt-10 flex flex-col gap-2">
             <a
               href={`mailto:${site.email}`}
-              className="w-fit border-b border-[#0A0A0A]/30 pb-0.5 font-archivo text-xs font-medium tracking-[0.06em] uppercase text-[#6B6862] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
+              className="w-fit border-b border-[var(--border-medium)] pb-0.5 font-archivo text-xs font-medium tracking-[0.06em] uppercase text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
             >
               {site.email}
             </a>
-            <span className="font-archivo text-[11px] tracking-[0.06em] uppercase text-[#6B6862]">
+            <span className="font-archivo text-[11px] tracking-[0.06em] uppercase text-[var(--text-secondary)]">
               {site.location}
             </span>
           </div>

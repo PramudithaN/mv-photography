@@ -4,13 +4,20 @@
    Strict 0px rectilinear geometry with 1.5px hairline dividers.
    ========================================================================== */
 
-:root {
-  /* Pamidor Studio Palette */
-  --bg-primary: #efeeeb;
-  --bg-elevated: #e7e5e0;
-  --bg-surface: #ffffff;
-  --bg-surface-hover: #f6f5f2;
-  --bg-overlay: rgba(239, 238, 235, 0.94);
+:root,
+:root[data-theme='dark'] {
+  /* 70% Dark Charcoal / 20% Light / 10% Red Palette */
+  --bg-primary: #0d0d0b;
+  --bg-elevated: #141412;
+  --bg-section-alt: rgba(22, 22, 20, 0.72);
+  --bg-archive: rgba(27, 27, 24, 0.92);
+  --bg-card: #141412;
+  --bg-card-hover: #1b1b18;
+  --bg-surface: #efeeeb;
+  --bg-surface-hover: #ffffff;
+  --bg-overlay: rgba(13, 13, 11, 0.94);
+  --bg-header-scrolled: rgba(13, 13, 11, 0.92);
+  --bg-mosaic-scrim: rgba(13, 13, 11, 0.7);
   --bg-night: #0d0d0b;
 
   /* Typography Families */
@@ -24,24 +31,24 @@
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
   /* Hairline Borders & Rules */
-  --border-subtle: rgba(10, 10, 10, 0.12);
-  --border-medium: #b8b5b0;
-  --border-strong: #0a0a0a;
-  --border-rule: #ccc9c4;
-  --border-chip: #b8b5b0;
-  --grid-line: rgba(10, 10, 10, 0.045);
+  --border-subtle: rgba(239, 238, 235, 0.12);
+  --border-medium: rgba(239, 238, 235, 0.24);
+  --border-strong: #efeeeb;
+  --border-rule: rgba(239, 238, 235, 0.14);
+  --border-chip: rgba(239, 238, 235, 0.22);
+  --grid-line: rgba(239, 238, 235, 0.045);
 
-  /* Ink & Night Typography */
-  --text-primary: #0a0a0a;
-  --text-secondary: #6b6862;
-  --text-muted: #6b6862;
+  /* Light Ink on Dark Charcoal */
+  --text-primary: #efeeeb;
+  --text-secondary: #a3a09a;
+  --text-muted: #8a8782;
   --night-body: #bfbab2;
   --night-muted: #9e9991;
 
   /* Blueprint / CAD Linework */
-  --line-primary: rgba(10, 10, 10, 0.85);
-  --line-secondary: rgba(10, 10, 10, 0.35);
-  --line-guide: rgba(10, 10, 10, 0.14);
+  --line-primary: rgba(239, 238, 235, 0.85);
+  --line-secondary: rgba(239, 238, 235, 0.35);
+  --line-guide: rgba(239, 238, 235, 0.14);
 
   /* Pamidor Crimson Accent System */
   --accent-primary: #d12424;
@@ -59,4 +66,33 @@
   /* Easing */
   --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-reveal: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root[data-theme='light'] {
+  --bg-primary: #efeeeb;
+  --bg-elevated: #e7e5e0;
+  --bg-section-alt: rgba(231, 229, 224, 0.68);
+  --bg-archive: rgba(255, 255, 255, 0.78);
+  --bg-card: #efeeeb;
+  --bg-card-hover: #ffffff;
+  --bg-surface: #ffffff;
+  --bg-surface-hover: #f6f5f2;
+  --bg-overlay: rgba(239, 238, 235, 0.94);
+  --bg-header-scrolled: rgba(239, 238, 235, 0.92);
+  --bg-mosaic-scrim: rgba(239, 238, 235, 0.52);
+
+  --border-subtle: rgba(10, 10, 10, 0.12);
+  --border-medium: #b8b5b0;
+  --border-strong: #0a0a0a;
+  --border-rule: #ccc9c4;
+  --border-chip: #b8b5b0;
+  --grid-line: rgba(10, 10, 10, 0.045);
+
+  --text-primary: #0a0a0a;
+  --text-secondary: #6b6862;
+  --text-muted: #6b6862;
+
+  --line-primary: rgba(10, 10, 10, 0.85);
+  --line-secondary: rgba(10, 10, 10, 0.35);
+  --line-guide: rgba(10, 10, 10, 0.14);
 }

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { useLenis } from './hooks/useLenis';
 import { PortfolioProvider } from './context/PortfolioContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { ApertureLoader } from './components/ui/ApertureLoader';
 import { BackToTopButton } from './components/ui/BackToTopButton';
 import { ViewfinderCursor } from './components/ui/ViewfinderCursor';
@@ -52,11 +53,13 @@ function AppShell() {
 
 export function App() {
   return (
-    <PortfolioProvider>
-      <BrowserRouter basename={import.meta.env.BASE_URL}>
-        <AppShell />
-      </BrowserRouter>
-    </PortfolioProvider>
+    <ThemeProvider>
+      <PortfolioProvider>
+        <BrowserRouter basename={import.meta.env.BASE_URL}>
+          <AppShell />
+        </BrowserRouter>
+      </PortfolioProvider>
+    </ThemeProvider>
   );
 }
 

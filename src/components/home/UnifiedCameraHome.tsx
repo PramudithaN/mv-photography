@@ -6,6 +6,7 @@ import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { ArrowDown, ArrowRight, ArrowUpRight, Check, Copy, Globe, Phone } from 'lucide-react';
 import { type CameraLayerId } from '../../data/cameraParts';
 import { usePortfolio } from '../../context/PortfolioContext';
+import { useTheme } from '../../context/ThemeContext';
 import { MININDU_PHOTOS } from '../../data/minindu';
 import { SOUTHFRAME_PHOTOS } from '../../data/southframe';
 import { assetUrl } from '../../utils/assetPath';
@@ -181,6 +182,9 @@ const EXPLODE_DELTAS: Record<string, { x?: number; y?: number; z?: number }> = {
 
 export function UnifiedCameraHome() {
   const { site, designMoodboards, southframePhotos, mininduPhotos } = usePortfolio();
+  const { theme } = useTheme();
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
   const heroMosaicItems = (() => {
     const pool: Array<{ id: string; src: string; alt: string }> = [];
     const maxLen = Math.max(southframePhotos.length, designMoodboards.length, mininduPhotos.length);
@@ -458,9 +462,9 @@ export function UnifiedCameraHome() {
     const originPos: Record<string, THREE.Vector3> = {};
 
     const edgeMat = new THREE.LineBasicMaterial({
-      color: 0x0a0a0a,
+      color: 0xefeeeb,
       transparent: true,
-      opacity: 0.12,
+      opacity: 0.16,
       depthWrite: false,
     });
     const wireframeMat = new THREE.LineBasicMaterial({
@@ -471,7 +475,8 @@ export function UnifiedCameraHome() {
       depthTest: false,
       depthWrite: false,
     });
-    const darkEdgeColor = new THREE.Color(0x0a0a0a);
+    const darkEdgeColor = new THREE.Color(0xe6e3dc);
+    const lightThemeEdgeColor = new THREE.Color(0x0a0a0a);
     const whiteEdgeColor = new THREE.Color(0xffffff);
     const wireGeometries: Array<{ geo: THREE.BufferGeometry; maxCount: number }> = [];
     const trackedMaterials: Array<{
@@ -704,7 +709,7 @@ export function UnifiedCameraHome() {
           // HERO: Dramatic high top-down tilt sweeping down into 3/4 optical profile as you scroll
           w: wHero,
           p: isMobile
-            ? { px: 0, py: -0.92, pz: 0, rx: lerp(0.88, 0.22, pHero), ry: lerp(-0.2, -0.58, pHero), rz: lerp(0.06, -0.02, pHero), scale: 1.06, camX: 0, camY: 0.08, camZ: 8.8, wireAmount: 0, solidAlpha: 1, explode: 0 }
+            ? { px: 0, py: -1.62, pz: 0, rx: lerp(0.84, 0.22, pHero), ry: lerp(-0.2, -0.58, pHero), rz: lerp(0.06, -0.02, pHero), scale: 0.86, camX: 0, camY: 0.08, camZ: 8.9, wireAmount: 0, solidAlpha: 1, explode: 0 }
             : { px: 1.85, py: 0.04, pz: 0, rx: lerp(0.92, 0.16, pHero), ry: lerp(-0.22, -0.62, pHero), rz: lerp(0.06, -0.02, pHero), scale: 1.52, camX: 0, camY: 0.1, camZ: 8.4, wireAmount: 0, solidAlpha: 1, explode: 0 },
         },
         {
@@ -907,10 +912,11 @@ export function UnifiedCameraHome() {
       // Razor-crisp CAD wireframe (clean edges without chalky white smudge on dense lens rings)
       // Crisp graphite blueprint wireframe on light studio canvas, white only if over dark/red
       const onDarkCanvas = clamp01(cur.redBlend * 1.6);
-      edgeMat.color.copy(darkEdgeColor).lerp(whiteEdgeColor, onDarkCanvas);
+      const baseEdge = themeRef.current === 'light' ? lightThemeEdgeColor : darkEdgeColor;
+      edgeMat.color.copy(baseEdge).lerp(whiteEdgeColor, onDarkCanvas);
       edgeMat.opacity = lerp(0.14, 0.92, wireEase);
 
-      wireframeMat.color.copy(darkEdgeColor).lerp(whiteEdgeColor, onDarkCanvas);
+      wireframeMat.color.copy(baseEdge).lerp(whiteEdgeColor, onDarkCanvas);
       wireframeMat.visible = drawProgress > 0.01;
       wireframeMat.opacity = wireEase * (onDarkCanvas > 0.3 ? 0.22 : 0.34);
       for (let i = 0; i < wireGeometries.length; i++) {
@@ -998,7 +1004,7 @@ export function UnifiedCameraHome() {
       {/* FIXED CONTINUOUS 3D CAMERA STAGE */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#EFEEEB]"
+        className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[var(--bg-primary)] transition-colors duration-300"
         style={{ opacity: canvasOpacity }}
       >
         <div className="pointer-events-none absolute inset-0 burgundy-radial" />
@@ -1059,16 +1065,21 @@ export function UnifiedCameraHome() {
                 </div>
               ))}
             </div>
-            <div className="absolute inset-0 bg-[#EFEEEB]/50" />
+            <div
+              className="absolute inset-0 transition-colors duration-300"
+              style={{ backgroundColor: 'var(--bg-mosaic-scrim)' }}
+            />
 
-            {/* Edgeless Curved Liquid-Glass Optical Lens Dome (pure b3e2495 lens, no meniscus morph) */}
+            {/* Edgeless Curved Liquid-Glass Optical Lens Dome (adapts to dark/light theme) */}
             <div
               ref={lensDomeRef}
               className="pointer-events-none fixed left-0 top-0 hidden h-[280px] w-[280px] overflow-hidden rounded-full opacity-0 transition-opacity duration-300 lg:block"
               style={{
                 willChange: 'transform, opacity',
                 boxShadow:
-                  '0 36px 76px -10px rgba(10,10,10,0.42), 0 14px 30px -6px rgba(10,10,10,0.22)',
+                  theme === 'dark'
+                    ? '0 40px 84px -8px rgba(0,0,0,0.85), 0 16px 36px -6px rgba(0,0,0,0.65), 0 0 32px -12px rgba(209,36,36,0.2)'
+                    : '0 36px 76px -10px rgba(10,10,10,0.42), 0 14px 30px -6px rgba(10,10,10,0.22)',
               }}
             >
               {/* Magnified sharp grid warped through the spherical liquid-glass displacement filter */}
@@ -1111,39 +1122,51 @@ export function UnifiedCameraHome() {
                 }}
               />
 
-              {/* Subtle chromatic dispersion glass fringe (warm red / cool cyan optical rim) */}
+              {/* Subtle chromatic dispersion & anti-reflective optical rim */}
               <div
                 className="pointer-events-none absolute inset-0 rounded-full"
                 style={{
                   boxShadow:
-                    'inset 2px 1px 6px rgba(255,95,95,0.22), inset -2px -1px 6px rgba(70,210,255,0.22), inset 0 3px 16px rgba(255,255,255,0.9), inset 0 -16px 32px rgba(0,0,0,0.32)',
+                    theme === 'dark'
+                      ? 'inset 2px 1px 8px rgba(209,36,36,0.28), inset -2px -1px 8px rgba(120,190,255,0.18), inset 0 1px 10px rgba(239,238,235,0.26), inset 0 -18px 36px rgba(0,0,0,0.68)'
+                      : 'inset 2px 1px 6px rgba(255,95,95,0.22), inset -2px -1px 6px rgba(70,210,255,0.22), inset 0 3px 16px rgba(255,255,255,0.9), inset 0 -16px 32px rgba(0,0,0,0.32)',
                 }}
               />
 
-              {/* Sculpted dome shading & inner spherical vignette (completely edgeless, no border ring) */}
+              {/* Sculpted dome shading & inner spherical vignette */}
               <div
                 className="pointer-events-none absolute inset-0 rounded-full"
                 style={{
                   background:
-                    'radial-gradient(circle at 28% 22%, rgba(255,255,255,0.44) 0%, rgba(255,255,255,0.1) 22%, transparent 48%), radial-gradient(circle at 50% 50%, transparent 56%, rgba(10,10,10,0.32) 100%)',
+                    theme === 'dark'
+                      ? 'radial-gradient(circle at 28% 22%, rgba(239,238,235,0.18) 0%, rgba(239,238,235,0.04) 24%, transparent 48%), radial-gradient(circle at 50% 50%, transparent 50%, rgba(5,5,4,0.62) 100%)'
+                      : 'radial-gradient(circle at 28% 22%, rgba(255,255,255,0.44) 0%, rgba(255,255,255,0.1) 22%, transparent 48%), radial-gradient(circle at 50% 50%, transparent 56%, rgba(10,10,10,0.32) 100%)',
                 }}
               />
 
               {/* Primary curved glass specular highlight arc (top-left) */}
               <div
-                className="pointer-events-none absolute left-[11%] top-[7%] h-[32%] w-[48%] -rotate-[24deg] rounded-full opacity-75 blur-[2.5px]"
+                className={`pointer-events-none absolute left-[11%] top-[7%] h-[32%] w-[48%] -rotate-[24deg] rounded-full blur-[2.5px] ${
+                  theme === 'dark' ? 'opacity-45' : 'opacity-75'
+                }`}
                 style={{
                   background:
-                    'linear-gradient(180deg, rgba(255,255,255,0.88) 0%, rgba(255,255,255,0) 100%)',
+                    theme === 'dark'
+                      ? 'linear-gradient(180deg, rgba(239,238,235,0.42) 0%, rgba(239,238,235,0) 100%)'
+                      : 'linear-gradient(180deg, rgba(255,255,255,0.88) 0%, rgba(255,255,255,0) 100%)',
                 }}
               />
 
               {/* Secondary subtle rim bounce glint (bottom-right) */}
               <div
-                className="pointer-events-none absolute bottom-[8%] right-[12%] h-[16%] w-[34%] -rotate-[24deg] rounded-full opacity-45 blur-[3px]"
+                className={`pointer-events-none absolute bottom-[8%] right-[12%] h-[16%] w-[34%] -rotate-[24deg] rounded-full blur-[3px] ${
+                  theme === 'dark' ? 'opacity-35' : 'opacity-45'
+                }`}
                 style={{
                   background:
-                    'linear-gradient(0deg, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0) 100%)',
+                    theme === 'dark'
+                      ? 'linear-gradient(0deg, rgba(209,36,36,0.45) 0%, rgba(239,238,235,0) 100%)'
+                      : 'linear-gradient(0deg, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0) 100%)',
                 }}
               />
             </div>
@@ -1176,23 +1199,23 @@ export function UnifiedCameraHome() {
         >
           <div className="relative flex h-44 w-56 flex-col items-center justify-center sm:h-52 sm:w-64 md:-mt-[22vh]">
             {/* Sharp 0px viewfinder corner brackets */}
-            <span className="absolute left-0 top-0 h-4 w-4 border-l-[1.5px] border-t-[1.5px] border-[#0A0A0A]" />
-            <span className="absolute right-0 top-0 h-4 w-4 border-r-[1.5px] border-t-[1.5px] border-[#0A0A0A]" />
-            <span className="absolute bottom-0 left-0 h-4 w-4 border-b-[1.5px] border-l-[1.5px] border-[#0A0A0A]" />
-            <span className="absolute bottom-0 right-0 h-4 w-4 border-b-[1.5px] border-r-[1.5px] border-[#0A0A0A]" />
+            <span className="absolute left-0 top-0 h-4 w-4 border-l-[1.5px] border-t-[1.5px] border-[var(--text-primary)]" />
+            <span className="absolute right-0 top-0 h-4 w-4 border-r-[1.5px] border-t-[1.5px] border-[var(--text-primary)]" />
+            <span className="absolute bottom-0 left-0 h-4 w-4 border-b-[1.5px] border-l-[1.5px] border-[var(--text-primary)]" />
+            <span className="absolute bottom-0 right-0 h-4 w-4 border-b-[1.5px] border-r-[1.5px] border-[var(--text-primary)]" />
 
             {/* Pulsing center autofocus reticle */}
             <div className="relative flex h-12 w-12 items-center justify-center">
-              <span className="h-full w-full border border-[#0A0A0A]/25" />
+              <span className="h-full w-full border border-[var(--border-medium)]" />
               <span className="absolute h-2 w-2 animate-pulse bg-[var(--accent-primary)]" />
-              <span className="absolute left-1/2 top-0 h-2 w-px -translate-x-1/2 bg-[#0A0A0A]/50" />
-              <span className="absolute bottom-0 left-1/2 h-2 w-px -translate-x-1/2 bg-[#0A0A0A]/50" />
-              <span className="absolute left-0 top-1/2 h-px w-2 -translate-y-1/2 bg-[#0A0A0A]/50" />
-              <span className="absolute right-0 top-1/2 h-px w-2 -translate-y-1/2 bg-[#0A0A0A]/50" />
+              <span className="absolute left-1/2 top-0 h-2 w-px -translate-x-1/2 bg-[var(--text-secondary)]" />
+              <span className="absolute bottom-0 left-1/2 h-2 w-px -translate-x-1/2 bg-[var(--text-secondary)]" />
+              <span className="absolute left-0 top-1/2 h-px w-2 -translate-y-1/2 bg-[var(--text-secondary)]" />
+              <span className="absolute right-0 top-1/2 h-px w-2 -translate-y-1/2 bg-[var(--text-secondary)]" />
             </div>
 
             {/* Live focus progress bar */}
-            <div className="mt-5 h-[2px] w-32 bg-[#CCC9C4]">
+            <div className="mt-5 h-[2px] w-32 bg-[var(--border-rule)]">
               <div
                 className="h-full bg-[var(--accent-primary)] transition-all duration-150"
                 style={{ width: `${loadPct}%` }}
@@ -1200,15 +1223,15 @@ export function UnifiedCameraHome() {
             </div>
 
             {/* Minimal AF telemetry readout */}
-            <div className="mt-2.5 flex w-32 items-center justify-between font-archivo text-[10px] font-medium tracking-[0.14em] uppercase text-[#6B6862]">
+            <div className="mt-2.5 flex w-32 items-center justify-between font-archivo text-[10px] font-medium tracking-[0.14em] uppercase text-[var(--text-secondary)]">
               <span>AF · Optics</span>
-              <span className="text-[#0A0A0A]">{String(loadPct).padStart(2, '0')}%</span>
+              <span className="text-[var(--text-primary)]">{String(loadPct).padStart(2, '0')}%</span>
             </div>
           </div>
         </div>
 
         {/* Minimal persistent scroll progress needle */}
-        <div className="absolute inset-x-0 bottom-0 z-20 h-[3px] bg-black/5">
+        <div className="absolute inset-x-0 bottom-0 z-20 h-[3px] bg-[var(--border-subtle)]">
           <div
             className="h-full transition-colors duration-300"
             style={{
@@ -1226,18 +1249,18 @@ export function UnifiedCameraHome() {
           ref={heroSecRef}
           onMouseMove={handleHeroMouseMove}
           onMouseLeave={handleHeroMouseLeave}
-          className="relative flex min-h-[100svh] flex-col justify-between overflow-hidden border-b-[1.5px] border-[#CCC9C4] px-6 pt-24 pb-8 sm:px-10 lg:px-16 lg:pt-28"
+          className="relative flex min-h-[108svh] flex-col justify-between overflow-hidden border-b-[1.5px] border-[var(--border-rule)] px-6 pt-24 pb-10 sm:px-10 lg:min-h-[100svh] lg:px-16 lg:pt-28 lg:pb-8"
         >
           {/* Subtle Architectural Watermark & Studio Registration Marks */}
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-            <span className="absolute -bottom-8 right-[-2vw] select-none font-display text-[clamp(8rem,22vw,20rem)] font-semibold leading-none tracking-[-0.05em] text-[#0A0A0A]/[0.035]">
+            <span className="absolute -bottom-8 right-[-2vw] select-none font-display text-[clamp(8rem,22vw,20rem)] font-semibold leading-none tracking-[-0.05em] text-[var(--text-primary)] opacity-[0.04]">
               01
             </span>
             {/* Fine studio corner crop brackets */}
-            <span className="absolute left-6 top-24 hidden h-5 w-5 border-l border-t border-[#0A0A0A]/20 lg:left-16 lg:block" />
-            <span className="absolute right-6 top-24 hidden h-5 w-5 border-r border-t border-[#0A0A0A]/20 lg:right-16 lg:block" />
+            <span className="absolute left-6 top-24 hidden h-5 w-5 border-l border-t border-[var(--border-medium)] lg:left-16 lg:block" />
+            <span className="absolute right-6 top-24 hidden h-5 w-5 border-r border-t border-[var(--border-medium)] lg:right-16 lg:block" />
             {/* Right-side optical axis label */}
-            <div className="absolute right-16 top-1/2 hidden -translate-y-1/2 flex-col items-end gap-1 font-archivo text-[10px] font-medium tracking-[0.14em] uppercase text-[#6B6862]/60 xl:flex">
+            <div className="absolute right-16 top-1/2 hidden -translate-y-1/2 flex-col items-end gap-1 font-archivo text-[10px] font-medium tracking-[0.14em] uppercase text-[var(--text-secondary)] opacity-70 xl:flex">
               <span>Poliphemus MKII</span>
               <span>35mm · Full Frame</span>
             </div>
@@ -1246,22 +1269,27 @@ export function UnifiedCameraHome() {
           <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col items-start pt-4 lg:my-auto lg:pt-0">
             <div data-lens-hide="true" className="w-fit max-w-full">
               <div
-                className="hero-rise flex items-center gap-2 font-archivo text-[11px] font-medium tracking-[0.1em] uppercase text-[#6B6862]"
+                className="hero-rise flex flex-wrap items-center gap-x-2.5 gap-y-1.5 font-archivo text-[11px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)]"
                 style={{ animationDelay: '60ms' }}
               >
-                <span className="h-1.5 w-1.5 bg-[var(--accent-primary)]" />
-                <span>Available for Commissions</span>
+                <span className="whitespace-nowrap border border-[var(--border-rule)] bg-[var(--bg-card)] px-2 py-0.5 text-[10px] tracking-[0.12em] text-[var(--text-primary)]">
+                  01 · Studio &amp; Optics
+                </span>
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                  <span className="h-1.5 w-1.5 shrink-0 bg-[var(--accent-primary)]" />
+                  <span>Available for Commissions</span>
+                </span>
               </div>
 
               <h1
-                className="hero-rise mt-4 text-[clamp(3rem,8vw,7.25rem)] font-medium leading-[0.86] tracking-[-0.04em] text-[#0A0A0A]"
+                className="hero-rise mt-4 text-[clamp(3rem,8vw,7.25rem)] font-medium leading-[0.86] tracking-[-0.04em] text-[var(--text-primary)]"
                 style={{ animationDelay: '160ms' }}
               >
                 Minindu<br />Vithanage<span className="text-[var(--accent-primary)]">.</span>
               </h1>
 
               <p
-                className="hero-rise mt-5 max-w-md text-[15px] leading-[1.5] tracking-[-0.01em] text-[#6B6862] sm:text-lg"
+                className="hero-rise mt-5 max-w-md text-[15px] leading-[1.5] tracking-[-0.01em] text-[var(--text-secondary)] sm:text-lg"
                 style={{ animationDelay: '280ms' }}
               >
                 Visual designer &amp; photographer crafting bold identities, photo manipulations, and timeless frames.
@@ -1269,49 +1297,52 @@ export function UnifiedCameraHome() {
 
               {/* Direct Division CTAs (Design + both Photography divisions) + Start a Project */}
               <div
-                className="hero-rise mt-8 flex flex-wrap items-center gap-2.5 sm:gap-3"
+                className="hero-rise mt-7 flex flex-wrap items-center gap-2 sm:mt-8 sm:gap-3"
                 style={{ animationDelay: '390ms' }}
               >
                 <Link
                   to="/design"
-                  className="inline-flex items-center gap-2.5 border border-[#D12424] bg-[#D12424] px-4 py-2.5 text-xs font-medium text-white transition-colors duration-300 hover:border-[#0A0A0A] hover:bg-[#0A0A0A] sm:px-5 sm:py-3 sm:text-sm"
+                  className="inline-flex items-center gap-2 border border-[#D12424] bg-[#D12424] px-3.5 py-2 text-xs font-medium text-white transition-colors duration-300 hover:border-[var(--text-primary)] hover:bg-[var(--text-primary)] hover:text-[var(--bg-primary)] sm:gap-2.5 sm:px-5 sm:py-3 sm:text-sm"
                   data-cursor="DESIGN"
                 >
                   <span>Design Archive</span>
-                  <ArrowRight className="pamidor-arrow h-4 w-4" />
+                  <ArrowRight className="pamidor-arrow h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 </Link>
                 <Link
                   to="/photography/southframe"
-                  className="inline-flex items-center gap-2.5 border border-[#0A0A0A] bg-[#FFFFFF]/70 px-4 py-2.5 text-xs font-medium text-[#0A0A0A] backdrop-blur-sm transition-colors duration-300 hover:bg-[#0A0A0A] hover:text-white sm:px-5 sm:py-3 sm:text-sm"
+                  className="inline-flex items-center gap-2 border border-[var(--text-primary)] bg-[var(--text-primary)] px-3.5 py-2 text-xs font-medium text-[var(--bg-primary)] transition-colors duration-300 hover:border-[#D12424] hover:bg-[#D12424] hover:text-white sm:gap-2.5 sm:px-5 sm:py-3 sm:text-sm"
                   data-cursor="SOUTHFRAMES"
                 >
                   <span>Southframes Studio</span>
-                  <ArrowRight className="pamidor-arrow h-4 w-4" />
+                  <ArrowRight className="pamidor-arrow h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 </Link>
                 <Link
                   to="/photography/minindu"
-                  className="inline-flex items-center gap-2.5 border border-[#0A0A0A] bg-[#FFFFFF]/70 px-4 py-2.5 text-xs font-medium text-[#0A0A0A] backdrop-blur-sm transition-colors duration-300 hover:bg-[#0A0A0A] hover:text-white sm:px-5 sm:py-3 sm:text-sm"
+                  className="inline-flex items-center gap-2 border border-[var(--border-medium)] bg-[var(--bg-card)]/80 px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] backdrop-blur-sm transition-colors duration-300 hover:border-[var(--text-primary)] hover:bg-[var(--text-primary)] hover:text-[var(--bg-primary)] sm:gap-2.5 sm:px-5 sm:py-3 sm:text-sm"
                   data-cursor="FINE ART"
                 >
                   <span>Minindu Vithanage Photography</span>
-                  <ArrowRight className="pamidor-arrow h-4 w-4" />
+                  <ArrowRight className="pamidor-arrow h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 </Link>
               </div>
 
               <div
-                className="hero-rise mt-5 flex items-center gap-6"
+                className="hero-rise mt-4 flex items-center gap-6 sm:mt-5"
                 style={{ animationDelay: '470ms' }}
               >
                 <button
                   type="button"
                   onClick={() => scrollToHomeSection('contact', 'smooth')}
-                  className="group/btn inline-flex items-center gap-2 border-b border-[#0A0A0A]/30 pb-1 text-sm font-medium text-[#0A0A0A] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
+                  className="group/btn inline-flex items-center gap-2 border-b border-[var(--border-medium)] pb-1 text-sm font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
                   data-cursor="INQUIRE"
                 >
                   <span>Start a Project</span>
                   <ArrowRight className="pamidor-arrow h-3.5 w-3.5" />
                 </button>
               </div>
+
+              {/* Dedicated mobile optical stage spacer so 3D camera sits cleanly below CTAs without overlapping */}
+              <div aria-hidden="true" className="h-[230px] w-full sm:h-[270px] lg:hidden" />
             </div>
           </div>
 
@@ -1339,7 +1370,7 @@ export function UnifiedCameraHome() {
             <button
               type="button"
               onClick={() => scrollToHomeSection('about-intro', 'smooth')}
-              className="inline-flex items-center gap-2 font-archivo text-[11px] font-medium tracking-[0.12em] uppercase text-[#6B6862] transition-colors hover:text-[var(--accent-primary)]"
+              className="inline-flex items-center gap-2 font-archivo text-[11px] font-medium tracking-[0.12em] uppercase text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)]"
             >
               <ArrowDown className="h-3.5 w-3.5 text-[var(--accent-primary)] animate-bounce" />
               Scroll to explore
@@ -1347,12 +1378,12 @@ export function UnifiedCameraHome() {
           </div>
         </section>
 
-        {/* 2. PRACTICE & BIO (Edge-to-edge desktop fit with blurred live 3D camera backdrop) */}
+        {/* 2. PRACTICE & BIO (Elevated Slate-Charcoal #151513 for crisp separation from Hero & Archive) */}
         <section
           id="about-intro"
           ref={bioSecRef}
           data-cursor-invert="true"
-          className="relative z-10 overflow-hidden border-t-[1.5px] border-[#0A0A0A] bg-transparent text-white"
+          className="relative z-10 overflow-hidden border-t-[3px] border-[#EFEEEB]/25 bg-transparent text-white"
         >
           <div className="grid w-full grid-cols-1 lg:h-[calc(100svh-72px)] lg:min-h-[600px] lg:max-h-[820px] lg:grid-cols-12">
             {/* Left: True Edge-to-Edge Full-Bleed Portrait (clamped to viewport height so nothing pushes off-screen) */}
@@ -1379,8 +1410,8 @@ export function UnifiedCameraHome() {
               </div>
             </div>
 
-            {/* Right: Frosted Dark Glass Manifesto revealing the blurred 3D camera behind it */}
-            <div className="flex flex-col justify-between bg-[#0A0A0A]/92 px-6 py-12 backdrop-blur-[10px] sm:px-10 sm:py-14 lg:col-span-7 lg:bg-[#0A0A0A]/74 lg:px-14 lg:py-12 xl:px-20">
+            {/* Right: Frosted Slate-Charcoal Manifesto revealing the blurred 3D camera behind it */}
+            <div className="flex flex-col justify-between bg-[#151513]/92 px-6 py-12 backdrop-blur-[10px] sm:px-10 sm:py-14 lg:col-span-7 lg:bg-[#151513]/82 lg:px-14 lg:py-12 xl:px-20">
               <div>
                 <div className="relative flex items-center justify-between gap-4 pb-4">
                   <span
@@ -1504,7 +1535,7 @@ export function UnifiedCameraHome() {
           id="design"
           ref={designSecRef}
           data-cursor-invert="true"
-          className="relative overflow-x-clip border-t-[3px] border-[#D12424] pt-24 pb-0 text-white lg:pt-28 lg:pb-0"
+          className="relative overflow-x-clip border-t-[3px] border-[#EFEEEB] pt-24 pb-0 text-white lg:pt-28 lg:pb-0"
         >
           <div
             className="relative z-10 mx-auto max-w-[1440px] px-6 pb-14 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-10 lg:px-16"
@@ -1513,7 +1544,10 @@ export function UnifiedCameraHome() {
               transform: `translate3d(0, ${Math.round((1 - Math.min(1, (redBlend - 0.05) / 0.5)) * 26)}px, 0)`,
             }}
           >
-            <span className="paren-label text-white/80">Visual Craft · Design Archive</span>
+            <span className="inline-flex items-center gap-2 border border-white/20 bg-[#0D0D0B]/70 px-2.5 py-1 font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-white">
+              <span className="h-1.5 w-1.5 bg-[#D12424]" />
+              04 · Visual Craft · Design Archive
+            </span>
 
             <div className="mt-4 flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
               <div className="max-w-2xl">
@@ -1586,22 +1620,23 @@ export function UnifiedCameraHome() {
           <SkillsetBandSection />
         </div>
 
-        {/* 6. GEAR & TOOLS (Restored clean layout paired with exploded 3D camera) */}
+        {/* 6. GEAR & TOOLS (Stepped surface paired with exploded 3D camera) */}
         <section
           id="disassembly"
           ref={disassemblySecRef}
-          className="relative flex min-h-[108svh] flex-col justify-between border-t-[1.5px] border-[#CCC9C4] px-6 pt-24 pb-16 sm:px-10 lg:px-16"
+          className="relative flex min-h-[108svh] flex-col justify-between border-t-[3px] border-[var(--border-rule)] px-6 pt-24 pb-16 sm:px-10 lg:px-16"
+          style={{ backgroundColor: 'var(--bg-section-alt)' }}
         >
           <div className="mx-auto flex w-full max-w-[1440px] flex-col items-start">
-            <span className="paren-label text-[var(--accent-primary)]">
-              Kit &amp; Workflow · {(site.gear ?? []).length} Categories
+            <span className="inline-flex items-center gap-2 bg-[#D12424] px-2.5 py-1 font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-white">
+              06 · Kit &amp; Workflow · {(site.gear ?? []).length} Categories
             </span>
-            <h2 className="mt-3 text-[clamp(2rem,4.5vw,3.75rem)] font-medium leading-[0.95] tracking-[-0.03em] text-[#0A0A0A]">
+            <h2 className="mt-3 text-[clamp(2rem,4.5vw,3.75rem)] font-medium leading-[0.95] tracking-[-0.03em] text-[var(--text-primary)]">
               Gear &amp; Tools<span className="text-[var(--accent-primary)]">.</span>
             </h2>
           </div>
 
-          <div className="relative z-10 mx-auto mt-auto grid w-full max-w-[1440px] grid-cols-2 gap-3 pt-56 sm:gap-4 sm:pt-60 lg:grid-cols-4 lg:pt-72">
+          <div className="relative z-10 mx-auto mt-auto grid w-full max-w-[1440px] grid-cols-1 gap-3 pt-64 sm:grid-cols-2 sm:gap-4 sm:pt-60 lg:grid-cols-4 lg:pt-72">
             {(site.gear ?? []).map((gear) => {
               const isActive = activeLayer === gear.cameraPart;
               return (
@@ -1612,10 +1647,10 @@ export function UnifiedCameraHome() {
                   onMouseLeave={() => setActiveLayer(null)}
                   onClick={() => handleNavigate(gear.linkTo)}
                   data-cursor="OPEN"
-                  className="group flex flex-col justify-between border-[1.5px] p-3.5 text-left shadow-[0_8px_24px_-16px_rgba(10,10,10,0.28)] transition-colors duration-200 active:scale-[0.985] sm:p-5"
+                  className="group flex flex-col justify-between border-[1.5px] p-3.5 text-left shadow-[0_12px_28px_-16px_rgba(0,0,0,0.45)] transition-colors duration-200 active:scale-[0.985] sm:p-5"
                   style={{
-                    backgroundColor: isActive ? '#FFFFFF' : '#EFEEEB',
-                    borderColor: isActive ? 'var(--accent-primary)' : '#CCC9C4',
+                    backgroundColor: isActive ? 'var(--bg-card-hover)' : 'var(--bg-card)',
+                    borderColor: isActive ? 'var(--accent-primary)' : 'var(--border-rule)',
                   }}
                 >
                   <div>
@@ -1623,16 +1658,16 @@ export function UnifiedCameraHome() {
                       <span className="truncate font-archivo text-[9px] font-medium tracking-[0.1em] uppercase text-[var(--accent-primary)] sm:text-[10px]">
                         {gear.code}
                       </span>
-                      <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#6B6862] transition-colors group-hover:text-[var(--accent-primary)]" />
+                      <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)] transition-colors group-hover:text-[var(--accent-primary)]" />
                     </div>
-                    <div className="mt-2 font-sans text-sm font-medium leading-tight text-[#0A0A0A] sm:text-base">
+                    <div className="mt-2 font-sans text-sm font-medium leading-tight text-[var(--text-primary)] sm:text-base">
                       {gear.title}
                     </div>
-                    <div className="mt-1 hidden text-xs leading-relaxed text-[#6B6862] sm:block">
+                    <div className="mt-1 hidden text-xs leading-relaxed text-[var(--text-secondary)] sm:block">
                       {gear.subtitle}
                     </div>
                     {gear.items.length > 0 && (
-                      <ul className="mt-2.5 space-y-1 border-t border-[#CCC9C4]/70 pt-2.5 text-[11px] leading-snug text-[#0A0A0A]/85 sm:text-xs">
+                      <ul className="mt-2.5 space-y-1 border-t border-[var(--border-rule)] pt-2.5 text-[11px] leading-snug text-[var(--text-primary)] opacity-85 sm:text-xs">
                         {gear.items.map((entry, idx) => (
                           <li key={`${gear.id}-item-${idx}`} className="truncate">
                             {entry}
@@ -1641,7 +1676,7 @@ export function UnifiedCameraHome() {
                       </ul>
                     )}
                   </div>
-                  <div className="mt-3 border-t border-[#CCC9C4] pt-2.5 font-archivo text-[9px] font-medium tracking-[0.08em] uppercase text-[#0A0A0A] transition-colors group-hover:text-[var(--accent-primary)] sm:text-[10px]">
+                  <div className="mt-3 border-t border-[var(--border-rule)] pt-2.5 font-archivo text-[9px] font-medium tracking-[0.08em] uppercase text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent-primary)] sm:text-[10px]">
                     {gear.linkLabel}
                   </div>
                 </button>
@@ -1650,12 +1685,21 @@ export function UnifiedCameraHome() {
           </div>
         </section>
 
-        {/* 7. OPEN THE FRAME: DISTINCT STONE SURROUND (#DFDCD5) + FLOATING DARK CONTACT CARD */}
+        {/* 7. OPEN THE FRAME: PRIMARY CANVAS SURROUND + FLOATING CONTACT CARD */}
         <section
           id="contact"
           ref={contactSecRef}
-          className="relative z-20 border-t-[1.5px] border-[#CCC9C4] bg-[#DFDCD5] px-6 py-24 sm:px-10 lg:px-16 lg:py-32"
+          className="relative z-20 border-t-[3px] border-[#D12424] bg-[var(--bg-primary)] px-6 py-24 sm:px-10 lg:px-16 lg:py-32"
         >
+          <div className="mx-auto mb-8 flex max-w-[1440px] items-center justify-between border-b border-[var(--border-rule)] pb-4">
+            <span className="inline-flex items-center gap-2 border border-[var(--border-rule)] bg-[var(--bg-card)] px-2.5 py-1 font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-[var(--text-primary)]">
+              <span className="h-1.5 w-1.5 bg-[#D12424]" />
+              07 · Contact &amp; Commissions
+            </span>
+            <span className="font-archivo text-[10px] tracking-[0.1em] uppercase text-[var(--text-secondary)]">
+              Direct Inquiry
+            </span>
+          </div>
           <div className="relative mx-auto flex min-h-[700px] max-w-[1440px] items-center justify-center overflow-hidden bg-[#181816] px-4 py-16 sm:px-8 lg:py-24">
             <img
               src={SOUTHFRAME_PHOTOS[2].src}

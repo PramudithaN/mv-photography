@@ -152,19 +152,23 @@ export function SelectedProjectsSection() {
   return (
     <section
       id="projects"
-      className="relative overflow-hidden border-t-[3px] border-[#D12424] bg-[#FFFFFF]/72 py-24 text-[#0A0A0A] backdrop-blur-[2px] lg:py-32"
+      className="relative overflow-hidden border-t-[3px] border-[#D12424] py-24 text-[var(--text-primary)] backdrop-blur-[4px] transition-colors duration-300 lg:py-32"
+      style={{ backgroundColor: 'var(--bg-archive)' }}
     >
       {/* Section Header */}
       <div className="mx-auto max-w-[1440px] px-6 sm:px-10 lg:px-16">
-        <div className="flex flex-col justify-between gap-6 border-b-[1.5px] border-[#CCC9C4] pb-8 lg:flex-row lg:items-end">
+        <div className="flex flex-col justify-between gap-6 border-b-[1.5px] border-[var(--border-rule)] pb-8 lg:flex-row lg:items-end">
           <div>
-            <span className="paren-label text-[#6B6862]">Selected Work · Design &amp; Photo</span>
-            <h2 className="mt-2 text-[clamp(2.25rem,6.5vw,5.75rem)] font-medium leading-[0.95] tracking-[-0.03em] text-[#0A0A0A]">
+            <span className="inline-flex items-center gap-2 border border-[var(--border-rule)] bg-[var(--bg-primary)] px-2.5 py-1 font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-[var(--text-primary)]">
+              <span className="h-1.5 w-1.5 bg-[#D12424]" />
+              03 · Selected Work · Design &amp; Photo
+            </span>
+            <h2 className="mt-3 text-[clamp(2.25rem,6.5vw,5.75rem)] font-medium leading-[0.95] tracking-[-0.03em] text-[var(--text-primary)]">
               Visual Archive<span className="text-[var(--accent-primary)]">.</span>
             </h2>
           </div>
 
-          <p className="max-w-md text-sm leading-relaxed text-[#6B6862] sm:text-[15px]">
+          <p className="max-w-md text-sm leading-relaxed text-[var(--text-secondary)] sm:text-[15px]">
             A live glimpse into commercial campaigns, brand identities, manipulations, and personal
             studies before stepping inside each archive.
           </p>
@@ -216,7 +220,7 @@ export function SelectedProjectsSection() {
                   key={`${tile.id}-${idx}`}
                   to={tile.to}
                   data-cursor="OPEN"
-                  className="group relative block h-[200px] w-auto shrink-0 overflow-hidden bg-[#EFEEEB] sm:h-[240px] lg:h-[280px]"
+                  className="group relative block h-[200px] w-auto shrink-0 overflow-hidden bg-[#1A1A18] sm:h-[240px] lg:h-[280px]"
                 >
                   <div className={`${tile.aspectClass} h-full`}>
                     <img
@@ -244,9 +248,9 @@ export function SelectedProjectsSection() {
 
       {/* Asymmetric Designer Showcase Grid */}
       <div className="mx-auto mt-16 max-w-[1440px] px-6 sm:px-10 lg:mt-24 lg:px-16">
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-[#CCC9C4] pb-4">
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border-rule)] pb-4">
           <span className="paren-label text-[var(--accent-primary)]">Featured Studio Archives</span>
-          <span className="font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[#6B6862]">
+          <span className="font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)]">
             {showcaseCards.length} Selected Entries
           </span>
         </div>
@@ -278,22 +282,22 @@ export function SelectedProjectsSection() {
                   </span>
                 </div>
 
-                <div className="mt-4 flex flex-1 flex-col justify-between border-b border-[#CCC9C4] pb-4">
+                <div className="mt-4 flex flex-1 flex-col justify-between border-b border-[var(--border-rule)] pb-4">
                   <div>
                     <div className="flex items-center justify-between gap-3">
                       <span className="font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--accent-primary)]">
                         {card.category}
                       </span>
-                      <ArrowUpRight className="h-4 w-4 shrink-0 text-[#6B6862] transition-all duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--accent-primary)]" />
+                      <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--text-secondary)] transition-all duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--accent-primary)]" />
                     </div>
                     <h3
-                      className={`mt-1.5 font-medium leading-[1.08] tracking-[-0.02em] text-[#0A0A0A] transition-colors group-hover:text-[var(--accent-primary)] ${
+                      className={`mt-1.5 font-medium leading-[1.08] tracking-[-0.02em] text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent-primary)] ${
                         isHeroCard ? 'text-2xl sm:text-4xl' : 'text-xl sm:text-2xl'
                       }`}
                     >
                       {card.title}
                     </h3>
-                    <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-[#6B6862]">
+                    <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-[var(--text-secondary)]">
                       {card.summary}
                     </p>
                   </div>
@@ -305,13 +309,17 @@ export function SelectedProjectsSection() {
 
         {/* Archive CTA Trio */}
         <div className="mt-12 flex flex-wrap items-center gap-4 lg:mt-16">
-          <Link to="/design" className="btn-pamidor-dark" data-cursor="ARCHIVE">
+          <Link
+            to="/design"
+            className="inline-flex items-center gap-3 border border-[var(--text-primary)] bg-[var(--text-primary)] px-5 py-3 text-[15px] font-medium text-[var(--bg-primary)] transition-colors duration-300 hover:border-[#D12424] hover:bg-[#D12424] hover:text-white"
+            data-cursor="ARCHIVE"
+          >
             <span>Explore Design Archive</span>
             <ArrowRight className="pamidor-arrow h-4 w-4" />
           </Link>
           <Link
             to="/photography/southframe"
-            className="btn-pamidor-outline"
+            className="inline-flex items-center gap-3 border border-[var(--border-medium)] bg-transparent px-5 py-3 text-[15px] font-medium text-[var(--text-primary)] transition-colors duration-300 hover:border-[var(--text-primary)] hover:bg-[var(--text-primary)] hover:text-[var(--bg-primary)]"
             data-cursor="SOUTHFRAMES"
           >
             <span>Southframes Studio</span>
@@ -319,7 +327,7 @@ export function SelectedProjectsSection() {
           </Link>
           <Link
             to="/photography/minindu"
-            className="btn-pamidor-outline"
+            className="inline-flex items-center gap-3 border border-[var(--border-medium)] bg-transparent px-5 py-3 text-[15px] font-medium text-[var(--text-primary)] transition-colors duration-300 hover:border-[var(--text-primary)] hover:bg-[var(--text-primary)] hover:text-[var(--bg-primary)]"
             data-cursor="FINE ART"
           >
             <span>Fine Art Archive</span>
@@ -329,12 +337,12 @@ export function SelectedProjectsSection() {
 
         {/* Clients & Collaborators Strip */}
         {clients.length > 0 && (
-        <div className="mt-20 border-t-[1.5px] border-[#CCC9C4] pt-10 lg:mt-24">
+        <div className="mt-20 border-t-[1.5px] border-[var(--border-rule)] pt-10 lg:mt-24">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <span className="paren-label text-[#6B6862]">
+            <span className="paren-label text-[var(--text-secondary)]">
               Trusted By · Clients &amp; Collaborators
             </span>
-            <span className="font-archivo text-[10px] tracking-[0.1em] uppercase text-[#6B6862]">
+            <span className="font-archivo text-[10px] tracking-[0.1em] uppercase text-[var(--text-secondary)]">
               {clients.length} Selected {clients.length === 1 ? 'Partnership' : 'Partnerships'}
             </span>
           </div>
@@ -343,20 +351,20 @@ export function SelectedProjectsSection() {
             {clients.map((client) => (
               <div
                 key={client.id}
-                className="group flex flex-col justify-center gap-2 border-l border-[#CCC9C4] pl-4 transition-colors hover:border-[#0A0A0A]"
+                className="group flex flex-col justify-center gap-2 border-l border-[var(--border-rule)] pl-4 transition-colors hover:border-[#D12424]"
               >
                 {client.logo ? (
-                  <div className="flex h-10 w-full items-center">
+                  <div className="inline-flex h-10 w-fit items-center bg-[#EFEEEB] px-2.5 py-1">
                     <img
                       src={client.logo}
                       alt={client.name}
                       loading="lazy"
-                      className="max-h-10 max-w-[140px] w-auto object-contain object-left grayscale opacity-80 transition-all duration-300 group-hover:grayscale-0 group-hover:opacity-100"
+                      className="max-h-7 max-w-[130px] w-auto object-contain object-left grayscale opacity-85 transition-all duration-300 group-hover:grayscale-0 group-hover:opacity-100"
                     />
                   </div>
                 ) : (
                   <span
-                    className="text-base font-medium tracking-[-0.02em] text-[#0A0A0A]/65 transition-colors group-hover:text-[#0A0A0A] sm:text-lg"
+                    className="text-base font-medium tracking-[-0.02em] text-[var(--text-primary)] opacity-80 transition-opacity group-hover:opacity-100 sm:text-lg"
                     style={{ fontFamily: 'var(--font-space)' }}
                   >
                     {client.name}
@@ -364,12 +372,12 @@ export function SelectedProjectsSection() {
                 )}
                 <div className="min-w-0">
                   {client.logo && (
-                    <div className="truncate text-xs font-medium text-[#0A0A0A]/80 transition-colors group-hover:text-[#0A0A0A]">
+                    <div className="truncate text-xs font-medium text-[var(--text-primary)] opacity-85 transition-opacity group-hover:opacity-100">
                       {client.name}
                     </div>
                   )}
                   {client.sector && (
-                    <div className="truncate font-archivo text-[9px] font-medium tracking-[0.1em] uppercase text-[#6B6862]/85">
+                    <div className="truncate font-archivo text-[9px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)]">
                       {client.sector}
                     </div>
                   )}

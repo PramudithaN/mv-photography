@@ -162,8 +162,11 @@ export function SkillsetBandSection() {
       className="relative overflow-x-clip border-t-[3px] border-[#D12424] bg-[#0D0D0B] px-6 py-24 text-[#EFEEEB] sm:px-10 lg:px-16 lg:py-36"
     >
       <div className="mx-auto max-w-[1440px]">
-        <div className="mb-14 flex items-center justify-between border-b border-white/10 pb-6 lg:mb-20">
-          <span className="paren-label text-[#9E9991]">Skillset</span>
+        <div className="mb-14 flex items-center justify-between border-b border-white/12 pb-6 lg:mb-20">
+          <span className="inline-flex items-center gap-2 border border-white/15 bg-[#161614] px-2.5 py-1 font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-[#EFEEEB]">
+            <span className="h-1.5 w-1.5 bg-[#D12424]" />
+            05 · Skillset
+          </span>
           <span className="font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[#9E9991]">
             {String(skillRows.length).padStart(2, '0')} Core Disciplines
           </span>

@@ -135,21 +135,21 @@ export function PhotoGalleryView({
       {isSouthframe && (
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-0 opacity-35"
+          className="pointer-events-none fixed inset-0 z-0 opacity-45"
           style={{
             backgroundImage:
-              'repeating-linear-gradient(-28deg, transparent 0px, transparent 120px, rgba(20,20,23,0.045) 120px, rgba(20,20,23,0.045) 210px)',
+              'repeating-linear-gradient(-28deg, transparent 0px, transparent 120px, rgba(239,238,235,0.035) 120px, rgba(239,238,235,0.035) 210px)',
           }}
         />
       )}
 
       {/* Division Hero Header */}
       <section className="relative z-10 mx-auto max-w-[1440px] px-6 pb-10 pt-6 sm:px-10 lg:px-16">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b-[1.5px] border-[#CCC9C4] pb-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b-[1.5px] border-[var(--border-rule)] pb-5">
           <Link
             to="/#projects"
             data-cursor="BACK"
-            className="inline-flex min-h-[44px] items-center gap-2 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[#6B6862] transition-colors hover:text-[var(--accent-primary)]"
+            className="inline-flex min-h-[44px] items-center gap-2 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to Portfolio
@@ -158,7 +158,7 @@ export function PhotoGalleryView({
           <Link
             to={siblingLink.to}
             data-cursor="SWITCH"
-            className="inline-flex min-h-[44px] items-center gap-2 border border-[#B8B5B0] bg-transparent px-4 py-2 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[#0A0A0A] transition-colors hover:border-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-white"
+            className="inline-flex min-h-[44px] items-center gap-2 border border-[var(--border-medium)] bg-transparent px-4 py-2 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[var(--text-primary)] transition-colors hover:border-[var(--text-primary)] hover:bg-[var(--text-primary)] hover:text-[var(--bg-primary)]"
           >
             Switch to {siblingLink.name}
             <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[var(--accent-bright)]" />
@@ -202,8 +202,8 @@ export function PhotoGalleryView({
                     data-cursor="FILTER"
                     className="min-h-[44px] shrink-0 border px-4 py-2 font-mono text-[10px] tracking-[0.18em] uppercase transition-all duration-300"
                     style={{
-                      borderColor: active ? 'var(--accent-bright)' : 'var(--border-medium)',
-                      backgroundColor: active ? 'var(--accent-primary)' : 'rgba(255,255,255,0.65)',
+                      borderColor: active ? 'var(--accent-bright)' : 'rgba(239,238,235,0.2)',
+                      backgroundColor: active ? 'var(--accent-primary)' : 'rgba(255,255,255,0.04)',
                       color: active ? '#ffffff' : 'var(--text-secondary)',
                     }}
                   >
@@ -225,9 +225,9 @@ export function PhotoGalleryView({
                     Photography
                   </span>
                 </div>
-                {/* Cohesive Charcoal Block behind Minindu */}
-                <h1 className="font-display text-4xl font-bold leading-[1.06] tracking-tight text-[#141417] sm:text-6xl">
-                  <span className="inline-block bg-[#141417] px-2.5 py-0.5 text-white">
+                {/* Cohesive Contrast Block behind Minindu */}
+                <h1 className="font-display text-4xl font-bold leading-[1.06] tracking-tight text-[var(--text-primary)] sm:text-6xl">
+                  <span className="inline-block bg-[var(--text-primary)] px-2.5 py-0.5 text-[var(--bg-primary)]">
                     Minindu
                   </span>
                   <span className="mt-1.5 block">Minimalist.</span>
@@ -235,9 +235,9 @@ export function PhotoGalleryView({
 
                 {/* Three-dot minimal divider */}
                 <div className="mt-6 flex items-center gap-2 pl-1">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#141417]" />
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#141417]" />
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#141417]" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--text-primary)]" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--text-primary)]" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--text-primary)]" />
                 </div>
 
                 <p className="mt-4 max-w-xs pl-1 font-sans text-xs font-medium leading-relaxed text-[var(--text-secondary)] sm:text-sm">
@@ -248,7 +248,7 @@ export function PhotoGalleryView({
               </div>
 
               <div className="flex flex-col items-end pt-3">
-                <span className="h-[2px] w-12 bg-[#141417]" />
+                <span className="h-[2px] w-12 bg-[var(--text-primary)]" />
                 <span className="mt-2 font-mono text-[11px] tracking-[0.14em] text-[var(--text-secondary)]">
                   25/26
                 </span>
@@ -267,9 +267,9 @@ export function PhotoGalleryView({
                     data-cursor="FILTER"
                     className="min-h-[44px] shrink-0 border px-3.5 py-2 font-mono text-[10px] tracking-[0.18em] uppercase transition-all duration-300"
                     style={{
-                      borderColor: active ? '#141417' : 'var(--border-medium)',
-                      backgroundColor: active ? '#141417' : 'transparent',
-                      color: active ? '#ffffff' : 'var(--text-secondary)',
+                      borderColor: active ? 'var(--text-primary)' : 'var(--border-medium)',
+                      backgroundColor: active ? 'var(--text-primary)' : 'transparent',
+                      color: active ? 'var(--bg-primary)' : 'var(--text-secondary)',
                     }}
                   >
                     {cat}
@@ -283,7 +283,7 @@ export function PhotoGalleryView({
 
       {/* Category Filter + Grid / Albums View Switcher Bar */}
       <div className="relative z-10 mx-auto max-w-[1440px] px-6 pb-2 sm:px-10 lg:px-16">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t-[1.5px] border-[#CCC9C4] pt-5">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t-[1.5px] border-[var(--border-rule)] pt-5">
           <div className="flex flex-wrap items-center gap-3">
             {activeAlbum && viewMode === 'grid' && (
               <button
@@ -293,7 +293,7 @@ export function PhotoGalleryView({
                   setSelectedCategory('All');
                   setViewMode('albums');
                 }}
-                className="inline-flex min-h-[36px] items-center gap-1.5 border border-[#0A0A0A] bg-[#FFFFFF] px-3 py-1 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#0A0A0A] transition-colors hover:bg-[#0A0A0A] hover:text-white"
+                className="inline-flex min-h-[36px] items-center gap-1.5 border border-[var(--text-primary)] bg-[var(--text-primary)] px-3 py-1 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--bg-primary)] transition-colors hover:bg-transparent hover:text-[var(--text-primary)]"
               >
                 <ArrowLeft className="h-3 w-3" />
                 Albums
@@ -308,7 +308,7 @@ export function PhotoGalleryView({
             </span>
           </div>
 
-          <div className="inline-flex border border-[#0A0A0A]">
+          <div className="inline-flex border border-[var(--border-medium)]">
             <button
               type="button"
               onClick={() => {
@@ -320,7 +320,7 @@ export function PhotoGalleryView({
               className={`inline-flex min-h-[44px] items-center gap-1.5 px-4 py-2 font-archivo text-[10px] font-medium tracking-[0.1em] uppercase transition-colors active:opacity-80 ${
                 viewMode === 'grid' && !activeAlbum
                   ? 'bg-[#D12424] text-white'
-                  : 'bg-transparent text-[#0A0A0A] hover:bg-[#0A0A0A]/5'
+                  : 'bg-transparent text-[var(--text-primary)] hover:bg-[var(--border-subtle)]'
               }`}
             >
               <Grid3X3 className="h-3.5 w-3.5" />
@@ -334,10 +334,10 @@ export function PhotoGalleryView({
                 setViewMode('albums');
               }}
               data-cursor="ALBUMS"
-              className={`inline-flex min-h-[44px] items-center gap-1.5 border-l border-[#0A0A0A] px-4 py-2 font-archivo text-[10px] font-medium tracking-[0.1em] uppercase transition-colors active:opacity-80 ${
+              className={`inline-flex min-h-[44px] items-center gap-1.5 border-l border-[var(--border-medium)] px-4 py-2 font-archivo text-[10px] font-medium tracking-[0.1em] uppercase transition-colors active:opacity-80 ${
                 viewMode === 'albums' || Boolean(activeAlbum)
                   ? 'bg-[#D12424] text-white'
-                  : 'bg-transparent text-[#0A0A0A] hover:bg-[#0A0A0A]/5'
+                  : 'bg-transparent text-[var(--text-primary)] hover:bg-[var(--border-subtle)]'
               }`}
             >
               <FolderOpen className="h-3.5 w-3.5" />
@@ -352,12 +352,12 @@ export function PhotoGalleryView({
         {viewMode === 'albums' ? (
           <div className="mx-auto max-w-[1440px] px-6 sm:px-10 lg:px-16">
             {visibleAlbums.length === 0 ? (
-              <div className="border border-dashed border-[#B8B5B0] bg-[#FFFFFF]/70 px-6 py-20 text-center">
-                <FolderOpen className="mx-auto h-7 w-7 text-[#6B6862]" />
-                <h3 className="mt-3 text-lg font-medium text-[#0A0A0A]">
+              <div className="border border-dashed border-[var(--border-medium)] bg-[var(--bg-card)] px-6 py-20 text-center">
+                <FolderOpen className="mx-auto h-7 w-7 text-[var(--text-secondary)]" />
+                <h3 className="mt-3 text-lg font-medium text-[var(--text-primary)]">
                   No albums match &ldquo;{selectedCategory}&rdquo;
                 </h3>
-                <p className="mt-1 text-sm text-[#6B6862]">
+                <p className="mt-1 text-sm text-[var(--text-secondary)]">
                   Select another category or switch back to All.
                 </p>
               </div>
@@ -376,7 +376,7 @@ export function PhotoGalleryView({
                       setViewMode('grid');
                     }}
                     data-cursor="OPEN"
-                    className="group flex flex-col border-[1.5px] border-[#0A0A0A] bg-[#FFFFFF] text-left transition-all duration-300 hover:-translate-y-1 hover:border-[#D12424] hover:shadow-[0_18px_36px_-12px_rgba(209,36,36,0.28)]"
+                    className="group flex flex-col border-[1.5px] border-[var(--border-rule)] bg-[var(--bg-card)] text-left transition-all duration-300 hover:-translate-y-1 hover:border-[#D12424] hover:shadow-[0_18px_36px_-12px_rgba(209,36,36,0.28)]"
                   >
                     <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#0D0D0B]">
                       {coverPhoto ? (
@@ -398,14 +398,14 @@ export function PhotoGalleryView({
                     </div>
                     <div className="flex flex-1 flex-col justify-between p-5">
                       <div>
-                        <h3 className="text-xl font-medium tracking-[-0.02em] text-[#0A0A0A] transition-colors group-hover:text-[#D12424]">
+                        <h3 className="text-xl font-medium tracking-[-0.02em] text-[var(--text-primary)] transition-colors group-hover:text-[#D12424]">
                           {album.name}
                         </h3>
-                        <p className="mt-1.5 text-sm leading-relaxed text-[#6B6862]">
+                        <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
                           {album.description}
                         </p>
                       </div>
-                      <div className="mt-5 flex items-center justify-between border-t border-[#CCC9C4] pt-3 font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[#0A0A0A]">
+                      <div className="mt-5 flex items-center justify-between border-t border-[var(--border-rule)] pt-3 font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-primary)]">
                         <span>
                           {albumPhotos.length} Frame{albumPhotos.length === 1 ? '' : 's'}
                         </span>
@@ -422,12 +422,12 @@ export function PhotoGalleryView({
           </div>
         ) : filtered.length === 0 ? (
           <div className="mx-auto max-w-[1440px] px-6 sm:px-10 lg:px-16">
-            <div className="border border-dashed border-[#B8B5B0] bg-[#FFFFFF]/70 px-6 py-20 text-center">
-              <FolderOpen className="mx-auto h-7 w-7 text-[#6B6862]" />
-              <h3 className="mt-3 text-lg font-medium text-[#0A0A0A]">
+            <div className="border border-dashed border-[var(--border-medium)] bg-[var(--bg-card)] px-6 py-20 text-center">
+              <FolderOpen className="mx-auto h-7 w-7 text-[var(--text-secondary)]" />
+              <h3 className="mt-3 text-lg font-medium text-[var(--text-primary)]">
                 {activeAlbum ? `No photos in "${activeAlbum.name}" yet` : 'No matching photos'}
               </h3>
-              <p className="mt-1 text-sm text-[#6B6862]">
+              <p className="mt-1 text-sm text-[var(--text-secondary)]">
                 {activeAlbum
                   ? 'Upload photos to this album from the Admin Console.'
                   : 'Try selecting another category filter.'}
@@ -494,7 +494,7 @@ export function PhotoGalleryView({
           </div>
 
           {/* Bold Dark + Crimson Cross-Division Banner */}
-          <div className="mt-12 flex flex-col items-start justify-between gap-6 border-l-4 border-[#D12424] bg-[#0D0D0B] p-8 text-white sm:flex-row sm:items-center">
+          <div className="mt-12 flex flex-col items-start justify-between gap-6 border border-white/12 border-l-4 border-l-[#D12424] bg-[#141412] p-8 text-white sm:flex-row sm:items-center">
             <div>
               <span className="font-archivo text-[10px] font-medium tracking-[0.14em] uppercase text-[#D12424]">
                 Companion Photography Division

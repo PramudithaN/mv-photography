@@ -136,14 +136,14 @@ export function DesignWorksPage() {
   };
 
   return (
-    <main className="min-h-screen bg-[#EFEEEB] pt-24 pb-24 text-[#0A0A0A]">
+    <main className="min-h-screen bg-[var(--bg-primary)] pt-24 pb-24 text-[var(--text-primary)]">
       {/* Page Header */}
       <div className="mx-auto max-w-[1440px] px-6 sm:px-10 lg:px-16">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b-[1.5px] border-[#CCC9C4] pb-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b-[1.5px] border-[var(--border-rule)] pb-5">
           <Link
             to="/#design"
             data-cursor="BACK"
-            className="inline-flex min-h-[44px] items-center gap-2 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[#6B6862] transition-colors hover:text-[var(--accent-primary)]"
+            className="inline-flex min-h-[44px] items-center gap-2 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to Portfolio
@@ -154,16 +154,16 @@ export function DesignWorksPage() {
         </div>
 
         <header className="pt-10 pb-10">
-          <span className="paren-label text-[#6B6862]">Design Works · Organized Archive</span>
+          <span className="paren-label text-[var(--text-secondary)]">Design Works · Organized Archive</span>
           <div className="mt-4 flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
             <div>
               <h1
-                className="text-[clamp(2.5rem,6.4vw,5.75rem)] font-medium leading-[0.92] tracking-[-0.03em] text-[#0A0A0A]"
+                className="text-[clamp(2.5rem,6.4vw,5.75rem)] font-medium leading-[0.92] tracking-[-0.03em] text-[var(--text-primary)]"
                 style={{ fontFamily: 'var(--font-space)' }}
               >
                 Manipulations,<br />Flyers &amp; Logos.
               </h1>
-              <p className="mt-4 max-w-xl text-sm leading-relaxed text-[#6B6862] sm:text-base">
+              <p className="mt-4 max-w-xl text-sm leading-relaxed text-[var(--text-secondary)] sm:text-base">
                 Clean, organized visual boards separated by discipline. Inspect photo manipulations,
                 event posters, and brand identity marks together or filter by craft.
               </p>
@@ -181,8 +181,8 @@ export function DesignWorksPage() {
                     data-cursor="FILTER"
                     className={`min-h-[42px] shrink-0 border px-4 py-2 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase transition-colors ${
                       isActive
-                        ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
-                        : 'border-[#B8B5B0] bg-transparent text-[#0A0A0A] hover:border-[#0A0A0A]'
+                        ? 'border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-primary)]'
+                        : 'border-[var(--border-medium)] bg-transparent text-[var(--text-primary)] hover:border-[var(--text-primary)]'
                     }`}
                   >
                     {tab.label}
@@ -211,36 +211,36 @@ export function DesignWorksPage() {
             <section key={group.id} aria-labelledby={`board-${group.id}`} className="w-full">
               {/* Board Header Bar inside container */}
               <div className="mx-auto max-w-[1440px] px-6 sm:px-10 lg:px-16">
-                <div className="flex flex-col justify-between gap-4 border-t-[1.5px] border-[#CCC9C4] pt-6 pb-6 sm:flex-row sm:items-end">
+                <div className="flex flex-col justify-between gap-4 border-t-[1.5px] border-[var(--border-rule)] pt-6 pb-6 sm:flex-row sm:items-end">
                   <div>
                     <div className="flex items-center gap-3">
                       <span className="paren-label text-[var(--accent-primary)]">
                         BOARD {String(visibleIdx + 1).padStart(2, '0')}
                       </span>
-                      <span className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                      <span className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
                         {items.length} {items.length === 1 ? 'Piece' : 'Pieces'}
                       </span>
                     </div>
                     <h2
                       id={`board-${group.id}`}
-                      className="mt-2 text-[clamp(1.75rem,3.6vw,3rem)] font-medium leading-[1] tracking-[-0.025em] text-[#0A0A0A]"
+                      className="mt-2 text-[clamp(1.75rem,3.6vw,3rem)] font-medium leading-[1] tracking-[-0.025em] text-[var(--text-primary)]"
                       style={{ fontFamily: 'var(--font-space)' }}
                     >
                       {group.title}
                     </h2>
-                    <p className="mt-1.5 text-sm text-[#6B6862]">{group.subtitle}</p>
+                    <p className="mt-1.5 text-sm text-[var(--text-secondary)]">{group.subtitle}</p>
                   </div>
 
                   {/* Sharp 0px Palette Swatches (Extracted from board images) */}
                   <div className="flex items-center gap-1.5">
-                    <span className="mr-1.5 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                    <span className="mr-1.5 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
                       Palette
                     </span>
                     {displayPalette.map((hex) => (
                       <span
                         key={hex}
                         title={hex}
-                        className="h-5 w-6 border border-black/15"
+                        className="h-5 w-6 border border-[var(--border-medium)]"
                         style={{ backgroundColor: hex }}
                       />
                     ))}
@@ -265,8 +265,8 @@ export function DesignWorksPage() {
                     data-cursor="INSPECT"
                     className={`group relative w-full cursor-pointer overflow-hidden active:scale-[0.99] ${
                       group.id === 'logos'
-                        ? 'border border-[#CCC9C4]/50 bg-[#FFFFFF]'
-                        : 'bg-[#0D0D0B]'
+                        ? 'border border-white/15 bg-[#EFEEEB]'
+                        : 'bg-[#141412]'
                     }`}
                   >
                     <div className={`${aspectClass} w-full overflow-hidden`}>

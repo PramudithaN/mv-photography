@@ -92,8 +92,17 @@
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-/* Soft ambient studio radial */
+/* Soft dark charcoal studio radial */
 .burgundy-radial {
+  background: radial-gradient(
+    ellipse 64% 58% at 45% 42%,
+    rgba(209, 36, 36, 0.06) 0%,
+    rgba(13, 13, 11, 0.35) 55%,
+    rgba(5, 5, 4, 0.78) 100%
+  );
+}
+
+:root[data-theme='light'] .burgundy-radial {
   background: radial-gradient(
     ellipse 64% 58% at 45% 42%,
     rgba(255, 255, 255, 0.36) 0%,
@@ -155,9 +164,9 @@
   align-items: center;
   justify-content: center;
   gap: 0.75rem;
-  border: 1px solid var(--text-primary);
+  border: 1px solid #0a0a0a;
   border-radius: 0;
-  background-color: var(--text-primary);
+  background-color: #0a0a0a;
   color: #ffffff;
   padding: 0.625rem 1rem;
   font-family: var(--font-sans);
@@ -171,7 +180,7 @@
 
 .btn-pamidor-dark:hover {
   background-color: transparent;
-  color: var(--text-primary);
+  color: #0a0a0a;
 }
 
 .btn-pamidor-outline {
@@ -182,7 +191,7 @@
   border: 1px solid rgba(10, 10, 10, 0.25);
   border-radius: 0;
   background-color: transparent;
-  color: var(--text-primary);
+  color: #0a0a0a;
   padding: 0.625rem 1rem;
   font-family: var(--font-sans);
   font-size: 0.9375rem;
@@ -194,8 +203,8 @@
 }
 
 .btn-pamidor-outline:hover {
-  border-color: var(--text-primary);
-  background-color: var(--text-primary);
+  border-color: #0a0a0a;
+  background-color: #0a0a0a;
   color: #ffffff;
 }
 
@@ -204,10 +213,10 @@
   align-items: center;
   justify-content: center;
   gap: 0.75rem;
-  border: 1px solid #ffffff;
+  border: 1px solid #efeeeb;
   border-radius: 0;
-  background-color: #ffffff;
-  color: var(--text-primary);
+  background-color: #efeeeb;
+  color: #0a0a0a;
   padding: 0.75rem 1.25rem;
   font-family: var(--font-sans);
   font-size: 0.9375rem;
@@ -224,6 +233,31 @@
   color: #ffffff;
 }
 
+.btn-pamidor-light-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  border: 1px solid rgba(239, 238, 235, 0.32);
+  border-radius: 0;
+  background-color: transparent;
+  color: #efeeeb;
+  padding: 0.75rem 1.25rem;
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.4;
+  transition: background-color 0.3s var(--ease-editorial),
+    color 0.3s var(--ease-editorial),
+    border-color 0.3s var(--ease-editorial);
+}
+
+.btn-pamidor-light-outline:hover {
+  border-color: #efeeeb;
+  background-color: #efeeeb;
+  color: #0a0a0a;
+}
+
 /* Arrow rotation helper for Pamidor buttons */
 .pamidor-arrow {
   transition: transform 0.3s var(--ease-editorial);
@@ -232,7 +266,8 @@
 .group\/btn:hover .pamidor-arrow,
 .btn-pamidor-dark:hover .pamidor-arrow,
 .btn-pamidor-outline:hover .pamidor-arrow,
-.btn-pamidor-light:hover .pamidor-arrow {
+.btn-pamidor-light:hover .pamidor-arrow,
+.btn-pamidor-light-outline:hover .pamidor-arrow {
   transform: rotate(-45deg);
 }
 

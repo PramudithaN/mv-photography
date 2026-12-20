@@ -24,7 +24,7 @@ export function BackToTopButton() {
       onClick={handleClick}
       aria-label="Back to top"
       data-cursor="TOP"
-      className={`group fixed right-5 bottom-5 z-40 flex h-11 items-center gap-2 border border-[#0A0A0A] bg-[#0A0A0A] px-3.5 font-archivo text-[10px] font-medium tracking-[0.14em] uppercase text-white shadow-[0_14px_30px_-10px_rgba(10,10,10,0.35)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] sm:right-8 sm:bottom-8 ${
+      className={`group fixed right-5 bottom-5 z-40 flex h-11 items-center gap-2 border border-[var(--text-primary)] bg-[var(--text-primary)] px-3.5 font-archivo text-[10px] font-medium tracking-[0.14em] uppercase text-[var(--bg-primary)] shadow-[0_14px_30px_-8px_rgba(0,0,0,0.45)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white sm:right-8 sm:bottom-8 ${
         visible
           ? 'pointer-events-auto translate-y-0 opacity-100'
           : 'pointer-events-none translate-y-3 opacity-0'
