@@ -570,30 +570,23 @@ export function UnifiedCameraHome() {
       })();
       const targetRedBlend = designMorph.red;
 
-      // Full Solid -> Crisp White Wireframe morph showcased in the dark Skillset band (outside #design)
-      const targetSkillWire = (() => {
-        const el = skillsetWrapRef.current;
-        if (!el) return 0;
-        const r = el.getBoundingClientRect();
-        const enter = smoothstep(1 - (r.top - vh * 0.35) / (vh * 0.65));
-        const exit = smoothstep((r.bottom - vh * 0.15) / (vh * 0.55));
-        return clamp01(Math.min(enter, exit));
-      })();
-
-      // Wireframe morph plays across Skillset & smoothly resolves back into solid inside #disassembly
+      // Wireframe morph plays prominently on entry to #disassembly (light studio canvas),
+      // so the solid -> technical blueprint wireframe -> solid 11-part explode is unmistakably visible!
       const targetDisassemblyWire = (() => {
         const el = disassemblySecRef.current;
         if (!el) return 0;
         const r = el.getBoundingClientRect();
-        const enter = smoothstep(1 - (r.top - vh * 0.35) / (vh * 0.5));
-        const settle = smoothstep((r.top + vh * 0.05) / (vh * 0.55));
+        // Enter from below viewport bottom (r.top: 0.95*vh -> 0.25*vh) -> full 1.0 wireframe
+        const enter = smoothstep(1 - (r.top - vh * 0.22) / (vh * 0.65));
+        // Resolve back into solid as section settles into center (r.top: 0.08*vh -> -0.35*vh)
+        const settle = smoothstep((r.top + vh * 0.35) / (vh * 0.45));
         return clamp01(Math.min(enter, settle));
       })();
 
-      const targetWireAmount = clamp01(Math.max(targetSkillWire, targetDisassemblyWire));
+      const targetWireAmount = targetDisassemblyWire;
       const targetSolidAlpha = (() => {
         if (targetWireAmount > 0.01) {
-          return lerp(1, 0.05, smoothstep(clamp01(targetWireAmount * 1.15)));
+          return lerp(1, 0.08, smoothstep(clamp01(targetWireAmount * 1.15)));
         }
         return 1;
       })();
@@ -731,7 +724,8 @@ export function UnifiedCameraHome() {
         Object.assign(out, poses[0].p);
       }
 
-      const designHideFade = 1 - smoothstep(clamp01(targetRedBlend * 1.45));
+      // Smoothly fade ONLY the 3D camera out inside #design (keeping the red background 100% solid)
+      const designHideFade = 1 - smoothstep(clamp01((targetRedBlend - 0.12) / 0.55));
       const heroMosaicFade = smoothstep(clamp01(wHero * 1.15));
       return {
         pagePct,
@@ -801,11 +795,14 @@ export function UnifiedCameraHome() {
       // Fast trace-in curve so wireframe draws visibly over the dissolving solid body
       const drawProgress = smoothstep(clamp01(cur.wireAmount * 1.15));
       // Razor-crisp CAD wireframe (clean edges without chalky white smudge on dense lens rings)
-      edgeMat.color.copy(darkEdgeColor).lerp(whiteEdgeColor, wireEase);
-      edgeMat.opacity = lerp(0.14, 0.85, wireEase);
+      // Crisp graphite blueprint wireframe on light studio canvas, white only if over dark/red
+      const onDarkCanvas = clamp01(cur.redBlend * 1.6);
+      edgeMat.color.copy(darkEdgeColor).lerp(whiteEdgeColor, onDarkCanvas);
+      edgeMat.opacity = lerp(0.14, 0.92, wireEase);
 
+      wireframeMat.color.copy(darkEdgeColor).lerp(whiteEdgeColor, onDarkCanvas);
       wireframeMat.visible = drawProgress > 0.01;
-      wireframeMat.opacity = wireEase * 0.18;
+      wireframeMat.opacity = wireEase * (onDarkCanvas > 0.3 ? 0.22 : 0.34);
       for (let i = 0; i < wireGeometries.length; i++) {
         const wg = wireGeometries[i];
         wg.geo.setDrawRange(0, Math.floor((wg.maxCount / 2) * drawProgress) * 2);
