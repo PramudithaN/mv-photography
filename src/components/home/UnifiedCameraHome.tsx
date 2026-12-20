@@ -220,32 +220,12 @@ export function UnifiedCameraHome() {
 
   const lensDomeRef = useRef<HTMLDivElement | null>(null);
   const lensInnerGridRef = useRef<HTMLDivElement | null>(null);
-  const lensWarpBoxRef = useRef<HTMLDivElement | null>(null);
-  const lensWarpGridRef = useRef<HTMLDivElement | null>(null);
-  const lensOpticsRef = useRef<HTMLDivElement | null>(null);
-  const lensEdgeBlurRef = useRef<HTMLDivElement | null>(null);
   const lensContainerRef = useRef<HTMLDivElement | null>(null);
-  const meniscusClipPathRef = useRef<SVGPathElement | null>(null);
-  const meniscusEdgePathRef = useRef<SVGPathElement | null>(null);
-  const meniscusShadowPathRef = useRef<SVGPathElement | null>(null);
-  const lensSmoothedRef = useRef<{
-    x: number;
-    y: number;
-    vx: number;
-    vy: number;
-    initialized: boolean;
-    opacity: number;
-    lastMergeT: number;
-    wobble: number;
-  }>({
+  const lensSmoothedRef = useRef<{ x: number; y: number; initialized: boolean; opacity: number }>({
     x: 0,
     y: 0,
-    vx: 0,
-    vy: 0,
     initialized: false,
     opacity: 0,
-    lastMergeT: 0,
-    wobble: 0,
   });
   const lastLensPointerRef = useRef<{ x: number; y: number; overCopy: boolean; active: boolean }>({
     x: 0,
@@ -293,17 +273,10 @@ export function UnifiedCameraHome() {
     }
   }, []);
 
-  const updateLensDroplet = (smoothStep = false, timeMs = 0) => {
+  const updateLensPosition = (smoothStep = false) => {
     const dome = lensDomeRef.current;
     const inner = lensInnerGridRef.current;
-    const warpBox = lensWarpBoxRef.current;
-    const warpGrid = lensWarpGridRef.current;
-    const opticsEl = lensOpticsRef.current;
-    const edgeBlurEl = lensEdgeBlurRef.current;
     const container = lensContainerRef.current;
-    const clipPathEl = meniscusClipPathRef.current;
-    const edgePathEl = meniscusEdgePathRef.current;
-    const shadowPathEl = meniscusShadowPathRef.current;
     const heroEl = heroSecRef.current;
     const ptr = lastLensPointerRef.current;
     const sm = lensSmoothedRef.current;
@@ -311,7 +284,7 @@ export function UnifiedCameraHome() {
     const vh = window.innerHeight || 900;
     const vw = window.innerWidth || 1440;
     const isDesktop = vw >= 1024;
-    const R = 144; // 288px diameter
+    const LENS_HALF = 140; // 280px diameter
     const heroRect = heroEl?.getBoundingClientRect();
     const heroBottom = heroRect ? heroRect.bottom : vh;
 
@@ -322,21 +295,16 @@ export function UnifiedCameraHome() {
     }
 
     if (!dome) return;
-    const targetOpacity = !isDesktop || !ptr.active ? 0 : ptr.overCopy ? 0.1 : 1;
+    const targetOpacity = !isDesktop || !ptr.active ? 0 : ptr.overCopy ? 0.08 : 1;
     if (!sm.initialized && ptr.active) {
       sm.x = ptr.x;
       sm.y = ptr.y;
-      sm.vx = 0;
-      sm.vy = 0;
       sm.initialized = true;
     }
 
     if (smoothStep && sm.initialized) {
-      // Damped harmonic spring physics for weighty liquid mercury glide & subtle momentum
-      sm.vx = (sm.vx + (ptr.x - sm.x) * 0.16) * 0.68;
-      sm.vy = (sm.vy + (ptr.y - sm.y) * 0.16) * 0.68;
-      sm.x += sm.vx;
-      sm.y += sm.vy;
+      sm.x = lerp(sm.x, ptr.x, 0.24);
+      sm.y = lerp(sm.y, ptr.y, 0.24);
       sm.opacity = lerp(sm.opacity, targetOpacity, ptr.active ? 0.2 : 0.14);
     } else {
       sm.opacity = targetOpacity;
@@ -344,118 +312,33 @@ export function UnifiedCameraHome() {
 
     if (!isDesktop || (!ptr.active && sm.opacity <= 0.01)) {
       dome.style.opacity = '0';
-      if (edgePathEl) edgePathEl.setAttribute('opacity', '0');
-      if (shadowPathEl) shadowPathEl.setAttribute('opacity', '0');
       return;
     }
 
     const x = sm.x;
     const y = sm.y;
-    const gap = heroBottom - (y + R); // >0 = floating above line, <=0 = merged into line
-
-    // Living magnetic capture -> capillary meniscus bridge -> spreading flat hairline
-    const magnetRange = 135;
-    const u = clamp01((magnetRange - gap) / (magnetRange + R * 1.2));
-    const pull = smoothstep(clamp01(u / 0.36));
-    const spread = smoothstep(clamp01((u - 0.14) / 0.86));
-    const k = 0.55228475;
-
-    // Excite subtle liquid surface-tension wobble when droplet enters/exits the edge
-    const mergeDelta = Math.abs(u - sm.lastMergeT);
-    sm.lastMergeT = u;
-    sm.wobble = Math.min(1, sm.wobble * 0.92 + mergeDelta * 9.5);
-    const wave =
-      Math.sin(timeMs * 0.009) * sm.wobble * 7.5 * (1 - spread * 0.65);
-
-    // Subtle velocity squash & stretch when floating freely
-    const speed = Math.min(28, Math.hypot(sm.vx, sm.vy));
-    const freeStretch = (speed / 28) * (1 - pull) * 0.095;
-    const horizR = R * (1 + Math.abs(sm.vx) / Math.max(1, speed) * freeStretch - Math.abs(sm.vy) / Math.max(1, speed) * freeStretch * 0.6);
-    const vertR = R * (1 + Math.abs(sm.vy) / Math.max(1, speed) * freeStretch - Math.abs(sm.vx) / Math.max(1, speed) * freeStretch * 0.6);
-
-    // Single seamless symmetric closed Bezier curve (exact circle at u=0, smooth rounded Gaussian bell-curve at u>0)
-    const bottomY = lerp(y + vertR, heroBottom, pull);
-    const rawPeak = lerp(y - vertR, heroBottom - 1.5, Math.pow(spread, 1.25));
-    const peakY = Math.min(bottomY - 1.5, rawPeak + wave);
-    const height = Math.max(1.5, bottomY - peakY);
-    const midY = lerp(y, peakY + height * 0.6, pull);
-    const footW = lerp(0, R * 2.6, Math.pow(pull, 1.08) * (0.36 + 0.64 * spread));
-    const midW = lerp(horizR, R * 0.72, spread) + Math.cos(timeMs * 0.009) * sm.wobble * 3.5 * (1 - spread);
-
-    // Narrow crown tangent (0.42) eliminates the boxy flat-top doorway look -> true rounded liquid drop
-    const lowerOut = lerp(k * horizR, Math.max(k * R * 0.8, footW * 0.52), pull);
-    const lowerUp = lerp(k * vertR, (bottomY - midY) * 0.45, pull);
-    const upperOut = lerp(k * horizR, midW * 0.42, spread);
-    const upperSide = lerp(k * vertR, (midY - peakY) * 0.48, spread);
-
-    const d = [
-      `M ${(x - footW).toFixed(1)} ${bottomY.toFixed(1)}`,
-      `C ${(x - lowerOut).toFixed(1)} ${bottomY.toFixed(1)}, ${(x - midW).toFixed(1)} ${(midY + lowerUp).toFixed(1)}, ${(x - midW).toFixed(1)} ${midY.toFixed(1)}`,
-      `C ${(x - midW).toFixed(1)} ${(midY - upperSide).toFixed(1)}, ${(x - upperOut).toFixed(1)} ${peakY.toFixed(1)}, ${x.toFixed(1)} ${peakY.toFixed(1)}`,
-      `C ${(x + upperOut).toFixed(1)} ${peakY.toFixed(1)}, ${(x + midW).toFixed(1)} ${(midY - upperSide).toFixed(1)}, ${(x + midW).toFixed(1)} ${midY.toFixed(1)}`,
-      `C ${(x + midW).toFixed(1)} ${(midY + lowerUp).toFixed(1)}, ${(x + lowerOut).toFixed(1)} ${bottomY.toFixed(1)}, ${(x + footW).toFixed(1)} ${bottomY.toFixed(1)}`,
-      'Z',
-    ].join(' ');
-
-    const dissolve = 1 - Math.pow(spread, 1.55) * 0.9;
-    const visAlpha = u >= 0.992 ? 0 : sm.opacity * dissolve;
-    if (clipPathEl) clipPathEl.setAttribute('d', d);
-    if (edgePathEl) {
-      edgePathEl.setAttribute('d', d);
-      edgePathEl.setAttribute('opacity', String((visAlpha * (0.45 + 0.55 * pull)).toFixed(3)));
-    }
-    if (shadowPathEl) {
-      shadowPathEl.setAttribute('d', d);
-      shadowPathEl.setAttribute('opacity', String((visAlpha * (1 - spread * 0.5)).toFixed(3)));
-    }
-
-    dome.style.opacity = String(visAlpha.toFixed(3));
-
-    const zoom = 1.28;
-    const cy = lerp(y, peakY + height * 0.5, pull);
-    const offsetX = x - x * zoom;
-    const offsetY = cy - cy * zoom;
+    dome.style.transform = `translate3d(${(x - LENS_HALF).toFixed(1)}px, ${(y - LENS_HALF).toFixed(1)}px, 0)`;
+    dome.style.opacity = String(sm.opacity.toFixed(3));
 
     if (inner) {
+      const zoom = 1.28;
+      const offsetX = x - x * zoom - (x - LENS_HALF);
+      const offsetY = y - y * zoom - (y - LENS_HALF);
       inner.style.width = `${vw}px`;
       inner.style.height = `${vh}px`;
       inner.style.transformOrigin = '0 0';
       inner.style.transform = `translate3d(${offsetX.toFixed(1)}px, ${offsetY.toFixed(1)}px, 0) scale(${zoom})`;
     }
-
-    // Smoothly fade circular optics BEFORE the meniscus spreads so a circle NEVER shows inside the bell-curve
-    const circleOpticsAlpha = clamp01(1 - pull * 1.35);
-    const boxLeft = x - R;
-    const boxTop = cy - R;
-    if (warpBox) {
-      warpBox.style.transform = `translate3d(${boxLeft.toFixed(1)}px, ${boxTop.toFixed(1)}px, 0)`;
-      warpBox.style.opacity = String(circleOpticsAlpha.toFixed(3));
-    }
-    if (warpGrid) {
-      warpGrid.style.width = `${vw}px`;
-      warpGrid.style.height = `${vh}px`;
-      warpGrid.style.transformOrigin = '0 0';
-      warpGrid.style.transform = `translate3d(${(offsetX - boxLeft).toFixed(1)}px, ${(offsetY - boxTop).toFixed(1)}px, 0) scale(${zoom})`;
-    }
-
-    if (edgeBlurEl) {
-      edgeBlurEl.style.transform = `translate3d(${boxLeft.toFixed(1)}px, ${boxTop.toFixed(1)}px, 0)`;
-      edgeBlurEl.style.opacity = String(circleOpticsAlpha.toFixed(3));
-    }
-    if (opticsEl) {
-      opticsEl.style.transform = `translate3d(${boxLeft.toFixed(1)}px, ${boxTop.toFixed(1)}px, 0)`;
-      opticsEl.style.opacity = String(circleOpticsAlpha.toFixed(3));
-    }
   };
 
   useEffect(() => {
     let lensRaf = 0;
-    const loop = (t: number) => {
-      updateLensDroplet(true, t);
+    const loop = () => {
+      updateLensPosition(true);
       lensRaf = requestAnimationFrame(loop);
     };
     lensRaf = requestAnimationFrame(loop);
-    const onResize = () => updateLensDroplet(false, 0);
+    const onResize = () => updateLensPosition(false);
     window.addEventListener('resize', onResize, { passive: true });
     return () => {
       cancelAnimationFrame(lensRaf);
@@ -1178,43 +1061,23 @@ export function UnifiedCameraHome() {
             </div>
             <div className="absolute inset-0 bg-[#EFEEEB]/50" />
 
-            {/* SVG Metaball Meniscus Clip + Uplifted Shadow + Specular Rim */}
-            <svg
-              aria-hidden="true"
-              className="pointer-events-none fixed inset-0 z-0 hidden h-screen w-screen lg:block"
-            >
-              <defs>
-                <clipPath id="droplet-meniscus-clip" clipPathUnits="userSpaceOnUse">
-                  <path ref={meniscusClipPathRef} d="M -999 -999 Z" />
-                </clipPath>
-                <filter id="droplet-lift-shadow" x="-30%" y="-30%" width="160%" height="180%">
-                  <feDropShadow dx="0" dy="18" stdDeviation="20" floodColor="#0A0A0A" floodOpacity="0.28" />
-                </filter>
-              </defs>
-              <path
-                ref={meniscusShadowPathRef}
-                d="M -999 -999 Z"
-                fill="rgba(255,255,255,0.02)"
-                filter="url(#droplet-lift-shadow)"
-                opacity="0"
-              />
-            </svg>
-
-            {/* Edgeless Curved Liquid-Glass Optical Lens (clipped to exact smooth meniscus SVG path) */}
+            {/* Edgeless Curved Liquid-Glass Optical Lens Dome (pure b3e2495 lens, no meniscus morph) */}
             <div
               ref={lensDomeRef}
-              className="pointer-events-none fixed inset-0 hidden opacity-0 lg:block"
+              className="pointer-events-none fixed left-0 top-0 hidden h-[280px] w-[280px] overflow-hidden rounded-full opacity-0 transition-opacity duration-300 lg:block"
               style={{
-                clipPath: 'url(#droplet-meniscus-clip)',
-                WebkitClipPath: 'url(#droplet-meniscus-clip)',
-                willChange: 'opacity',
+                willChange: 'transform, opacity',
+                boxShadow:
+                  '0 36px 76px -10px rgba(10,10,10,0.42), 0 14px 30px -6px rgba(10,10,10,0.22)',
               }}
             >
-              {/* Base sharp zoomed mosaic (fills wide flared meniscus feet seamlessly) */}
+              {/* Magnified sharp grid warped through the spherical liquid-glass displacement filter */}
               <div
-                className="h-full w-full"
+                className="h-full w-full overflow-hidden rounded-full"
                 style={{
-                  filter: 'saturate(1.18) contrast(1.06)',
+                  filter: lensWarpUrl
+                    ? 'url(#liquid-lens-warp) saturate(1.22) contrast(1.08)'
+                    : 'saturate(1.22) contrast(1.08)',
                 }}
               >
                 <div
@@ -1235,39 +1098,9 @@ export function UnifiedCameraHome() {
                 </div>
               </div>
 
-              {/* Localized Spherical Fisheye Warp (real Snell-law feDisplacementMap barrel bend on droplet) */}
+              {/* Optical edge blur falloff (razor-sharp center, softly refracted blurred glass rim) */}
               <div
-                ref={lensWarpBoxRef}
-                className="pointer-events-none absolute left-0 top-0 h-[288px] w-[288px] overflow-hidden rounded-full"
-                style={{
-                  filter: lensWarpUrl
-                    ? 'url(#liquid-lens-warp) saturate(1.26) contrast(1.09)'
-                    : 'saturate(1.22) contrast(1.06)',
-                  willChange: 'transform, opacity',
-                }}
-              >
-                <div
-                  ref={lensWarpGridRef}
-                  className="grid grid-cols-4 gap-1 opacity-100 sm:grid-cols-6 lg:grid-cols-8"
-                >
-                  {heroMosaicItems.map((item, idx) => (
-                    <div key={`warp-${item.id}-${idx}`} className="h-full w-full overflow-hidden">
-                      <img
-                        src={item.src}
-                        alt=""
-                        loading="lazy"
-                        decoding="async"
-                        className="h-full w-full object-cover object-top"
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Optical edge blur falloff (exact b3e2495 glass rim softening) */}
-              <div
-                ref={lensEdgeBlurRef}
-                className="pointer-events-none absolute left-0 top-0 h-[288px] w-[288px] rounded-full"
+                className="pointer-events-none absolute inset-0 rounded-full"
                 style={{
                   backdropFilter: 'blur(7px) saturate(1.3)',
                   WebkitBackdropFilter: 'blur(7px) saturate(1.3)',
@@ -1275,63 +1108,45 @@ export function UnifiedCameraHome() {
                     'radial-gradient(circle, transparent 0%, transparent 56%, rgba(0,0,0,0.65) 78%, rgba(0,0,0,1) 100%)',
                   WebkitMaskImage:
                     'radial-gradient(circle, transparent 0%, transparent 56%, rgba(0,0,0,0.65) 78%, rgba(0,0,0,1) 100%)',
-                  willChange: 'transform, opacity',
                 }}
               />
 
-              {/* Exact b3e2495 chromatic dispersion fringe, sculpted dome shading & dual curved glass specular arcs */}
+              {/* Subtle chromatic dispersion glass fringe (warm red / cool cyan optical rim) */}
               <div
-                ref={lensOpticsRef}
-                className="pointer-events-none absolute left-0 top-0 h-[288px] w-[288px] overflow-hidden rounded-full"
+                className="pointer-events-none absolute inset-0 rounded-full"
                 style={{
                   boxShadow:
                     'inset 2px 1px 6px rgba(255,95,95,0.22), inset -2px -1px 6px rgba(70,210,255,0.22), inset 0 3px 16px rgba(255,255,255,0.9), inset 0 -16px 32px rgba(0,0,0,0.32)',
-                  willChange: 'transform, opacity',
                 }}
-              >
-                {/* Sculpted dome shading & inner spherical vignette */}
-                <div
-                  className="pointer-events-none absolute inset-0 rounded-full"
-                  style={{
-                    background:
-                      'radial-gradient(circle at 28% 22%, rgba(255,255,255,0.44) 0%, rgba(255,255,255,0.1) 22%, transparent 48%), radial-gradient(circle at 50% 50%, transparent 56%, rgba(10,10,10,0.32) 100%)',
-                  }}
-                />
-
-                {/* Primary curved glass specular highlight arc (top-left) */}
-                <div
-                  className="pointer-events-none absolute left-[11%] top-[7%] h-[32%] w-[48%] -rotate-[24deg] rounded-full opacity-75 blur-[2.5px]"
-                  style={{
-                    background:
-                      'linear-gradient(180deg, rgba(255,255,255,0.88) 0%, rgba(255,255,255,0) 100%)',
-                  }}
-                />
-
-                {/* Secondary subtle rim bounce glint (bottom-right) */}
-                <div
-                  className="pointer-events-none absolute bottom-[8%] right-[12%] h-[16%] w-[34%] -rotate-[24deg] rounded-full opacity-45 blur-[3px]"
-                  style={{
-                    background:
-                      'linear-gradient(0deg, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0) 100%)',
-                  }}
-                />
-              </div>
-            </div>
-
-            {/* Subtle Glossy Rim Highlight hugging the exact morphing meniscus edge */}
-            <svg
-              aria-hidden="true"
-              className="pointer-events-none fixed inset-0 z-[2] hidden h-screen w-screen lg:block"
-            >
-              <path
-                ref={meniscusEdgePathRef}
-                d="M -999 -999 Z"
-                fill="rgba(255,255,255,0.06)"
-                stroke="rgba(255,255,255,0.62)"
-                strokeWidth="1.5"
-                opacity="0"
               />
-            </svg>
+
+              {/* Sculpted dome shading & inner spherical vignette (completely edgeless, no border ring) */}
+              <div
+                className="pointer-events-none absolute inset-0 rounded-full"
+                style={{
+                  background:
+                    'radial-gradient(circle at 28% 22%, rgba(255,255,255,0.44) 0%, rgba(255,255,255,0.1) 22%, transparent 48%), radial-gradient(circle at 50% 50%, transparent 56%, rgba(10,10,10,0.32) 100%)',
+                }}
+              />
+
+              {/* Primary curved glass specular highlight arc (top-left) */}
+              <div
+                className="pointer-events-none absolute left-[11%] top-[7%] h-[32%] w-[48%] -rotate-[24deg] rounded-full opacity-75 blur-[2.5px]"
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(255,255,255,0.88) 0%, rgba(255,255,255,0) 100%)',
+                }}
+              />
+
+              {/* Secondary subtle rim bounce glint (bottom-right) */}
+              <div
+                className="pointer-events-none absolute bottom-[8%] right-[12%] h-[16%] w-[34%] -rotate-[24deg] rounded-full opacity-45 blur-[3px]"
+                style={{
+                  background:
+                    'linear-gradient(0deg, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0) 100%)',
+                }}
+              />
+            </div>
           </div>
         )}
 
