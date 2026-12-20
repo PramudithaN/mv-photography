@@ -438,7 +438,7 @@ export function PhotoGalleryView({
         <div
           key={`${selectedCategory}-${selectedAlbumId ?? 'all'}-${viewMode}`}
           ref={gridRef}
-          className="grid w-full grid-cols-1 gap-0 sm:grid-cols-2 lg:grid-cols-3"
+          className="w-full columns-1 gap-0 sm:columns-2 lg:columns-3"
         >
           {filtered.map((photo, realIdx) => (
             <article
@@ -453,17 +453,15 @@ export function PhotoGalleryView({
                 }
               }}
               data-cursor="INSPECT"
-              className="gallery-plate group relative w-full cursor-pointer overflow-hidden bg-[#0D0D0B] active:scale-[0.99]"
+              className="gallery-plate group relative mb-0 block w-full break-inside-avoid cursor-pointer overflow-hidden bg-[#0D0D0B] active:scale-[0.99]"
             >
-              <div className={isSouthframe ? 'aspect-[4/3] w-full overflow-hidden' : 'aspect-[4/5] w-full overflow-hidden'}>
-                <img
-                  src={photo.thumbSrc || photo.src}
-                  alt={photo.alt}
-                  loading="lazy"
-                  decoding="async"
-                  className="h-full w-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-[1.04]"
-                />
-              </div>
+              <img
+                src={photo.thumbSrc || photo.src}
+                alt={photo.alt}
+                loading="lazy"
+                decoding="async"
+                className="block h-auto w-full transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+              />
               <div className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/75 via-transparent to-transparent p-4 opacity-100 transition-opacity duration-300 sm:p-5 sm:opacity-0 sm:group-hover:opacity-100">
                 <div className="flex items-end justify-between gap-3 text-white">
                   <div className="min-w-0">
