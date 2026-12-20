@@ -228,6 +228,13 @@ export function UnifiedCameraHome() {
 
   const lensDomeRef = useRef<HTMLDivElement | null>(null);
   const lensInnerGridRef = useRef<HTMLDivElement | null>(null);
+  const lensContainerRef = useRef<HTMLDivElement | null>(null);
+  const lastLensPointerRef = useRef<{ x: number; y: number; overCopy: boolean; active: boolean }>({
+    x: 0,
+    y: 0,
+    overCopy: false,
+    active: false,
+  });
   const [lensWarpUrl, setLensWarpUrl] = useState<string>('');
 
   // Generate a high-precision radial spherical displacement map for real curved glass lens refraction
@@ -272,31 +279,84 @@ export function UnifiedCameraHome() {
   const LENS_SIZE = 280;
   const LENS_HALF = LENS_SIZE / 2;
 
-  const handleHeroMouseMove = (e: React.MouseEvent<HTMLElement>) => {
-    const x = e.clientX;
-    const y = e.clientY;
-    const overCopy = Boolean(
-      (e.target as HTMLElement | null)?.closest('a, button, h1, p, [data-lens-hide="true"]')
-    );
-    if (lensDomeRef.current) {
-      lensDomeRef.current.style.transform = `translate3d(${x - LENS_HALF}px, ${y - LENS_HALF}px, 0)`;
-      lensDomeRef.current.style.opacity = overCopy ? '0.08' : '1';
+  const updateLensDroplet = () => {
+    const dome = lensDomeRef.current;
+    const inner = lensInnerGridRef.current;
+    const container = lensContainerRef.current;
+    const heroEl = heroSecRef.current;
+    const ptr = lastLensPointerRef.current;
+
+    const vh = window.innerHeight || 900;
+    const heroRect = heroEl?.getBoundingClientRect();
+    const heroBottom = heroRect ? heroRect.bottom : vh;
+
+    // Clip the Hero mosaic & lens cleanly at the #about-intro hairline boundary
+    if (container) {
+      const bottomInset = Math.max(0, vh - heroBottom);
+      container.style.clipPath = `inset(0px 0px ${bottomInset}px 0px)`;
     }
-    if (lensInnerGridRef.current) {
+
+    if (!dome || !ptr.active) return;
+
+    const x = ptr.x;
+    const y = ptr.y;
+
+    // Surface-tension droplet suction physics when approaching the Hero bottom boundary
+    const overlap = y + LENS_HALF - heroBottom;
+    const suction = Math.max(0, Math.min(1, overlap / (LENS_HALF * 1.15)));
+    const sx = 1 + suction * 0.24; // spreads wider along the glass edge
+    const sy = 1 - suction * 0.22; // squashes softly against the seam
+
+    // Keep bottom rim pressed gently along the boundary as it suctions
+    const pullY = y - LENS_HALF - Math.max(0, overlap * 0.34);
+
+    // Flatten bottom corners into a meniscus water-droplet profile
+    const bottomCornerX = Math.round(50 - suction * 36);
+    const bottomCornerY = Math.round(50 - suction * 42);
+    const topCornerY = Math.round(50 + suction * 8);
+
+    dome.style.borderRadius = `50% 50% ${bottomCornerX}% ${bottomCornerX}% / ${topCornerY}% ${topCornerY}% ${bottomCornerY}% ${bottomCornerY}%`;
+    dome.style.transform = `translate3d(${x - LENS_HALF}px, ${pullY}px, 0) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
+    dome.style.opacity = ptr.overCopy ? '0.08' : suction >= 0.98 ? '0' : String((1 - Math.pow(suction, 2.6)).toFixed(2));
+
+    if (inner) {
       const vw = window.innerWidth || 1440;
-      const vh = window.innerHeight || 900;
       const zoom = 1.3;
-      // Align zoomed viewport grid exactly beneath the cursor inside the dome
       const offsetX = LENS_HALF - x * zoom;
       const offsetY = LENS_HALF - y * zoom;
-      lensInnerGridRef.current.style.width = `${vw}px`;
-      lensInnerGridRef.current.style.height = `${vh}px`;
-      lensInnerGridRef.current.style.transformOrigin = '0 0';
-      lensInnerGridRef.current.style.transform = `translate3d(${offsetX}px, ${offsetY}px, 0) scale(${zoom})`;
+      inner.style.width = `${vw}px`;
+      inner.style.height = `${vh}px`;
+      inner.style.transformOrigin = '0 0';
+      inner.style.transform = `translate3d(${offsetX}px, ${offsetY}px, 0) scale(${zoom})`;
     }
   };
 
+  useEffect(() => {
+    const onScroll = () => updateLensDroplet();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleHeroMouseMove = (e: React.MouseEvent<HTMLElement>) => {
+    const overCopy = Boolean(
+      (e.target as HTMLElement | null)?.closest('a, button, h1, p, [data-lens-hide="true"]')
+    );
+    lastLensPointerRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      overCopy,
+      active: true,
+    };
+    updateLensDroplet();
+  };
+
   const handleHeroMouseLeave = () => {
+    lastLensPointerRef.current.active = false;
     if (lensDomeRef.current) {
       lensDomeRef.current.style.opacity = '0';
     }
@@ -932,6 +992,7 @@ export function UnifiedCameraHome() {
         {/* HERO Blurred Background Mosaic + Curved Liquid-Glass Lens (STRICTLY BEHIND 3D Camera) */}
         {heroMosaicItems.length > 0 && (
           <div
+            ref={lensContainerRef}
             aria-hidden="true"
             className="pointer-events-none fixed inset-0 z-[1] overflow-hidden transition-opacity duration-300"
             style={{ opacity: heroGridOpacity }}
@@ -952,12 +1013,14 @@ export function UnifiedCameraHome() {
             </div>
             <div className="absolute inset-0 bg-[#EFEEEB]/50" />
 
-            {/* Edgeless Curved Liquid-Glass Optical Lens Dome (follows cursor at 60fps behind the camera) */}
+            {/* Edgeless Curved Liquid-Glass Optical Lens Dome (suctions like a water droplet at section edge) */}
             <div
               ref={lensDomeRef}
-              className="pointer-events-none fixed left-0 top-0 hidden h-[280px] w-[280px] overflow-hidden rounded-full opacity-0 transition-opacity duration-300 lg:block"
+              className="pointer-events-none fixed left-0 top-0 hidden h-[280px] w-[280px] overflow-hidden opacity-0 transition-[opacity,border-radius] duration-150 ease-out lg:block"
               style={{
-                willChange: 'transform, opacity',
+                borderRadius: '50%',
+                transformOrigin: 'center bottom',
+                willChange: 'transform, opacity, border-radius',
                 boxShadow:
                   '0 36px 76px -10px rgba(10,10,10,0.42), 0 14px 30px -6px rgba(10,10,10,0.22)',
               }}
