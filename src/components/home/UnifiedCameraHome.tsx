@@ -255,10 +255,10 @@ export function UnifiedCameraHome() {
   });
   const [lensWarpUrl, setLensWarpUrl] = useState<string>('');
 
-  // Generate a smooth, gentle radial spherical displacement map (convex magnifying glass, zero tearing)
+  // Exact b3e2495 spherical displacement map for the curved liquid-glass lens
   useEffect(() => {
     try {
-      const size = 256;
+      const size = 384;
       const canvas = document.createElement('canvas');
       canvas.width = size;
       canvas.height = size;
@@ -275,10 +275,9 @@ export function UnifiedCameraHome() {
           let r = 128;
           let g = 128;
           if (dist < 1 && dist > 0.001) {
-            // Balanced radial fisheye barrel curve: clear zoomed center, smooth curved outer pull
-            const strength = Math.pow(dist, 1.45) * (1 - Math.pow(dist, 4) * 0.2);
-            r = Math.round(128 + (dx / dist) * strength * 116);
-            g = Math.round(128 + (dy / dist) * strength * 116);
+            const strength = Math.pow(dist, 1.65) * (1 - Math.pow(dist, 5)) * 1.15;
+            r = Math.round(128 - (dx / dist) * strength * 127);
+            g = Math.round(128 - (dy / dist) * strength * 127);
           }
           const i = (y * size + x) * 4;
           data[i] = Math.max(0, Math.min(255, r));
@@ -1144,7 +1143,7 @@ export function UnifiedCameraHome() {
                 <feDisplacementMap
                   in="SourceGraphic"
                   in2="dispMap"
-                  scale="56"
+                  scale="54"
                   xChannelSelector="R"
                   yChannelSelector="G"
                 />
@@ -1263,40 +1262,58 @@ export function UnifiedCameraHome() {
                 </div>
               </div>
 
-              {/* Visible Curved-Glass Edge Blur Ring (crisp center, dreamy optical falloff at rim) */}
+              {/* Optical edge blur falloff (exact b3e2495 glass rim softening) */}
               <div
                 ref={lensEdgeBlurRef}
                 className="pointer-events-none absolute left-0 top-0 h-[288px] w-[288px] rounded-full"
                 style={{
-                  backdropFilter: 'blur(9.5px) saturate(1.32)',
-                  WebkitBackdropFilter: 'blur(9.5px) saturate(1.32)',
+                  backdropFilter: 'blur(7px) saturate(1.3)',
+                  WebkitBackdropFilter: 'blur(7px) saturate(1.3)',
                   maskImage:
-                    'radial-gradient(circle, transparent 0%, transparent 54%, rgba(0,0,0,0.45) 72%, rgba(0,0,0,0.92) 90%, black 100%)',
+                    'radial-gradient(circle, transparent 0%, transparent 56%, rgba(0,0,0,0.65) 78%, rgba(0,0,0,1) 100%)',
                   WebkitMaskImage:
-                    'radial-gradient(circle, transparent 0%, transparent 54%, rgba(0,0,0,0.45) 72%, rgba(0,0,0,0.92) 90%, black 100%)',
+                    'radial-gradient(circle, transparent 0%, transparent 56%, rgba(0,0,0,0.65) 78%, rgba(0,0,0,1) 100%)',
                   willChange: 'transform, opacity',
                 }}
               />
 
-              {/* Clean Curved Fisheye Glass Specular Arc & Lifted Optical Rim */}
+              {/* Exact b3e2495 chromatic dispersion fringe, sculpted dome shading & dual curved glass specular arcs */}
               <div
                 ref={lensOpticsRef}
-                className="pointer-events-none absolute left-0 top-0 h-[288px] w-[288px] rounded-full"
+                className="pointer-events-none absolute left-0 top-0 h-[288px] w-[288px] overflow-hidden rounded-full"
                 style={{
-                  background: [
-                    'radial-gradient(ellipse 56% 30% at 30% 18%, rgba(255,255,255,0.46) 0%, rgba(255,255,255,0.12) 55%, transparent 100%)',
-                    'radial-gradient(circle at 72% 82%, rgba(255,255,255,0.18) 0%, transparent 34%)',
-                    'radial-gradient(circle at 50% 50%, transparent 56%, rgba(10,10,10,0.12) 80%, rgba(10,10,10,0.34) 100%)',
-                  ].join(', '),
-                  boxShadow: [
-                    'inset 0 2px 14px rgba(255,255,255,0.58)',
-                    'inset 0 -10px 26px rgba(10,10,10,0.28)',
-                    'inset 4px 0 12px rgba(120,210,255,0.18)',
-                    'inset -4px 0 12px rgba(255,140,140,0.18)',
-                  ].join(', '),
+                  boxShadow:
+                    'inset 2px 1px 6px rgba(255,95,95,0.22), inset -2px -1px 6px rgba(70,210,255,0.22), inset 0 3px 16px rgba(255,255,255,0.9), inset 0 -16px 32px rgba(0,0,0,0.32)',
                   willChange: 'transform, opacity',
                 }}
-              />
+              >
+                {/* Sculpted dome shading & inner spherical vignette */}
+                <div
+                  className="pointer-events-none absolute inset-0 rounded-full"
+                  style={{
+                    background:
+                      'radial-gradient(circle at 28% 22%, rgba(255,255,255,0.44) 0%, rgba(255,255,255,0.1) 22%, transparent 48%), radial-gradient(circle at 50% 50%, transparent 56%, rgba(10,10,10,0.32) 100%)',
+                  }}
+                />
+
+                {/* Primary curved glass specular highlight arc (top-left) */}
+                <div
+                  className="pointer-events-none absolute left-[11%] top-[7%] h-[32%] w-[48%] -rotate-[24deg] rounded-full opacity-75 blur-[2.5px]"
+                  style={{
+                    background:
+                      'linear-gradient(180deg, rgba(255,255,255,0.88) 0%, rgba(255,255,255,0) 100%)',
+                  }}
+                />
+
+                {/* Secondary subtle rim bounce glint (bottom-right) */}
+                <div
+                  className="pointer-events-none absolute bottom-[8%] right-[12%] h-[16%] w-[34%] -rotate-[24deg] rounded-full opacity-45 blur-[3px]"
+                  style={{
+                    background:
+                      'linear-gradient(0deg, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0) 100%)',
+                  }}
+                />
+              </div>
             </div>
 
             {/* Subtle Glossy Rim Highlight hugging the exact morphing meniscus edge */}
