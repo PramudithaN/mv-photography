@@ -150,7 +150,7 @@ export function SelectedProjectsSection() {
   return (
     <section
       id="projects"
-      className="relative overflow-hidden border-t-[3px] border-[#D12424] bg-[#FFFFFF] py-24 text-[#0A0A0A] lg:py-32"
+      className="relative overflow-hidden border-t-[3px] border-[#D12424] bg-[#FFFFFF]/72 py-24 text-[#0A0A0A] backdrop-blur-[2px] lg:py-32"
     >
       {/* Section Header */}
       <div className="mx-auto max-w-[1440px] px-6 sm:px-10 lg:px-16">
