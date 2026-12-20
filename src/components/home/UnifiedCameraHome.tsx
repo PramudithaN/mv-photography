@@ -229,6 +229,9 @@ export function UnifiedCameraHome() {
   const lensDomeRef = useRef<HTMLDivElement | null>(null);
   const lensInnerGridRef = useRef<HTMLDivElement | null>(null);
   const lensContainerRef = useRef<HTMLDivElement | null>(null);
+  const meniscusClipPathRef = useRef<SVGPathElement | null>(null);
+  const meniscusEdgePathRef = useRef<SVGPathElement | null>(null);
+  const meniscusShadowPathRef = useRef<SVGPathElement | null>(null);
   const lastLensPointerRef = useRef<{ x: number; y: number; overCopy: boolean; active: boolean }>({
     x: 0,
     y: 0,
@@ -280,14 +283,16 @@ export function UnifiedCameraHome() {
     const dome = lensDomeRef.current;
     const inner = lensInnerGridRef.current;
     const container = lensContainerRef.current;
+    const clipPathEl = meniscusClipPathRef.current;
+    const edgePathEl = meniscusEdgePathRef.current;
+    const shadowPathEl = meniscusShadowPathRef.current;
     const heroEl = heroSecRef.current;
     const ptr = lastLensPointerRef.current;
 
     const vh = window.innerHeight || 900;
     const vw = window.innerWidth || 1440;
     const isDesktop = vw >= 1024;
-    const lensSize = 280;
-    const lensHalf = lensSize / 2;
+    const R = 140; // 280px diameter
     const heroRect = heroEl?.getBoundingClientRect();
     const heroBottom = heroRect ? heroRect.bottom : vh;
 
@@ -300,49 +305,74 @@ export function UnifiedCameraHome() {
     if (!dome) return;
     if (!isDesktop || !ptr.active) {
       dome.style.opacity = '0';
+      if (edgePathEl) edgePathEl.setAttribute('opacity', '0');
+      if (shadowPathEl) shadowPathEl.setAttribute('opacity', '0');
       return;
     }
 
-    dome.style.width = `${lensSize}px`;
-    dome.style.height = `${lensSize}px`;
-
     const x = ptr.x;
     const y = ptr.y;
+    const gap = heroBottom - (y + R); // >0 = floating above line, <=0 = merged into line
 
-    // Magnetic edge pull zone: within 90px of the bottom border, gently attract toward the seam
-    const distToEdge = heroBottom - (y + lensHalf);
-    const magnetZone = 95;
-    const magnetPull =
-      distToEdge < magnetZone && distToEdge > 0
-        ? Math.pow(1 - distToEdge / magnetZone, 2) * 24
-        : 0;
+    // Start liquid meniscus bridge when within 85px of the bottom seam
+    const magnetRange = 85;
+    const mergeT = gap >= magnetRange ? 0 : Math.max(0, Math.min(1, (magnetRange - gap) / (magnetRange + R * 1.15)));
+    const easeT = mergeT * mergeT * (3 - 2 * mergeT);
 
-    // Flatten-into-a-line physics once droplet touches/crosses the seam (NO fade out!)
-    const overlap = Math.max(0, y + lensHalf + magnetPull - heroBottom);
-    const flatten = Math.max(0, Math.min(1, overlap / (lensHalf * 1.15)));
-    const easeFlat = flatten * flatten * (3 - 2 * flatten); // smoothstep
+    // Pure circular droplet when floating freely (mergeT === 0)
+    const circlePath = (cx: number, cy: number, r: number) => {
+      const k = 0.55228475 * r;
+      return [
+        `M ${cx - r} ${cy}`,
+        `C ${cx - r} ${cy - k}, ${cx - k} ${cy - r}, ${cx} ${cy - r}`,
+        `C ${cx + k} ${cy - r}, ${cx + r} ${cy - k}, ${cx + r} ${cy}`,
+        `C ${cx + r} ${cy + k}, ${cx + k} ${cy + r}, ${cx} ${cy + r}`,
+        `C ${cx - k} ${cy + r}, ${cx - r} ${cy + k}, ${cx - r} ${cy}`,
+        'Z',
+      ].join(' ');
+    };
 
-    const sx = 1 + easeFlat * 1.35; // spreads horizontally along the section line
-    const sy = Math.max(0.02, 1 - easeFlat * 0.98); // squashes flat into a razor-thin line
+    // Exact bell-curve meniscus water-droplet morph matching the reference sketch:
+    // Stage 1: tall round dome with flared concave liquid feet touching the border line
+    // Stage 2: lower, wider spreading hump along the border line
+    // Stage 3: flat horizontal hairline flush with heroBottom
+    let d: string;
+    if (mergeT <= 0.005) {
+      d = circlePath(x, y, R);
+    } else {
+      const domeHeight = Math.max(1.5, R * 2 * Math.pow(1 - easeT, 1.35));
+      const baseHalf = R + easeT * R * 1.65; // liquid feet flare steadily outward
+      const shoulderHalf = lerp(R * 0.85, baseHalf * 0.42, easeT); // tight crown -> gentle wide hill
+      const waistY = heroBottom;
+      const peakY = heroBottom - domeHeight;
+      const footPull = baseHalf * lerp(0.58, 0.46, easeT); // smooth concave S-curve tangent along the line
 
-    // Anchor bottom edge flush on heroBottom as it breaks flat into the hairline divider
-    const anchoredTop =
-      flatten > 0
-        ? heroBottom - lensSize
-        : y - lensHalf + magnetPull;
+      d = [
+        `M ${(x - baseHalf).toFixed(1)} ${waistY.toFixed(1)}`,
+        `C ${(x - footPull).toFixed(1)} ${waistY.toFixed(1)}, ${(x - shoulderHalf).toFixed(1)} ${peakY.toFixed(1)}, ${x.toFixed(1)} ${peakY.toFixed(1)}`,
+        `C ${(x + shoulderHalf).toFixed(1)} ${peakY.toFixed(1)}, ${(x + footPull).toFixed(1)} ${waistY.toFixed(1)}, ${(x + baseHalf).toFixed(1)} ${waistY.toFixed(1)}`,
+        'Z',
+      ].join(' ');
+    }
 
-    const topRadius = Math.round(50 - easeFlat * 20);
-    const bottomRadius = Math.round(50 * (1 - easeFlat));
-    dome.style.borderRadius = `${topRadius}% ${topRadius}% ${bottomRadius}% ${bottomRadius}% / ${topRadius}% ${topRadius}% ${bottomRadius}% ${bottomRadius}%`;
-    dome.style.transformOrigin = 'center bottom';
-    dome.style.transform = `translate3d(${x - lensHalf}px, ${anchoredTop}px, 0) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
-    // Keep FULL opacity while flattening into a line (only dim quietly behind text/CTAs)
-    dome.style.opacity = ptr.overCopy ? '0.08' : '1';
+    if (clipPathEl) clipPathEl.setAttribute('d', d);
+    if (edgePathEl) {
+      edgePathEl.setAttribute('d', d);
+      edgePathEl.setAttribute('opacity', ptr.overCopy ? '0.08' : mergeT >= 0.99 ? '0' : '1');
+    }
+    if (shadowPathEl) {
+      shadowPathEl.setAttribute('d', d);
+      shadowPathEl.setAttribute('opacity', ptr.overCopy ? '0.05' : mergeT >= 0.99 ? '0' : String((1 - easeT * 0.45).toFixed(2)));
+    }
+
+    dome.style.opacity = ptr.overCopy ? '0.08' : mergeT >= 0.99 ? '0' : '1';
 
     if (inner) {
-      const zoom = 1.3;
-      const offsetX = lensHalf - x * zoom;
-      const offsetY = lensHalf - y * zoom;
+      const zoom = 1.28;
+      const cx = x;
+      const cy = mergeT > 0.005 ? heroBottom - Math.max(20, R * (1 - easeT)) : y;
+      const offsetX = cx - cx * zoom;
+      const offsetY = cy - cy * zoom;
       inner.style.width = `${vw}px`;
       inner.style.height = `${vh}px`;
       inner.style.transformOrigin = '0 0';
@@ -1018,26 +1048,45 @@ export function UnifiedCameraHome() {
             </div>
             <div className="absolute inset-0 bg-[#EFEEEB]/50" />
 
-            {/* Edgeless Curved Liquid-Glass Optical Lens Dome (desktop magnetic flatten-to-line at Hero edge) */}
+            {/* SVG Metaball Meniscus Clip + Uplifted Shadow + Specular Rim */}
+            <svg
+              aria-hidden="true"
+              className="pointer-events-none fixed inset-0 z-0 hidden h-screen w-screen lg:block"
+            >
+              <defs>
+                <clipPath id="droplet-meniscus-clip" clipPathUnits="userSpaceOnUse">
+                  <path ref={meniscusClipPathRef} d="M -999 -999 Z" />
+                </clipPath>
+                <filter id="droplet-lift-shadow" x="-30%" y="-30%" width="160%" height="180%">
+                  <feDropShadow dx="0" dy="18" stdDeviation="20" floodColor="#0A0A0A" floodOpacity="0.28" />
+                </filter>
+              </defs>
+              <path
+                ref={meniscusShadowPathRef}
+                d="M -999 -999 Z"
+                fill="rgba(255,255,255,0.02)"
+                filter="url(#droplet-lift-shadow)"
+                opacity="0"
+              />
+            </svg>
+
+            {/* Edgeless Curved Liquid-Glass Optical Lens (clipped to exact meniscus bell-curve SVG path) */}
             <div
               ref={lensDomeRef}
-              className="pointer-events-none fixed left-0 top-0 hidden h-[280px] w-[280px] overflow-hidden opacity-0 lg:block"
+              className="pointer-events-none fixed inset-0 hidden opacity-0 lg:block"
               style={{
-                borderRadius: '50%',
-                transformOrigin: 'center bottom',
-                transition: 'opacity 180ms ease-out',
-                willChange: 'transform, opacity, border-radius',
-                boxShadow:
-                  '0 36px 76px -10px rgba(10,10,10,0.42), 0 14px 30px -6px rgba(10,10,10,0.22)',
+                clipPath: 'url(#droplet-meniscus-clip)',
+                WebkitClipPath: 'url(#droplet-meniscus-clip)',
+                transition: 'opacity 140ms ease-out',
+                willChange: 'opacity',
               }}
             >
-              {/* Magnified sharp grid warped through the spherical liquid-glass displacement filter */}
               <div
-                className="h-full w-full overflow-hidden rounded-full"
+                className="h-full w-full"
                 style={{
                   filter: lensWarpUrl
-                    ? 'url(#liquid-lens-warp) saturate(1.22) contrast(1.08)'
-                    : 'saturate(1.22) contrast(1.08)',
+                    ? 'saturate(1.2) contrast(1.06)'
+                    : 'saturate(1.18) contrast(1.05)',
                 }}
               >
                 <div
@@ -1057,56 +1106,22 @@ export function UnifiedCameraHome() {
                   ))}
                 </div>
               </div>
-
-              {/* Optical edge blur falloff (razor-sharp center, softly refracted blurred glass rim) */}
-              <div
-                className="pointer-events-none absolute inset-0 rounded-full"
-                style={{
-                  backdropFilter: 'blur(7px) saturate(1.3)',
-                  WebkitBackdropFilter: 'blur(7px) saturate(1.3)',
-                  maskImage:
-                    'radial-gradient(circle, transparent 0%, transparent 56%, rgba(0,0,0,0.65) 78%, rgba(0,0,0,1) 100%)',
-                  WebkitMaskImage:
-                    'radial-gradient(circle, transparent 0%, transparent 56%, rgba(0,0,0,0.65) 78%, rgba(0,0,0,1) 100%)',
-                }}
-              />
-
-              {/* Subtle chromatic dispersion glass fringe (warm red / cool cyan optical rim) */}
-              <div
-                className="pointer-events-none absolute inset-0 rounded-full"
-                style={{
-                  boxShadow:
-                    'inset 2px 1px 6px rgba(255,95,95,0.22), inset -2px -1px 6px rgba(70,210,255,0.22), inset 0 3px 16px rgba(255,255,255,0.9), inset 0 -16px 32px rgba(0,0,0,0.32)',
-                }}
-              />
-
-              {/* Sculpted dome shading & inner spherical vignette (completely edgeless, no border ring) */}
-              <div
-                className="pointer-events-none absolute inset-0 rounded-full"
-                style={{
-                  background:
-                    'radial-gradient(circle at 28% 22%, rgba(255,255,255,0.44) 0%, rgba(255,255,255,0.1) 22%, transparent 48%), radial-gradient(circle at 50% 50%, transparent 56%, rgba(10,10,10,0.32) 100%)',
-                }}
-              />
-
-              {/* Primary curved glass specular highlight arc (top-left) */}
-              <div
-                className="pointer-events-none absolute left-[11%] top-[7%] h-[32%] w-[48%] -rotate-[24deg] rounded-full opacity-75 blur-[2.5px]"
-                style={{
-                  background:
-                    'linear-gradient(180deg, rgba(255,255,255,0.88) 0%, rgba(255,255,255,0) 100%)',
-                }}
-              />
-
-              {/* Secondary subtle rim bounce glint (bottom-right) */}
-              <div
-                className="pointer-events-none absolute bottom-[8%] right-[12%] h-[16%] w-[34%] -rotate-[24deg] rounded-full opacity-45 blur-[3px]"
-                style={{
-                  background:
-                    'linear-gradient(0deg, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0) 100%)',
-                }}
-              />
             </div>
+
+            {/* Subtle Glossy Rim Highlight hugging the exact morphing meniscus edge */}
+            <svg
+              aria-hidden="true"
+              className="pointer-events-none fixed inset-0 z-[2] hidden h-screen w-screen lg:block"
+            >
+              <path
+                ref={meniscusEdgePathRef}
+                d="M -999 -999 Z"
+                fill="rgba(255,255,255,0.08)"
+                stroke="rgba(255,255,255,0.45)"
+                strokeWidth="1.25"
+                opacity="0"
+              />
+            </svg>
           </div>
         )}
 
