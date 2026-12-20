@@ -305,6 +305,44 @@
   animation-play-state: paused;
 }
 
+@keyframes hero-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes hero-float-slow {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(var(--float-rot, 0deg));
+  }
+  50% {
+    transform: translate3d(0, -10px, 0) rotate(calc(var(--float-rot, 0deg) + 1.5deg));
+  }
+}
+
+.hero-rise {
+  opacity: 0;
+  animation: hero-rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.hero-float-a {
+  animation: hero-float-slow 6.8s ease-in-out infinite;
+}
+
+.hero-float-b {
+  animation: hero-float-slow 8.2s ease-in-out infinite 0.9s;
+}
+
+.hero-float-c {
+  animation: hero-float-slow 7.4s ease-in-out infinite 1.6s;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

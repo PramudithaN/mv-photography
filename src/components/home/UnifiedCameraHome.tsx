@@ -180,8 +180,37 @@ const EXPLODE_DELTAS: Record<string, { x?: number; y?: number; z?: number }> = {
 };
 
 export function UnifiedCameraHome() {
-  const { site, designMoodboards } = usePortfolio();
+  const { site, designMoodboards, southframePhotos, mininduPhotos } = usePortfolio();
   const featuredDesignPlates = designMoodboards.slice(0, 4);
+  const heroPlates = [
+    southframePhotos[0]
+      ? {
+          id: `hero-sf-${southframePhotos[0].id}`,
+          src: southframePhotos[0].thumbSrc || southframePhotos[0].src,
+          alt: southframePhotos[0].alt,
+          label: 'Southframe',
+          to: '/photography/southframe',
+        }
+      : null,
+    designMoodboards[0]
+      ? {
+          id: `hero-dw-${designMoodboards[0].id}`,
+          src: designMoodboards[0].thumbSrc || designMoodboards[0].src,
+          alt: designMoodboards[0].alt,
+          label: 'Design',
+          to: '/design',
+        }
+      : null,
+    mininduPhotos[0]
+      ? {
+          id: `hero-mv-${mininduPhotos[0].id}`,
+          src: mininduPhotos[0].thumbSrc || mininduPhotos[0].src,
+          alt: mininduPhotos[0].alt,
+          label: 'Archive',
+          to: '/photography/minindu',
+        }
+      : null,
+  ].filter((item): item is NonNullable<typeof item> => Boolean(item));
   const storyRef = useRef<HTMLDivElement | null>(null);
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
   const navigate = useNavigate();
@@ -843,22 +872,97 @@ export function UnifiedCameraHome() {
             </div>
           </div>
 
+          {/* Live Softly Drifting Preview Frames Framing the 3D Camera (Desktop) */}
+          <div className="pointer-events-none absolute inset-0 z-10 hidden lg:block">
+            {heroPlates[0] && (
+              <Link
+                to={heroPlates[0].to}
+                data-cursor="OPEN"
+                style={{ '--float-rot': '-4deg' } as React.CSSProperties}
+                className="hero-float-a pointer-events-auto group absolute right-[6%] top-[16%] w-28 overflow-hidden border border-[#0A0A0A]/15 bg-[#FFFFFF] p-1 shadow-[0_20px_44px_-14px_rgba(10,10,10,0.28)] transition-shadow duration-300 hover:z-30 hover:shadow-[0_26px_54px_-12px_rgba(209,36,36,0.3)] xl:w-36"
+              >
+                <div className="aspect-[4/3] w-full overflow-hidden bg-[#0D0D0B]">
+                  <img
+                    src={heroPlates[0].src}
+                    alt={heroPlates[0].alt}
+                    className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                  />
+                </div>
+                <span className="mt-1 block px-0.5 font-archivo text-[8px] font-medium tracking-[0.12em] uppercase text-[#6B6862]">
+                  {heroPlates[0].label}
+                </span>
+              </Link>
+            )}
+
+            {heroPlates[1] && (
+              <Link
+                to={heroPlates[1].to}
+                data-cursor="OPEN"
+                style={{ '--float-rot': '5deg' } as React.CSSProperties}
+                className="hero-float-b pointer-events-auto group absolute bottom-[15%] right-[5%] w-28 overflow-hidden border border-[#0A0A0A]/15 bg-[#FFFFFF] p-1 shadow-[0_20px_44px_-14px_rgba(10,10,10,0.28)] transition-shadow duration-300 hover:z-30 hover:shadow-[0_26px_54px_-12px_rgba(209,36,36,0.3)] xl:w-32"
+              >
+                <div className="aspect-[4/5] w-full overflow-hidden bg-[#0D0D0B]">
+                  <img
+                    src={heroPlates[1].src}
+                    alt={heroPlates[1].alt}
+                    className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                  />
+                </div>
+                <span className="mt-1 block px-0.5 font-archivo text-[8px] font-medium tracking-[0.12em] uppercase text-[#6B6862]">
+                  {heroPlates[1].label}
+                </span>
+              </Link>
+            )}
+
+            {heroPlates[2] && (
+              <Link
+                to={heroPlates[2].to}
+                data-cursor="OPEN"
+                style={{ '--float-rot': '-2deg' } as React.CSSProperties}
+                className="hero-float-c pointer-events-auto group absolute bottom-[14%] right-[36%] w-24 overflow-hidden border border-[#0A0A0A]/15 bg-[#FFFFFF] p-1 shadow-[0_20px_44px_-14px_rgba(10,10,10,0.28)] transition-shadow duration-300 hover:z-30 hover:shadow-[0_26px_54px_-12px_rgba(209,36,36,0.3)] xl:w-28"
+              >
+                <div className="aspect-[4/3] w-full overflow-hidden bg-[#0D0D0B]">
+                  <img
+                    src={heroPlates[2].src}
+                    alt={heroPlates[2].alt}
+                    className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                  />
+                </div>
+                <span className="mt-1 block px-0.5 font-archivo text-[8px] font-medium tracking-[0.12em] uppercase text-[#6B6862]">
+                  {heroPlates[2].label}
+                </span>
+              </Link>
+            )}
+          </div>
+
           <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col items-start pt-4 lg:my-auto lg:pt-0">
-            <div className="flex items-center gap-2 font-archivo text-[11px] font-medium tracking-[0.1em] uppercase text-[#6B6862]">
+            <div
+              className="hero-rise flex items-center gap-2 font-archivo text-[11px] font-medium tracking-[0.1em] uppercase text-[#6B6862]"
+              style={{ animationDelay: '60ms' }}
+            >
               <span className="h-1.5 w-1.5 bg-[var(--accent-primary)]" />
               <span>Colombo &amp; Galle · Available for Commissions</span>
             </div>
 
-            <h1 className="mt-4 text-[clamp(3rem,8vw,7.25rem)] font-medium leading-[0.86] tracking-[-0.04em] text-[#0A0A0A]">
+            <h1
+              className="hero-rise mt-4 text-[clamp(3rem,8vw,7.25rem)] font-medium leading-[0.86] tracking-[-0.04em] text-[#0A0A0A]"
+              style={{ animationDelay: '160ms' }}
+            >
               Minindu<br />Vithanage<span className="text-[var(--accent-primary)]">.</span>
             </h1>
 
-            <p className="mt-5 max-w-md text-[15px] leading-[1.5] tracking-[-0.01em] text-[#6B6862] sm:text-lg">
-              Designer &amp; photographer crafting brand systems, digital interfaces, and optical stories.
+            <p
+              className="hero-rise mt-5 max-w-md text-[15px] leading-[1.5] tracking-[-0.01em] text-[#6B6862] sm:text-lg"
+              style={{ animationDelay: '280ms' }}
+            >
+              Visual designer &amp; photographer crafting bold identities, photo manipulations, and timeless frames.
             </p>
 
             {/* Clear primary CTA + calm secondary text link */}
-            <div className="mt-8 flex flex-wrap items-center gap-6">
+            <div
+              className="hero-rise mt-8 flex flex-wrap items-center gap-6"
+              style={{ animationDelay: '390ms' }}
+            >
               <button
                 type="button"
                 onClick={() => scrollToHomeSection('projects', 'smooth')}
@@ -888,7 +992,7 @@ export function UnifiedCameraHome() {
               className="inline-flex items-center gap-2 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[#6B6862] transition-colors hover:text-[var(--accent-primary)]"
             >
               <ArrowDown className="h-3.5 w-3.5 text-[var(--accent-primary)] animate-bounce" />
-              Scroll to move camera &amp; story
+              Scroll to explore
             </button>
 
             <div className="hidden items-center gap-6 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862] md:flex">
@@ -910,7 +1014,7 @@ export function UnifiedCameraHome() {
             </div>
 
             <span className="hidden font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[#6B6862] sm:inline">
-              {Math.round(progress * 100)}% · Live 3D Scroll
+              {Math.round(progress * 100)}% · Story Progress
             </span>
           </div>
         </section>
