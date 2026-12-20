@@ -1431,24 +1431,24 @@ export function UnifiedCameraHome() {
           </div>
         </section>
 
-        {/* 2. PRACTICE & BIO (Powerful high-contrast editorial magazine spread, zero camera overlap) */}
+        {/* 2. PRACTICE & BIO (Edge-to-edge desktop fit with blurred live 3D camera backdrop) */}
         <section
           id="about-intro"
           ref={bioSecRef}
           data-cursor-invert="true"
-          className="relative z-10 overflow-hidden border-t-[1.5px] border-[#0A0A0A] bg-[#0A0A0A] text-white"
+          className="relative z-10 overflow-hidden border-t-[1.5px] border-[#0A0A0A] bg-transparent text-white"
         >
-          <div className="mx-auto grid w-full max-w-[1600px] grid-cols-1 lg:grid-cols-12">
-            {/* Left: Edge-to-Edge Full-Bleed Portrait (zero Polaroid box, zero overlap on mobile) */}
-            <div className="group relative aspect-[4/5] w-full overflow-hidden bg-[#141414] sm:aspect-[16/10] lg:col-span-5 lg:aspect-auto lg:min-h-[86svh]">
+          <div className="grid w-full grid-cols-1 lg:min-h-[calc(100svh-72px)] lg:grid-cols-12">
+            {/* Left: True Edge-to-Edge Full-Bleed Portrait (zero side strip, zero mobile overlap) */}
+            <div className="group relative aspect-[4/5] w-full overflow-hidden bg-[#141414] sm:aspect-[16/10] lg:col-span-5 lg:aspect-auto lg:h-full lg:min-h-[580px]">
               <img
                 src={site.authorImage || MININDU_PHOTOS[3].src}
                 alt={site.name}
                 loading="lazy"
-                className="h-full w-full object-cover object-top grayscale-[35%] transition-all duration-700 ease-out group-hover:scale-[1.03] group-hover:grayscale-0"
+                className="h-full w-full object-cover object-top grayscale-[30%] transition-all duration-700 ease-out group-hover:scale-[1.03] group-hover:grayscale-0"
               />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
-              <div className="absolute bottom-6 left-6 right-6 flex items-end justify-between gap-4 sm:bottom-8 sm:left-8 sm:right-8">
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
+              <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between gap-4 sm:bottom-7 sm:left-7 sm:right-7">
                 <div>
                   <span className="inline-block bg-[#D12424] px-2 py-0.5 font-archivo text-[9px] font-medium tracking-[0.14em] uppercase text-white">
                     Founder · Southframe
@@ -1463,30 +1463,30 @@ export function UnifiedCameraHome() {
               </div>
             </div>
 
-            {/* Right: Commanding Dark Typographic Manifesto, Index & Live Stats */}
-            <div className="flex flex-col justify-between px-6 py-16 sm:px-10 sm:py-20 lg:col-span-7 lg:px-16 lg:py-24">
+            {/* Right: Frosted Dark Glass Manifesto revealing the blurred 3D camera behind it */}
+            <div className="flex flex-col justify-between bg-[#0A0A0A]/92 px-6 py-12 backdrop-blur-[10px] sm:px-10 sm:py-14 lg:col-span-7 lg:bg-[#0A0A0A]/74 lg:px-14 lg:py-12 xl:px-20">
               <div>
-                <div className="flex items-center justify-between border-b border-white/15 pb-5">
+                <div className="flex items-center justify-between border-b border-white/15 pb-4">
                   <span className="inline-flex items-center gap-2 font-archivo text-[11px] font-medium tracking-[0.12em] uppercase text-[#ff6b6b]">
                     <span className="h-1.5 w-1.5 bg-[#D12424]" />
                     02 · Practice &amp; Philosophy
                   </span>
-                  <span className="hidden font-archivo text-[10px] tracking-[0.12em] uppercase text-white/50 sm:inline">
+                  <span className="hidden font-archivo text-[10px] tracking-[0.12em] uppercase text-white/55 sm:inline">
                     {site.location}
                   </span>
                 </div>
 
-                <h2 className="mt-8 text-[clamp(2.25rem,5vw,4.75rem)] font-medium leading-[0.94] tracking-[-0.035em] text-white lg:mt-10">
+                <h2 className="mt-6 text-[clamp(2.1rem,4.4vw,4.15rem)] font-medium leading-[0.94] tracking-[-0.035em] text-white lg:mt-7">
                   Obsessed with light, mood &amp;{' '}
                   <span className="text-[#D12424]">visual impact.</span>
                 </h2>
 
-                <p className="mt-6 max-w-xl text-sm leading-relaxed text-white/70 sm:text-base lg:text-lg">
+                <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/75 sm:text-base">
                   {site.extendedBio}
                 </p>
 
-                {/* Numbered Studio Discipline Index (no generic pill badges) */}
-                <div className="mt-10 grid grid-cols-1 gap-0 border-t border-white/15 sm:grid-cols-2">
+                {/* Numbered Studio Discipline Index */}
+                <div className="mt-6 grid grid-cols-1 gap-0 border-t border-white/15 sm:grid-cols-2 lg:mt-7">
                   {[
                     { num: '01', label: 'Brand Identity' },
                     { num: '02', label: 'Photo Manipulation' },
@@ -1495,7 +1495,7 @@ export function UnifiedCameraHome() {
                   ].map((item) => (
                     <div
                       key={item.num}
-                      className="flex items-center gap-4 border-b border-white/15 py-4 pr-4"
+                      className="flex items-center gap-4 border-b border-white/15 py-3 pr-4"
                     >
                       <span className="font-mono text-[11px] text-[#ff6b6b]">{item.num}</span>
                       <span className="text-sm font-medium tracking-[-0.01em] text-white sm:text-base">
@@ -1506,29 +1506,29 @@ export function UnifiedCameraHome() {
                 </div>
               </div>
 
-              {/* Bold Live Portfolio Counters */}
-              <div className="mt-12 grid grid-cols-3 gap-6 border-t border-white/15 pt-8">
+              {/* Bold Live Portfolio Counters (always visible above the fold on desktop) */}
+              <div className="mt-8 grid grid-cols-3 gap-6 border-t border-white/15 pt-6">
                 <div>
-                  <div className="font-display text-3xl font-medium leading-none tracking-[-0.04em] text-white sm:text-5xl">
+                  <div className="font-display text-3xl font-medium leading-none tracking-[-0.04em] text-white sm:text-4xl lg:text-5xl">
                     {southframePhotos.length + mininduPhotos.length}
                   </div>
-                  <div className="mt-2 font-archivo text-[9px] font-medium tracking-[0.12em] uppercase text-white/55 sm:text-[10px]">
+                  <div className="mt-2 font-archivo text-[9px] font-medium tracking-[0.12em] uppercase text-white/60 sm:text-[10px]">
                     Archive Frames
                   </div>
                 </div>
                 <div>
-                  <div className="font-display text-3xl font-medium leading-none tracking-[-0.04em] text-white sm:text-5xl">
+                  <div className="font-display text-3xl font-medium leading-none tracking-[-0.04em] text-white sm:text-4xl lg:text-5xl">
                     {designMoodboards.length}
                   </div>
-                  <div className="mt-2 font-archivo text-[9px] font-medium tracking-[0.12em] uppercase text-white/55 sm:text-[10px]">
+                  <div className="mt-2 font-archivo text-[9px] font-medium tracking-[0.12em] uppercase text-white/60 sm:text-[10px]">
                     Design Works
                   </div>
                 </div>
                 <div>
-                  <div className="font-display text-3xl font-medium leading-none tracking-[-0.04em] text-white sm:text-5xl">
+                  <div className="font-display text-3xl font-medium leading-none tracking-[-0.04em] text-white sm:text-4xl lg:text-5xl">
                     {(site.clients ?? []).length}
                   </div>
-                  <div className="mt-2 font-archivo text-[9px] font-medium tracking-[0.12em] uppercase text-white/55 sm:text-[10px]">
+                  <div className="mt-2 font-archivo text-[9px] font-medium tracking-[0.12em] uppercase text-white/60 sm:text-[10px]">
                     Clients
                   </div>
                 </div>
