@@ -373,19 +373,20 @@ export function UnifiedCameraHome() {
     const horizR = R * (1 + Math.abs(sm.vx) / Math.max(1, speed) * freeStretch - Math.abs(sm.vy) / Math.max(1, speed) * freeStretch * 0.6);
     const vertR = R * (1 + Math.abs(sm.vy) / Math.max(1, speed) * freeStretch - Math.abs(sm.vx) / Math.max(1, speed) * freeStretch * 0.6);
 
-    // Single seamless symmetric closed Bezier curve (exact circle at u=0, animated liquid bell-curve at u>0)
+    // Single seamless symmetric closed Bezier curve (exact circle at u=0, smooth rounded Gaussian bell-curve at u>0)
     const bottomY = lerp(y + vertR, heroBottom, pull);
-    const rawPeak = lerp(y - vertR, heroBottom - 1.5, Math.pow(spread, 1.28));
+    const rawPeak = lerp(y - vertR, heroBottom - 1.5, Math.pow(spread, 1.25));
     const peakY = Math.min(bottomY - 1.5, rawPeak + wave);
     const height = Math.max(1.5, bottomY - peakY);
-    const midY = lerp(y, peakY + height * 0.56, pull);
-    const footW = lerp(0, R * 2.85, Math.pow(pull, 1.05) * (0.34 + 0.66 * spread));
-    const midW = lerp(horizR, R * 0.62, spread) + Math.cos(timeMs * 0.009) * sm.wobble * 4 * (1 - spread);
+    const midY = lerp(y, peakY + height * 0.6, pull);
+    const footW = lerp(0, R * 2.6, Math.pow(pull, 1.08) * (0.36 + 0.64 * spread));
+    const midW = lerp(horizR, R * 0.72, spread) + Math.cos(timeMs * 0.009) * sm.wobble * 3.5 * (1 - spread);
 
-    const lowerOut = lerp(k * horizR, Math.max(k * R * 0.85, footW * 0.54), pull);
-    const lowerUp = lerp(k * vertR, (bottomY - midY) * 0.54, pull);
-    const upperOut = lerp(k * horizR, midW * 0.86, spread);
-    const upperSide = lerp(k * vertR, (midY - peakY) * 0.56, spread);
+    // Narrow crown tangent (0.42) eliminates the boxy flat-top doorway look -> true rounded liquid drop
+    const lowerOut = lerp(k * horizR, Math.max(k * R * 0.8, footW * 0.52), pull);
+    const lowerUp = lerp(k * vertR, (bottomY - midY) * 0.45, pull);
+    const upperOut = lerp(k * horizR, midW * 0.42, spread);
+    const upperSide = lerp(k * vertR, (midY - peakY) * 0.48, spread);
 
     const d = [
       `M ${(x - footW).toFixed(1)} ${bottomY.toFixed(1)}`,
@@ -396,15 +397,16 @@ export function UnifiedCameraHome() {
       'Z',
     ].join(' ');
 
-    const visAlpha = u >= 0.992 ? 0 : sm.opacity;
+    const dissolve = 1 - Math.pow(spread, 1.55) * 0.9;
+    const visAlpha = u >= 0.992 ? 0 : sm.opacity * dissolve;
     if (clipPathEl) clipPathEl.setAttribute('d', d);
     if (edgePathEl) {
       edgePathEl.setAttribute('d', d);
-      edgePathEl.setAttribute('opacity', String((visAlpha * (1 - spread * 0.3)).toFixed(3)));
+      edgePathEl.setAttribute('opacity', String((visAlpha * (0.45 + 0.55 * pull)).toFixed(3)));
     }
     if (shadowPathEl) {
       shadowPathEl.setAttribute('d', d);
-      shadowPathEl.setAttribute('opacity', String((visAlpha * (1 - spread * 0.48)).toFixed(3)));
+      shadowPathEl.setAttribute('opacity', String((visAlpha * (1 - spread * 0.5)).toFixed(3)));
     }
 
     dome.style.opacity = String(visAlpha.toFixed(3));
@@ -1324,9 +1326,9 @@ export function UnifiedCameraHome() {
               <path
                 ref={meniscusEdgePathRef}
                 d="M -999 -999 Z"
-                fill="none"
-                stroke="rgba(255,255,255,0.38)"
-                strokeWidth="1"
+                fill="rgba(255,255,255,0.06)"
+                stroke="rgba(255,255,255,0.62)"
+                strokeWidth="1.5"
                 opacity="0"
               />
             </svg>
