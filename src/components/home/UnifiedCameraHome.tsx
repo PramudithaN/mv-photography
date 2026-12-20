@@ -276,8 +276,7 @@ export function UnifiedCameraHome() {
     }
   }, []);
 
-  const LENS_SIZE = 280;
-  const LENS_HALF = LENS_SIZE / 2;
+  const getLensSize = () => (window.innerWidth < 1024 ? 180 : 280);
 
   const updateLensDroplet = () => {
     const dome = lensDomeRef.current;
@@ -287,6 +286,9 @@ export function UnifiedCameraHome() {
     const ptr = lastLensPointerRef.current;
 
     const vh = window.innerHeight || 900;
+    const vw = window.innerWidth || 1440;
+    const lensSize = getLensSize();
+    const lensHalf = lensSize / 2;
     const heroRect = heroEl?.getBoundingClientRect();
     const heroBottom = heroRect ? heroRect.bottom : vh;
 
@@ -298,17 +300,20 @@ export function UnifiedCameraHome() {
 
     if (!dome || !ptr.active) return;
 
+    dome.style.width = `${lensSize}px`;
+    dome.style.height = `${lensSize}px`;
+
     const x = ptr.x;
     const y = ptr.y;
 
     // Surface-tension droplet suction physics when approaching the Hero bottom boundary
-    const overlap = y + LENS_HALF - heroBottom;
-    const suction = Math.max(0, Math.min(1, overlap / (LENS_HALF * 1.15)));
+    const overlap = y + lensHalf - heroBottom;
+    const suction = Math.max(0, Math.min(1, overlap / (lensHalf * 1.15)));
     const sx = 1 + suction * 0.24; // spreads wider along the glass edge
     const sy = 1 - suction * 0.22; // squashes softly against the seam
 
     // Keep bottom rim pressed gently along the boundary as it suctions
-    const pullY = y - LENS_HALF - Math.max(0, overlap * 0.34);
+    const pullY = y - lensHalf - Math.max(0, overlap * 0.34);
 
     // Flatten bottom corners into a meniscus water-droplet profile
     const bottomCornerX = Math.round(50 - suction * 36);
@@ -316,14 +321,17 @@ export function UnifiedCameraHome() {
     const topCornerY = Math.round(50 + suction * 8);
 
     dome.style.borderRadius = `50% 50% ${bottomCornerX}% ${bottomCornerX}% / ${topCornerY}% ${topCornerY}% ${bottomCornerY}% ${bottomCornerY}%`;
-    dome.style.transform = `translate3d(${x - LENS_HALF}px, ${pullY}px, 0) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
-    dome.style.opacity = ptr.overCopy ? '0.08' : suction >= 0.98 ? '0' : String((1 - Math.pow(suction, 2.6)).toFixed(2));
+    dome.style.transform = `translate3d(${x - lensHalf}px, ${pullY}px, 0) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
+    dome.style.opacity = ptr.overCopy
+      ? '0.08'
+      : suction >= 0.98
+        ? '0'
+        : String((1 - Math.pow(suction, 2.6)).toFixed(2));
 
     if (inner) {
-      const vw = window.innerWidth || 1440;
-      const zoom = 1.3;
-      const offsetX = LENS_HALF - x * zoom;
-      const offsetY = LENS_HALF - y * zoom;
+      const zoom = vw < 1024 ? 1.28 : 1.3;
+      const offsetX = lensHalf - x * zoom;
+      const offsetY = lensHalf - y * zoom;
       inner.style.width = `${vw}px`;
       inner.style.height = `${vh}px`;
       inner.style.transformOrigin = '0 0';
@@ -335,9 +343,46 @@ export function UnifiedCameraHome() {
     const onScroll = () => updateLensDroplet();
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll, { passive: true });
+
+    // On mobile/touch viewports, gently auto-glide the liquid-glass droplet behind the 3D camera
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let rafId = 0;
+    let touchActive = false;
+    const onTouchFlag = (e: TouchEvent) => {
+      if (e.type === 'touchstart' || e.type === 'touchmove') {
+        touchActive = true;
+      } else {
+        window.setTimeout(() => {
+          touchActive = false;
+        }, 900);
+      }
+    };
+    window.addEventListener('touchstart', onTouchFlag, { passive: true });
+    window.addEventListener('touchmove', onTouchFlag, { passive: true });
+    window.addEventListener('touchend', onTouchFlag, { passive: true });
+
+    const orbit = (timeMs: number) => {
+      if (!prefersReduced && !touchActive && window.innerWidth < 1024) {
+        const vw = window.innerWidth || 390;
+        const vh = window.innerHeight || 844;
+        const t = timeMs * 0.00055;
+        // Serene figure-eight orbit strictly in the lower half behind the 3D camera
+        const ox = vw * (0.5 + Math.sin(t) * 0.28);
+        const oy = vh * (0.64 + Math.sin(t * 2) * 0.09);
+        lastLensPointerRef.current = { x: ox, y: oy, overCopy: false, active: true };
+        updateLensDroplet();
+      }
+      rafId = requestAnimationFrame(orbit);
+    };
+    rafId = requestAnimationFrame(orbit);
+
     return () => {
+      cancelAnimationFrame(rafId);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
+      window.removeEventListener('touchstart', onTouchFlag);
+      window.removeEventListener('touchmove', onTouchFlag);
+      window.removeEventListener('touchend', onTouchFlag);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -349,6 +394,20 @@ export function UnifiedCameraHome() {
     lastLensPointerRef.current = {
       x: e.clientX,
       y: e.clientY,
+      overCopy,
+      active: true,
+    };
+    updateLensDroplet();
+  };
+
+  const handleHeroTouchMove = (e: React.TouchEvent<HTMLElement>) => {
+    const touch = e.touches[0];
+    if (!touch) return;
+    const target = document.elementFromPoint(touch.clientX, touch.clientY) as HTMLElement | null;
+    const overCopy = Boolean(target?.closest('a, button, h1, p, [data-lens-hide="true"]'));
+    lastLensPointerRef.current = {
+      x: touch.clientX,
+      y: touch.clientY,
       overCopy,
       active: true,
     };
@@ -1016,7 +1075,7 @@ export function UnifiedCameraHome() {
             {/* Edgeless Curved Liquid-Glass Optical Lens Dome (suctions like a water droplet at section edge) */}
             <div
               ref={lensDomeRef}
-              className="pointer-events-none fixed left-0 top-0 hidden h-[280px] w-[280px] overflow-hidden opacity-0 transition-[opacity,border-radius] duration-150 ease-out lg:block"
+              className="pointer-events-none fixed left-0 top-0 h-[180px] w-[180px] overflow-hidden opacity-0 transition-[opacity,border-radius] duration-150 ease-out lg:h-[280px] lg:w-[280px]"
               style={{
                 borderRadius: '50%',
                 transformOrigin: 'center bottom',
@@ -1180,6 +1239,8 @@ export function UnifiedCameraHome() {
           ref={heroSecRef}
           onMouseMove={handleHeroMouseMove}
           onMouseLeave={handleHeroMouseLeave}
+          onTouchMove={handleHeroTouchMove}
+          onTouchStart={handleHeroTouchMove}
           className="relative flex min-h-[100svh] flex-col justify-between overflow-hidden px-6 pt-24 pb-8 sm:px-10 lg:px-16 lg:pt-28"
         >
           {/* Subtle Architectural Watermark & Studio Registration Marks */}
