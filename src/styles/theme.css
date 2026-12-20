@@ -13,6 +13,8 @@
   --bg-archive: rgba(27, 27, 24, 0.92);
   --bg-card: #141412;
   --bg-card-hover: #1b1b18;
+  --bg-admin-card: #161614;
+  --bg-admin-subtle: #1e1e1b;
   --bg-surface: #efeeeb;
   --bg-surface-hover: #ffffff;
   --bg-overlay: rgba(13, 13, 11, 0.94);
@@ -75,6 +77,8 @@
   --bg-archive: rgba(255, 255, 255, 0.78);
   --bg-card: #efeeeb;
   --bg-card-hover: #ffffff;
+  --bg-admin-card: #ffffff;
+  --bg-admin-subtle: #f6f5f2;
   --bg-surface: #ffffff;
   --bg-surface-hover: #f6f5f2;
   --bg-overlay: rgba(239, 238, 235, 0.94);
