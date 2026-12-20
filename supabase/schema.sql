@@ -18,6 +18,7 @@ create table if not exists public.site_settings (
   personal_photo_name text not null,
   bio text not null,
   extended_bio text not null,
+  author_image text default '',
   socials jsonb not null default '[]'::jsonb,
   updated_at timestamptz not null default now()
 );

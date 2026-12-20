@@ -720,12 +720,22 @@ export function AdminPage() {
                           const file = e.target.files?.[0];
                           if (!file) return;
                           try {
-                            const dataUrl = await compressImageFile(file, 960, 0.84);
-                            setSiteDraft((prev) => ({ ...prev, authorImage: dataUrl }));
-                            cms.updateSite({ authorImage: dataUrl });
+                            let nextUrl: string;
+                            if (supabase) {
+                              const result = await optimizeImagePair(file);
+                              nextUrl = await uploadMediaBlob(
+                                `site/author-portrait-${Date.now()}.webp`,
+                                result.display.blob,
+                                result.display.blob.type || 'image/webp'
+                              );
+                            } else {
+                              nextUrl = await compressImageFile(file, 960, 0.84);
+                            }
+                            setSiteDraft((prev) => ({ ...prev, authorImage: nextUrl }));
+                            cms.updateSite({ authorImage: nextUrl });
                             showToast('Author portrait updated live.');
                           } catch {
-                            showToast('Could not read portrait image.');
+                            showToast('Could not upload portrait image.');
                           }
                           e.target.value = '';
                         }}

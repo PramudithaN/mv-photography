@@ -151,6 +151,7 @@ function mapSiteToDb(site: SiteSettings) {
     personal_photo_name: site.personalPhotoName,
     bio: site.bio,
     extended_bio: site.extendedBio,
+    author_image: site.authorImage || '',
     socials: site.socials,
     updated_at: new Date().toISOString(),
   };
@@ -170,7 +171,10 @@ function mapSiteFromDb(row: Record<string, unknown>, fallback: SiteSettings): Si
     personalPhotoName: (row.personal_photo_name as string) ?? fallback.personalPhotoName,
     bio: (row.bio as string) ?? fallback.bio,
     extendedBio: (row.extended_bio as string) ?? fallback.extendedBio,
-    authorImage: fallback.authorImage,
+    authorImage:
+      typeof row.author_image === 'string' && row.author_image.trim()
+        ? row.author_image
+        : fallback.authorImage,
     socials: Array.isArray(row.socials) ? (row.socials as SocialLinkItem[]) : fallback.socials,
   };
 }
