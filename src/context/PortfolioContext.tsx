@@ -54,7 +54,7 @@ interface PortfolioContextValue extends PortfolioStoreData {
   isLoading: boolean;
   syncError: string;
   updateSite: (patch: Partial<SiteSettings>) => void;
-  addAlbum: (album: Omit<PhotoAlbum, 'id'>) => void;
+  addAlbum: (album: Omit<PhotoAlbum, 'id'>) => string;
   deleteAlbum: (albumId: string) => void;
   setAlbumCover: (albumId: string, photoId: string) => void;
   addPhotos: (division: PhotographyDivision, items: PhotoItem[]) => void;
@@ -444,6 +444,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
             if (error) reportError('Create album', error.message);
           });
       }
+      return id;
     },
     deleteAlbum: (albumId) => {
       setData((prev) => ({

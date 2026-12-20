@@ -251,7 +251,7 @@ export function AdminPage() {
     const existingCount =
       photoDivision === 'southframe' ? cms.southframePhotos.length : cms.mininduPhotos.length;
     const targetAlbumId =
-      selectedAlbumId ||
+      (selectedAlbumId && selectedAlbumId !== '__all__' ? selectedAlbumId : '') ||
       cms.albums.find((a) => a.division === photoDivision)?.id ||
       undefined;
 
@@ -451,15 +451,16 @@ export function AdminPage() {
   const handleCreateAlbum = (e: FormEvent) => {
     e.preventDefault();
     if (!albumName.trim()) return;
-    cms.addAlbum({
+    const newId = cms.addAlbum({
       division: photoDivision,
       name: albumName.trim(),
       description: albumDesc.trim() || 'Curated album collection.',
       year: extractYear(albumYear),
     });
+    setSelectedAlbumId(newId);
     setAlbumName('');
     setAlbumDesc('');
-    showToast('Album created.');
+    showToast(`Created "${albumName.trim()}" and selected it for upload.`);
   };
 
   const handleCaseCoverUpload = async (file: File) => {
@@ -592,6 +593,13 @@ export function AdminPage() {
 
   const activePhotos = photoDivision === 'southframe' ? cms.southframePhotos : cms.mininduPhotos;
   const divisionAlbums = cms.albums.filter((a) => a.division === photoDivision);
+  const currentAlbum =
+    divisionAlbums.find((a) => a.id === selectedAlbumId) || divisionAlbums[0] || null;
+  const currentAlbumId = currentAlbum?.id || '';
+  const visiblePhotos =
+    selectedAlbumId === '__all__' || !currentAlbum
+      ? activePhotos
+      : activePhotos.filter((p) => p.albumId === currentAlbum.id);
 
   return (
     <main className="min-h-screen bg-[#EFEEEB] pt-24 pb-24 text-[#0A0A0A]">
@@ -883,65 +891,233 @@ export function AdminPage() {
         {/* TAB 2: PHOTOGRAPHY ALBUMS & BULK UPLOAD */}
         {tab === 'photography' && (
           <div className="mt-10 space-y-10">
-            <div className="flex flex-wrap items-center gap-2">
-              {(['southframe', 'minindu'] as PhotographyDivision[]).map((div) => (
-                <button
-                  key={div}
-                  type="button"
-                  onClick={() => setPhotoDivision(div)}
-                  className={`border px-4 py-2 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase ${
-                    photoDivision === div
-                      ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
-                      : 'border-[#B8B5B0] bg-[#FFFFFF] text-[#0A0A0A]'
-                  }`}
-                >
-                  {div === 'southframe' ? 'Southframe Studio' : 'Minindu Personal'}
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-2">
+                {(['southframe', 'minindu'] as PhotographyDivision[]).map((div) => (
+                  <button
+                    key={div}
+                    type="button"
+                    onClick={() => {
+                      setPhotoDivision(div);
+                      setSelectedAlbumId('');
+                    }}
+                    className={`border px-4 py-2 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase transition-colors ${
+                      photoDivision === div
+                        ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
+                        : 'border-[#B8B5B0] bg-[#FFFFFF] text-[#0A0A0A] hover:border-[#0A0A0A]'
+                    }`}
+                  >
+                    {div === 'southframe' ? 'Southframe Studio' : 'Minindu Personal'}
+                  </button>
+                ))}
+              </div>
+              <span className="font-archivo text-[10px] tracking-[0.08em] uppercase text-[#6B6862]">
+                {divisionAlbums.length} album{divisionAlbums.length === 1 ? '' : 's'} · {activePhotos.length} photo{activePhotos.length === 1 ? '' : 's'}
+              </span>
             </div>
 
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-              {/* Bulk Drag & Drop Uploader */}
-              <div className="space-y-4 border-[1.5px] border-[#CCC9C4] bg-[#FFFFFF] p-6 lg:col-span-7">
-                <h2 className="text-xl font-medium">Bulk Photo Upload</h2>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <select
-                    value={selectedAlbumId || divisionAlbums[0]?.id || ''}
-                    onChange={(e) => setSelectedAlbumId(e.target.value)}
-                    aria-label="Target album"
-                    className="border border-[#CCC9C4] bg-[#FFFFFF] px-3 py-2 text-xs focus:border-[#0A0A0A] focus:outline-none"
+              {/* Step 1: Albums Selector & Creator */}
+              <div className="space-y-4 border-[1.5px] border-[#CCC9C4] bg-[#FFFFFF] p-6 lg:col-span-5">
+                <div>
+                  <span className="font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-[var(--accent-primary)]">
+                    Step 1
+                  </span>
+                  <h2 className="mt-0.5 text-xl font-medium">Choose or Create Album</h2>
+                </div>
+
+                {/* Clickable Album Cards */}
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedAlbumId('__all__')}
+                    className={`flex w-full items-center justify-between border px-3.5 py-2.5 text-left transition-colors ${
+                      selectedAlbumId === '__all__'
+                        ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
+                        : 'border-[#CCC9C4] bg-[#EFEEEB]/50 text-[#0A0A0A] hover:border-[#0A0A0A]'
+                    }`}
                   >
-                    {divisionAlbums.length === 0 ? (
-                      <option value="">No album (unassigned)</option>
-                    ) : (
-                      divisionAlbums.map((alb) => (
-                        <option key={alb.id} value={alb.id}>
-                          {alb.name}
-                        </option>
-                      ))
-                    )}
-                  </select>
+                    <span className="font-archivo text-[11px] font-medium tracking-[0.08em] uppercase">
+                      All Photos in Division
+                    </span>
+                    <span
+                      className={`font-archivo text-[10px] ${
+                        selectedAlbumId === '__all__' ? 'text-white/80' : 'text-[#6B6862]'
+                      }`}
+                    >
+                      {activePhotos.length}
+                    </span>
+                  </button>
+
+                  {divisionAlbums.map((alb) => {
+                    const albumPhotos = activePhotos.filter((p) => p.albumId === alb.id);
+                    const coverPhoto =
+                      albumPhotos.find((p) => p.id === alb.coverPhotoId) || albumPhotos[0];
+                    const isSelected = selectedAlbumId !== '__all__' && currentAlbumId === alb.id;
+
+                    return (
+                      <div
+                        key={alb.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setSelectedAlbumId(alb.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setSelectedAlbumId(alb.id);
+                          }
+                        }}
+                        className={`flex cursor-pointer items-center gap-3 border p-2.5 transition-colors ${
+                          isSelected
+                            ? 'border-[var(--accent-primary)] bg-[var(--accent-tint)]'
+                            : 'border-[#CCC9C4] bg-[#FFFFFF] hover:border-[#0A0A0A]'
+                        }`}
+                      >
+                        <div className="h-12 w-16 shrink-0 overflow-hidden bg-[#EFEEEB]">
+                          {coverPhoto ? (
+                            <img
+                              src={coverPhoto.thumbSrc || coverPhoto.src}
+                              alt={alb.name}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center text-[#6B6862]">
+                              <ImagePlus className="h-4 w-4" />
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className="truncate text-sm font-medium text-[#0A0A0A]">
+                              {alb.name}
+                            </span>
+                            {isSelected && (
+                              <span className="shrink-0 bg-[var(--accent-primary)] px-1.5 py-0.5 font-archivo text-[9px] font-medium tracking-[0.08em] uppercase text-white">
+                                Selected
+                              </span>
+                            )}
+                          </div>
+                          <div className="truncate text-xs text-[#6B6862]">
+                            {albumPhotos.length} photo{albumPhotos.length === 1 ? '' : 's'} · {alb.year}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            requestConfirm({
+                              title: `Delete album "${alb.name}"?`,
+                              message:
+                                'This removes the album entry. Photos inside will remain in the gallery as unassigned.',
+                              confirmLabel: 'Delete Album',
+                              onConfirm: () => {
+                                cms.deleteAlbum(alb.id);
+                                if (selectedAlbumId === alb.id) setSelectedAlbumId('');
+                                showToast('Album deleted.');
+                              },
+                            });
+                          }}
+                          aria-label={`Delete album ${alb.name}`}
+                          className="shrink-0 p-1.5 text-[#6B6862] hover:text-[var(--accent-primary)]"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Create New Album Form */}
+                <form
+                  onSubmit={handleCreateAlbum}
+                  className="space-y-2.5 border-t border-[#CCC9C4] pt-4"
+                >
+                  <div className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                    Create New Album
+                  </div>
                   <input
                     type="text"
-                    placeholder="Category"
-                    value={photoCategory}
-                    onChange={(e) => setPhotoCategory(e.target.value)}
-                    className="border border-[#CCC9C4] px-3 py-2 text-xs focus:border-[#0A0A0A] focus:outline-none"
+                    placeholder="Album title (e.g. Galle Fort Shoot)"
+                    value={albumName}
+                    onChange={(e) => setAlbumName(e.target.value)}
+                    className="w-full border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
                   />
-                  <input
-                    type="text"
-                    placeholder="Camera fallback (optional)"
-                    value={photoExifCamera}
-                    onChange={(e) => setPhotoExifCamera(e.target.value)}
-                    className="border border-[#CCC9C4] px-3 py-2 text-xs focus:border-[#0A0A0A] focus:outline-none"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Lens fallback (optional)"
-                    value={photoExifLens}
-                    onChange={(e) => setPhotoExifLens(e.target.value)}
-                    className="border border-[#CCC9C4] px-3 py-2 text-xs focus:border-[#0A0A0A] focus:outline-none"
-                  />
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      placeholder="Short description (optional)"
+                      value={albumDesc}
+                      onChange={(e) => setAlbumDesc(e.target.value)}
+                      className="flex-1 border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
+                    />
+                    <input
+                      type="date"
+                      aria-label="Album date"
+                      value={albumYear}
+                      onChange={(e) => setAlbumYear(e.target.value)}
+                      className="w-36 shrink-0 border border-[#CCC9C4] bg-[#FFFFFF] px-2.5 py-2 text-xs focus:border-[#0A0A0A] focus:outline-none"
+                    />
+                  </div>
+                  <button type="submit" className="btn-pamidor-dark w-full !py-2 !text-xs">
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Create &amp; Select Album</span>
+                  </button>
+                </form>
+              </div>
+
+              {/* Step 2: Bulk Drag & Drop Uploader */}
+              <div className="space-y-4 border-[1.5px] border-[#CCC9C4] bg-[#FFFFFF] p-6 lg:col-span-7">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <span className="font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-[var(--accent-primary)]">
+                      Step 2
+                    </span>
+                    <h2 className="mt-0.5 text-xl font-medium">
+                      Upload Photos to{' '}
+                      <span className="text-[var(--accent-primary)]">
+                        {currentAlbum ? currentAlbum.name : 'Unassigned'}
+                      </span>
+                    </h2>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div>
+                    <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                      Category Tag
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Commercial"
+                      value={photoCategory}
+                      onChange={(e) => setPhotoCategory(e.target.value)}
+                      className="mt-1 w-full border border-[#CCC9C4] px-3 py-2 text-xs focus:border-[#0A0A0A] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                      Camera (fallback)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Sony A7 IV"
+                      value={photoExifCamera}
+                      onChange={(e) => setPhotoExifCamera(e.target.value)}
+                      className="mt-1 w-full border border-[#CCC9C4] px-3 py-2 text-xs focus:border-[#0A0A0A] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
+                      Lens (fallback)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 50mm f/1.4 GM"
+                      value={photoExifLens}
+                      onChange={(e) => setPhotoExifLens(e.target.value)}
+                      className="mt-1 w-full border border-[#CCC9C4] px-3 py-2 text-xs focus:border-[#0A0A0A] focus:outline-none"
+                    />
+                  </div>
                 </div>
 
                 <div
@@ -958,7 +1134,7 @@ export function AdminPage() {
                     }
                   }}
                   onClick={() => photoInputRef.current?.click()}
-                  className={`flex cursor-pointer flex-col items-center justify-center border-2 border-dashed p-10 text-center transition-colors ${
+                  className={`flex cursor-pointer flex-col items-center justify-center border-2 border-dashed p-12 text-center transition-colors ${
                     isDraggingPhoto
                       ? 'border-[var(--accent-primary)] bg-[var(--accent-tint)]'
                       : 'border-[#B8B5B0] bg-[#EFEEEB]/50 hover:border-[#0A0A0A]'
@@ -966,10 +1142,12 @@ export function AdminPage() {
                 >
                   <Upload className="h-6 w-6 text-[var(--accent-primary)]" />
                   <p className="mt-3 text-sm font-medium">
-                    {uploading ? 'Compressing & saving...' : 'Drag & drop multiple photos here'}
+                    {uploading
+                      ? 'Compressing & uploading...'
+                      : `Drop photos here to add to ${currentAlbum ? `"${currentAlbum.name}"` : 'gallery'}`}
                   </p>
                   <p className="mt-1 text-xs text-[#6B6862]">
-                    Auto-generates 800px thumb + 2000px display WebP &amp; preserves camera EXIF
+                    Or click to pick multiple files · Auto-generates 800px thumb + 2000px display WebP
                   </p>
                   <input
                     ref={photoInputRef}
@@ -1076,140 +1254,123 @@ export function AdminPage() {
                   );
                 })()}
               </div>
-
-              {/* Albums Manager */}
-              <div className="space-y-4 border-[1.5px] border-[#CCC9C4] bg-[#FFFFFF] p-6 lg:col-span-5">
-                <h2 className="text-xl font-medium">Albums</h2>
-                <form onSubmit={handleCreateAlbum} className="space-y-2.5">
-                  <input
-                    type="text"
-                    placeholder="New album title"
-                    value={albumName}
-                    onChange={(e) => setAlbumName(e.target.value)}
-                    className="w-full border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
-                  />
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      placeholder="Short description"
-                      value={albumDesc}
-                      onChange={(e) => setAlbumDesc(e.target.value)}
-                      className="flex-1 border border-[#CCC9C4] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
-                    />
-                    <input
-                      type="date"
-                      aria-label="Album date"
-                      value={albumYear}
-                      onChange={(e) => setAlbumYear(e.target.value)}
-                      className="w-40 shrink-0 border border-[#CCC9C4] bg-[#FFFFFF] px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none"
-                    />
-                  </div>
-                  <button type="submit" className="btn-pamidor-dark w-full !py-2 !text-xs">
-                    <Plus className="h-3.5 w-3.5" />
-                    <span>Create Album</span>
-                  </button>
-                </form>
-
-                <div className="divide-y divide-[#CCC9C4] border-t border-[#CCC9C4]">
-                  {divisionAlbums.map((alb) => (
-                    <div key={alb.id} className="flex items-start justify-between gap-3 py-3">
-                      <div>
-                        <div className="text-sm font-medium">{alb.name}</div>
-                        <div className="text-xs text-[#6B6862]">
-                          {alb.year} · {alb.description}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          requestConfirm({
-                            title: `Delete album "${alb.name}"?`,
-                            message:
-                              'This removes the album entry. Photos inside will remain in the gallery as unassigned.',
-                            confirmLabel: 'Delete Album',
-                            onConfirm: () => {
-                              cms.deleteAlbum(alb.id);
-                              showToast('Album deleted.');
-                            },
-                          })
-                        }
-                        aria-label={`Delete album ${alb.name}`}
-                        className="p-1.5 text-[#6B6862] hover:text-[var(--accent-primary)]"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
             </div>
 
-            {/* Uploaded Photos Grid */}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {activePhotos.map((photo) => {
-                const isCover = divisionAlbums[0]?.coverPhotoId === photo.id;
-                return (
-                  <div
-                    key={photo.id}
-                    className="group relative overflow-hidden border border-[#CCC9C4] bg-[#FFFFFF]"
+            {/* Filtered Album Photos Section */}
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#CCC9C4] pb-3">
+                <div>
+                  <h3 className="text-lg font-medium">
+                    {selectedAlbumId === '__all__' || !currentAlbum
+                      ? `All ${photoDivision === 'southframe' ? 'Southframe' : 'Minindu'} Photos`
+                      : currentAlbum.name}
+                  </h3>
+                  <p className="text-xs text-[#6B6862]">
+                    {visiblePhotos.length} photo{visiblePhotos.length === 1 ? '' : 's'}
+                    {currentAlbum && selectedAlbumId !== '__all__'
+                      ? ' · Click the star on any photo to set the album cover.'
+                      : ''}
+                  </p>
+                </div>
+                {currentAlbum && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedAlbumId(selectedAlbumId === '__all__' ? currentAlbum.id : '__all__')
+                    }
+                    className="border border-[#B8B5B0] bg-[#FFFFFF] px-3 py-1.5 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#0A0A0A] transition-colors hover:border-[#0A0A0A]"
                   >
-                    <div className="aspect-[4/3] w-full overflow-hidden bg-[#0D0D0B]">
-                      <img
-                        src={photo.thumbSrc || photo.src}
-                        alt={photo.alt}
-                        loading="lazy"
-                        decoding="async"
-                        className="h-full w-full object-cover"
-                      />
-                    </div>
-                    <div className="flex items-center justify-between gap-2 p-2.5">
-                      <div className="min-w-0">
-                        <div className="truncate text-xs font-medium">{photo.title}</div>
-                        <div className="font-archivo text-[10px] uppercase text-[#6B6862]">
-                          {photo.category}
+                    {selectedAlbumId === '__all__'
+                      ? `Show only "${currentAlbum.name}"`
+                      : 'Show all photos'}
+                  </button>
+                )}
+              </div>
+
+              {visiblePhotos.length === 0 ? (
+                <div className="border border-dashed border-[#B8B5B0] bg-[#FFFFFF] px-6 py-14 text-center">
+                  <ImagePlus className="mx-auto h-6 w-6 text-[#6B6862]" />
+                  <p className="mt-2 text-sm font-medium text-[#0A0A0A]">
+                    No photos in {currentAlbum ? `"${currentAlbum.name}"` : 'this album'} yet
+                  </p>
+                  <p className="mt-1 text-xs text-[#6B6862]">
+                    Drag and drop photos into the Step 2 upload box above to fill this album.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                  {visiblePhotos.map((photo) => {
+                    const targetAlb =
+                      divisionAlbums.find((a) => a.id === photo.albumId) || currentAlbum;
+                    const isCover = Boolean(targetAlb && targetAlb.coverPhotoId === photo.id);
+                    return (
+                      <div
+                        key={photo.id}
+                        className="group relative overflow-hidden border border-[#CCC9C4] bg-[#FFFFFF]"
+                      >
+                        <div className="aspect-[4/3] w-full overflow-hidden bg-[#0D0D0B]">
+                          <img
+                            src={photo.thumbSrc || photo.src}
+                            alt={photo.alt}
+                            loading="lazy"
+                            decoding="async"
+                            className="h-full w-full object-cover"
+                          />
+                        </div>
+                        <div className="flex items-center justify-between gap-2 p-2.5">
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-medium">{photo.title}</div>
+                            <div className="truncate font-archivo text-[10px] uppercase text-[#6B6862]">
+                              {selectedAlbumId === '__all__' && targetAlb
+                                ? `${targetAlb.name} · ${photo.category}`
+                                : photo.category}
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1">
+                            {targetAlb && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  cms.setAlbumCover(targetAlb.id, photo.id);
+                                  showToast(`Set as cover for "${targetAlb.name}".`);
+                                }}
+                                title={`Set as cover for ${targetAlb.name}`}
+                                className={`p-1.5 transition-colors ${
+                                  isCover
+                                    ? 'text-[var(--accent-primary)]'
+                                    : 'text-[#6B6862] hover:text-[#0A0A0A]'
+                                }`}
+                              >
+                                <Star className={`h-3.5 w-3.5 ${isCover ? 'fill-current' : ''}`} />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                requestConfirm({
+                                  title: `Delete photo "${photo.title}"?`,
+                                  message:
+                                    'This permanently removes the photo from the gallery.',
+                                  confirmLabel: 'Delete Photo',
+                                  onConfirm: () => {
+                                    cms.deletePhoto(photoDivision, photo.id);
+                                    showToast('Photo removed.');
+                                  },
+                                })
+                              }
+                              title="Delete photo"
+                              aria-label={`Delete photo ${photo.title}`}
+                              className="p-1.5 text-[#6B6862] hover:text-[var(--accent-primary)]"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                         </div>
                       </div>
-                      <div className="flex shrink-0 items-center gap-1">
-                        {divisionAlbums[0] && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              cms.setAlbumCover(divisionAlbums[0].id, photo.id);
-                              showToast('Updated album cover.');
-                            }}
-                            title="Set as album cover"
-                            className={`p-1.5 transition-colors ${
-                              isCover ? 'text-[var(--accent-primary)]' : 'text-[#6B6862] hover:text-[#0A0A0A]'
-                            }`}
-                          >
-                            <Star className={`h-3.5 w-3.5 ${isCover ? 'fill-current' : ''}`} />
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            requestConfirm({
-                              title: `Delete photo "${photo.title}"?`,
-                              message:
-                                'This permanently removes the photo from the gallery.',
-                              confirmLabel: 'Delete Photo',
-                              onConfirm: () => {
-                                cms.deletePhoto(photoDivision, photo.id);
-                                showToast('Photo removed.');
-                              },
-                            })
-                          }
-                          title="Delete photo"
-                          aria-label={`Delete photo ${photo.title}`}
-                          className="p-1.5 text-[#6B6862] hover:text-[var(--accent-primary)]"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         )}
