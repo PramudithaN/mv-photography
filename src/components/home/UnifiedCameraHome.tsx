@@ -1649,7 +1649,7 @@ export function UnifiedCameraHome() {
 
           {/* Edge-to-Edge Borderless Design Works Grid (0px gap, 0px borders, flush against next section) */}
           {designMoodboards.length > 0 && (
-            <div className="relative z-10 grid w-full grid-cols-1 gap-0 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="group/grid relative z-10 grid w-full grid-cols-1 gap-0 sm:grid-cols-2 lg:grid-cols-3">
               {designMoodboards.slice(0, 9).map((item, idx) => {
                 const revealed = redBlend > 0.18;
                 return (
@@ -1669,7 +1669,7 @@ export function UnifiedCameraHome() {
                       alt={item.alt}
                       loading="lazy"
                       decoding="async"
-                      className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                      className="h-full w-full object-cover transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/grid:grayscale group-hover/grid:brightness-[0.82] group-hover:!grayscale-0 group-hover:!brightness-100 group-hover:scale-[1.04]"
                     />
                     <div className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/80 via-black/15 to-transparent p-5 opacity-100 transition-opacity duration-300 sm:opacity-0 sm:group-hover:opacity-100">
                       <span className="font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[#ff8a8a]">

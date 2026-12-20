@@ -173,7 +173,7 @@ export function SelectedProjectsSection() {
       <div className="mt-10 space-y-5 lg:mt-14">
         {/* Row 1: Photography (Moves Left) */}
         {photoLoop.length > 0 && (
-          <div className="marquee-row w-full overflow-hidden">
+          <div className="group/row marquee-row w-full overflow-hidden">
             <div className="marquee-track-left flex w-max items-end gap-4 px-2">
               {photoLoop.map((tile, idx) => (
                 <Link
@@ -188,7 +188,7 @@ export function SelectedProjectsSection() {
                       alt={tile.alt}
                       loading="lazy"
                       decoding="async"
-                      className="h-full w-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-[1.05]"
+                      className="h-full w-full object-cover object-top transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/row:grayscale group-hover/row:brightness-[0.82] group-hover:!grayscale-0 group-hover:!brightness-100 group-hover:scale-[1.05]"
                     />
                   </div>
                   <div className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/75 via-transparent to-transparent p-3.5 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
@@ -207,7 +207,7 @@ export function SelectedProjectsSection() {
 
         {/* Row 2: Design Works (Moves Right) */}
         {designLoop.length > 0 && (
-          <div className="marquee-row w-full overflow-hidden">
+          <div className="group/row marquee-row w-full overflow-hidden">
             <div className="marquee-track-right flex w-max items-start gap-4 px-2">
               {designLoop.map((tile, idx) => (
                 <Link
@@ -222,7 +222,7 @@ export function SelectedProjectsSection() {
                       alt={tile.alt}
                       loading="lazy"
                       decoding="async"
-                      className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05]"
+                      className="h-full w-full object-cover transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/row:grayscale group-hover/row:brightness-[0.82] group-hover:!grayscale-0 group-hover:!brightness-100 group-hover:scale-[1.05]"
                     />
                   </div>
                   <div className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/75 via-transparent to-transparent p-3.5 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
