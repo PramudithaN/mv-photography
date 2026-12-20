@@ -6,11 +6,6 @@ import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { ArrowDown, ArrowRight, ArrowUpRight, Check, Copy, Globe, Phone } from 'lucide-react';
 import { type CameraLayerId } from '../../data/cameraParts';
 import { usePortfolio } from '../../context/PortfolioContext';
-import {
-  extractPaletteFromUrl,
-  isDefaultFallbackSwatches,
-  mergeDistinctSwatches,
-} from '../../utils/extractPalette';
 import { MININDU_PHOTOS } from '../../data/minindu';
 import { SOUTHFRAME_PHOTOS } from '../../data/southframe';
 import { assetUrl } from '../../utils/assetPath';
@@ -192,91 +187,65 @@ export function UnifiedCameraHome() {
       ? [...reelSource, ...reelSource, ...reelSource]
       : reelSource;
   const filmReelFrames = [...reelBase, ...reelBase];
-  const heroStripItems = (() => {
-    const items: Array<{ id: string; src: string; alt: string; label: string; to: string }> = [];
+  const heroMosaicItems = (() => {
+    const pool: Array<{ id: string; src: string; alt: string }> = [];
     const maxLen = Math.max(southframePhotos.length, designMoodboards.length, mininduPhotos.length);
-    for (let i = 0; i < maxLen && items.length < 16; i++) {
+    for (let i = 0; i < maxLen && pool.length < 32; i++) {
       if (southframePhotos[i]) {
-        items.push({
-          id: `hs-sf-${southframePhotos[i].id}`,
+        pool.push({
+          id: `hm-sf-${southframePhotos[i].id}`,
           src: southframePhotos[i].thumbSrc || southframePhotos[i].src,
           alt: southframePhotos[i].alt,
-          label: 'Southframe',
-          to: '/photography/southframe',
         });
       }
-      if (designMoodboards[i] && items.length < 16) {
-        items.push({
-          id: `hs-dw-${designMoodboards[i].id}`,
+      if (designMoodboards[i] && pool.length < 32) {
+        pool.push({
+          id: `hm-dw-${designMoodboards[i].id}`,
           src: designMoodboards[i].thumbSrc || designMoodboards[i].src,
           alt: designMoodboards[i].alt,
-          label: 'Design',
-          to: '/design',
         });
       }
-      if (mininduPhotos[i] && items.length < 16) {
-        items.push({
-          id: `hs-mv-${mininduPhotos[i].id}`,
+      if (mininduPhotos[i] && pool.length < 32) {
+        pool.push({
+          id: `hm-mv-${mininduPhotos[i].id}`,
           src: mininduPhotos[i].thumbSrc || mininduPhotos[i].src,
           alt: mininduPhotos[i].alt,
-          label: 'Archive',
-          to: '/photography/minindu',
         });
       }
     }
-    if (items.length === 0) return [];
-    const base = items.length < 8 ? [...items, ...items] : items;
-    return [...base, ...base];
+    if (pool.length === 0) return [];
+    const filled: typeof pool = [];
+    while (filled.length < 32) {
+      for (const item of pool) {
+        filled.push(item);
+        if (filled.length >= 32) break;
+      }
+    }
+    return filled;
   })();
 
-  const [signaturePalette, setSignaturePalette] = useState<string[]>([
-    '#0A0A0A',
-    '#D12424',
-    '#3B5949',
-    '#D6CFC7',
-    '#EFEEEB',
-  ]);
+  const lensLayerRef = useRef<HTMLDivElement | null>(null);
+  const lensZoomRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    const sampleItems = [
-      ...designMoodboards.slice(0, 4).map((d) => ({
-        url: d.thumbSrc || d.src,
-        swatches: d.swatches,
-      })),
-      ...southframePhotos.slice(0, 3).map((p) => ({
-        url: p.thumbSrc || p.src,
-        swatches: undefined as string[] | undefined,
-      })),
-      ...mininduPhotos.slice(0, 2).map((p) => ({
-        url: p.thumbSrc || p.src,
-        swatches: undefined as string[] | undefined,
-      })),
-    ];
-    if (sampleItems.length === 0) return;
+  const handleHeroMouseMove = (e: React.MouseEvent<HTMLElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    if (lensLayerRef.current) {
+      lensLayerRef.current.style.setProperty('--lens-x', `${x}px`);
+      lensLayerRef.current.style.setProperty('--lens-y', `${y}px`);
+      lensLayerRef.current.style.opacity = '1';
+    }
+    if (lensZoomRef.current) {
+      lensZoomRef.current.style.transformOrigin = `${x}px ${y}px`;
+    }
+  };
 
-    void Promise.all(
-      sampleItems.map(async (entry) => {
-        if (entry.swatches && !isDefaultFallbackSwatches(entry.swatches)) {
-          return entry.swatches;
-        }
-        return extractPaletteFromUrl(entry.url, 3);
-      })
-    ).then((lists) => {
-      if (cancelled) return;
-      const merged = mergeDistinctSwatches(
-        lists.filter((l) => l.length > 0),
-        5
-      );
-      if (merged.length >= 3) {
-        setSignaturePalette(merged);
-      }
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [designMoodboards, southframePhotos, mininduPhotos]);
+  const handleHeroMouseLeave = () => {
+    if (lensLayerRef.current) {
+      lensLayerRef.current.style.opacity = '0';
+    }
+  };
   const storyRef = useRef<HTMLDivElement | null>(null);
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
   const navigate = useNavigate();
@@ -918,11 +887,70 @@ export function UnifiedCameraHome() {
 
       {/* REAL PAMIDOR SECTIONS */}
       <div className="relative z-10">
-        {/* 1. HERO (Rich Editorial Composition + Monumental 3D Camera) */}
+        {/* 1. HERO (Blurred Fisheye Background Grid + Editorial Typography + 3D Camera) */}
         <section
           ref={heroSecRef}
+          onMouseMove={handleHeroMouseMove}
+          onMouseLeave={handleHeroMouseLeave}
           className="relative flex min-h-[100svh] flex-col justify-between overflow-hidden px-6 pt-24 pb-8 sm:px-10 lg:px-16 lg:pt-28"
         >
+          {/* Full-Bleed Blurred Background Mosaic Grid */}
+          {heroMosaicItems.length > 0 && (
+            <>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+              >
+                <div className="grid h-full w-full grid-cols-4 gap-1 opacity-[0.22] blur-[8px] saturate-[0.6] scale-[1.04] sm:grid-cols-6 lg:grid-cols-8">
+                  {heroMosaicItems.map((item, idx) => (
+                    <div key={`bg-${item.id}-${idx}`} className="h-full w-full overflow-hidden">
+                      <img
+                        src={item.src}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                        className="h-full w-full object-cover object-top"
+                      />
+                    </div>
+                  ))}
+                </div>
+                <div className="absolute inset-0 bg-[#EFEEEB]/55" />
+              </div>
+
+              {/* Interactive Concave / Fisheye Optical Zoom Lens Layer (Pure 60fps CSS mask) */}
+              <div
+                ref={lensLayerRef}
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 z-0 hidden overflow-hidden opacity-0 transition-opacity duration-300 lg:block"
+                style={{
+                  maskImage:
+                    'radial-gradient(circle 145px at var(--lens-x, 50%) var(--lens-y, 50%), rgba(0,0,0,1) 0%, rgba(0,0,0,0.88) 55%, rgba(0,0,0,0) 100%)',
+                  WebkitMaskImage:
+                    'radial-gradient(circle 145px at var(--lens-x, 50%) var(--lens-y, 50%), rgba(0,0,0,1) 0%, rgba(0,0,0,0.88) 55%, rgba(0,0,0,0) 100%)',
+                }}
+              >
+                <div
+                  ref={lensZoomRef}
+                  className="grid h-full w-full grid-cols-4 gap-1 opacity-75 sm:grid-cols-6 lg:grid-cols-8"
+                  style={{ transform: 'scale(1.18)' }}
+                >
+                  {heroMosaicItems.map((item, idx) => (
+                    <div key={`lens-${item.id}-${idx}`} className="h-full w-full overflow-hidden">
+                      <img
+                        src={item.src}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                        className="h-full w-full object-cover object-top"
+                      />
+                    </div>
+                  ))}
+                </div>
+                <div className="absolute inset-0 bg-[#EFEEEB]/25" />
+              </div>
+            </>
+          )}
+
           {/* Subtle Architectural Watermark & Studio Registration Marks */}
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
             <span className="absolute -bottom-8 right-[-2vw] select-none font-display text-[clamp(8rem,22vw,20rem)] font-semibold leading-none tracking-[-0.05em] text-[#0A0A0A]/[0.035]">
@@ -944,7 +972,7 @@ export function UnifiedCameraHome() {
               style={{ animationDelay: '60ms' }}
             >
               <span className="h-1.5 w-1.5 bg-[var(--accent-primary)]" />
-              <span>Colombo &amp; Galle · Available for Commissions</span>
+              <span>Available for Commissions</span>
             </div>
 
             <h1
@@ -985,86 +1013,18 @@ export function UnifiedCameraHome() {
                 <ArrowRight className="pamidor-arrow h-3.5 w-3.5" />
               </button>
             </div>
-
-            {/* Subtle Dynamic Signature Palette Extracted from Live Work */}
-            <div
-              className="hero-rise mt-8 flex items-center gap-3"
-              style={{ animationDelay: '490ms' }}
-            >
-              <span className="font-archivo text-[9px] font-medium tracking-[0.14em] uppercase text-[#6B6862]">
-                Signature Palette
-              </span>
-              <div className="flex items-center gap-1">
-                {signaturePalette.map((hex) => (
-                  <span
-                    key={hex}
-                    title={hex}
-                    className="h-3.5 w-6 border border-black/15 transition-transform duration-200 hover:scale-y-125"
-                    style={{ backgroundColor: hex }}
-                  />
-                ))}
-              </div>
-            </div>
           </div>
 
-          {/* Crisp Full-Width Mini Contact-Sheet Strip + Grounded Bottom Hero Bar */}
-          <div className="relative z-10 w-full space-y-3 pt-6">
-            {heroStripItems.length > 0 && (
-              <div className="hero-strip -mx-6 w-screen overflow-hidden border-y border-[#CCC9C4]/80 bg-[#FFFFFF]/55 py-2 backdrop-blur-sm sm:-mx-10 lg:-mx-16">
-                <div className="hero-strip-track flex w-max items-center gap-2 px-2">
-                  {heroStripItems.map((item, idx) => (
-                    <Link
-                      key={`${item.id}-${idx}`}
-                      to={item.to}
-                      data-cursor="OPEN"
-                      title={item.label}
-                      className="group relative h-12 w-20 shrink-0 overflow-hidden bg-[#0D0D0B] sm:h-14 sm:w-24"
-                    >
-                      <img
-                        src={item.src}
-                        alt={item.alt}
-                        loading="lazy"
-                        decoding="async"
-                        className="h-full w-full object-cover object-top grayscale-[35%] transition-all duration-500 group-hover:scale-105 group-hover:grayscale-0"
-                      />
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div className="mx-auto flex w-full max-w-[1440px] items-center justify-between pt-1">
+          {/* Clean Centered Scroll Cue */}
+          <div className="relative z-10 mx-auto flex w-full max-w-[1440px] items-center justify-center pt-6">
             <button
               type="button"
               onClick={() => scrollToHomeSection('about-intro', 'smooth')}
-              className="inline-flex items-center gap-2 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[#6B6862] transition-colors hover:text-[var(--accent-primary)]"
+              className="inline-flex items-center gap-2 font-archivo text-[11px] font-medium tracking-[0.12em] uppercase text-[#6B6862] transition-colors hover:text-[var(--accent-primary)]"
             >
               <ArrowDown className="h-3.5 w-3.5 text-[var(--accent-primary)] animate-bounce" />
               Scroll to explore
             </button>
-
-            <div className="hidden items-center gap-6 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862] md:flex">
-              <Link to="/design" className="transition-colors hover:text-[var(--accent-primary)]">
-                Design Archive
-              </Link>
-              <Link
-                to="/photography/southframe"
-                className="transition-colors hover:text-[var(--accent-primary)]"
-              >
-                Southframe
-              </Link>
-              <Link
-                to="/photography/minindu"
-                className="transition-colors hover:text-[var(--accent-primary)]"
-              >
-                Photography
-              </Link>
-            </div>
-
-            <span className="hidden font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[#6B6862] sm:inline">
-              {Math.round(progress * 100)}% · Story Progress
-            </span>
-            </div>
           </div>
         </section>
 
