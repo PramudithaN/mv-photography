@@ -95,6 +95,10 @@ export function DesignWorksPage() {
       ? designMoodboards
       : designMoodboards.filter((item) => item.category === activeTab);
 
+  useEffect(() => {
+    setSelectedId(null);
+  }, [activeTab]);
+
   const selectedIndex = selectedId ? visibleItems.findIndex((i) => i.id === selectedId) : -1;
   const selectedItem: MoodboardItem | null =
     selectedIndex >= 0 ? visibleItems[selectedIndex] : null;

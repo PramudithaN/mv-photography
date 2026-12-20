@@ -79,15 +79,34 @@ export function PhotoGalleryView({
     }
   }, [dynamicCategories, selectedCategory]);
 
-  const filtered = useMemo(
+  const categoryFilteredPhotos = useMemo(
     () =>
       selectedCategory === 'All'
-        ? albumScopedPhotos
-        : albumScopedPhotos.filter(
+        ? photos
+        : photos.filter(
             (p) => p.category.trim().toLowerCase() === selectedCategory.toLowerCase()
           ),
-    [albumScopedPhotos, selectedCategory]
+    [photos, selectedCategory]
   );
+
+  const visibleAlbums = useMemo(() => {
+    if (selectedCategory === 'All') return divisionAlbums;
+    return divisionAlbums.filter((album) =>
+      categoryFilteredPhotos.some((p) => p.albumId === album.id)
+    );
+  }, [divisionAlbums, categoryFilteredPhotos, selectedCategory]);
+
+  const filtered = useMemo(
+    () =>
+      activeAlbum
+        ? categoryFilteredPhotos.filter((p) => p.albumId === activeAlbum.id)
+        : categoryFilteredPhotos,
+    [activeAlbum, categoryFilteredPhotos]
+  );
+
+  useEffect(() => {
+    setLightboxIndex(null);
+  }, [selectedCategory, selectedAlbumId, viewMode]);
 
   useEffect(() => {
     const el = gridRef.current;
@@ -282,7 +301,7 @@ export function PhotoGalleryView({
             )}
             <span className="font-archivo text-[11px] font-medium tracking-[0.1em] uppercase text-[var(--accent-primary)]">
               {viewMode === 'albums'
-                ? `${divisionAlbums.length} Album${divisionAlbums.length === 1 ? '' : 's'}`
+                ? `${visibleAlbums.length} Album${visibleAlbums.length === 1 ? '' : 's'}`
                 : activeAlbum
                   ? `${activeAlbum.name} · ${filtered.length} Frame${filtered.length === 1 ? '' : 's'}`
                   : `${filtered.length} Frame${filtered.length === 1 ? '' : 's'}`}
@@ -332,9 +351,20 @@ export function PhotoGalleryView({
       <section className="relative z-10 w-full pt-6">
         {viewMode === 'albums' ? (
           <div className="mx-auto max-w-[1440px] px-6 sm:px-10 lg:px-16">
+            {visibleAlbums.length === 0 ? (
+              <div className="border border-dashed border-[#B8B5B0] bg-[#FFFFFF]/70 px-6 py-20 text-center">
+                <FolderOpen className="mx-auto h-7 w-7 text-[#6B6862]" />
+                <h3 className="mt-3 text-lg font-medium text-[#0A0A0A]">
+                  No albums match &ldquo;{selectedCategory}&rdquo;
+                </h3>
+                <p className="mt-1 text-sm text-[#6B6862]">
+                  Select another category or switch back to All.
+                </p>
+              </div>
+            ) : (
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-              {divisionAlbums.map((album, idx) => {
-                const albumPhotos = photos.filter((p) => p.albumId === album.id);
+              {visibleAlbums.map((album, idx) => {
+                const albumPhotos = categoryFilteredPhotos.filter((p) => p.albumId === album.id);
                 const coverPhoto =
                   albumPhotos.find((p) => p.id === album.coverPhotoId) || albumPhotos[0];
                 return (
@@ -343,7 +373,6 @@ export function PhotoGalleryView({
                     type="button"
                     onClick={() => {
                       setSelectedAlbumId(album.id);
-                      setSelectedCategory('All');
                       setViewMode('grid');
                     }}
                     data-cursor="OPEN"
@@ -389,6 +418,7 @@ export function PhotoGalleryView({
                 );
               })}
             </div>
+            )}
           </div>
         ) : filtered.length === 0 ? (
           <div className="mx-auto max-w-[1440px] px-6 sm:px-10 lg:px-16">
@@ -405,7 +435,11 @@ export function PhotoGalleryView({
             </div>
           </div>
         ) : (
-        <div ref={gridRef} className="grid w-full grid-cols-1 gap-0 sm:grid-cols-2 lg:grid-cols-3">
+        <div
+          key={`${selectedCategory}-${selectedAlbumId ?? 'all'}-${viewMode}`}
+          ref={gridRef}
+          className="grid w-full grid-cols-1 gap-0 sm:grid-cols-2 lg:grid-cols-3"
+        >
           {filtered.map((photo, realIdx) => (
             <article
               key={photo.id}
