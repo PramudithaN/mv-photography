@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react';
 import {
@@ -7,6 +7,11 @@ import {
   type MoodboardItem,
 } from '../data/designMoodboards';
 import { usePortfolio } from '../context/PortfolioContext';
+import {
+  extractPaletteFromUrl,
+  isDefaultFallbackSwatches,
+  mergeDistinctSwatches,
+} from '../utils/extractPalette';
 
 type FilterTab = 'all' | DesignMoodboardCategory;
 
@@ -21,12 +26,69 @@ export function DesignWorksPage() {
   const { designMoodboards, designProjects } = usePortfolio();
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [extractedPalettes, setExtractedPalettes] = useState<Record<string, string[]>>({});
   const touchStartXRef = useRef<number | null>(null);
+
+  // Extract dominant palettes dynamically for any existing items that still have default placeholder swatches
+  useEffect(() => {
+    let cancelled = false;
+    const targets = designMoodboards.filter(
+      (item) => isDefaultFallbackSwatches(item.swatches) && !extractedPalettes[item.id]
+    );
+    if (targets.length === 0) return;
+
+    void Promise.all(
+      targets.map(async (item) => {
+        const colors = await extractPaletteFromUrl(item.thumbSrc || item.src, 4);
+        return { id: item.id, colors };
+      })
+    ).then((results) => {
+      if (cancelled) return;
+      const updates: Record<string, string[]> = {};
+      for (const { id, colors } of results) {
+        if (colors.length > 0) updates[id] = colors;
+      }
+      if (Object.keys(updates).length > 0) {
+        setExtractedPalettes((prev) => ({ ...prev, ...updates }));
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [designMoodboards, extractedPalettes]);
+
+  const nonEmptyGroups = useMemo(
+    () =>
+      MOODBOARD_GROUPS.filter((group) =>
+        designMoodboards.some((item) => item.category === group.id)
+      ),
+    [designMoodboards]
+  );
+
+  const visibleTabs = useMemo(
+    () =>
+      FILTER_TABS.filter(
+        (tab) => tab.id === 'all' || nonEmptyGroups.some((group) => group.id === tab.id)
+      ),
+    [nonEmptyGroups]
+  );
+
+  useEffect(() => {
+    if (activeTab !== 'all' && !nonEmptyGroups.some((g) => g.id === activeTab)) {
+      setActiveTab('all');
+    }
+  }, [activeTab, nonEmptyGroups]);
 
   const visibleGroups =
     activeTab === 'all'
-      ? MOODBOARD_GROUPS
-      : MOODBOARD_GROUPS.filter((group) => group.id === activeTab);
+      ? nonEmptyGroups
+      : nonEmptyGroups.filter((group) => group.id === activeTab);
+
+  const getItemSwatches = (item: MoodboardItem): string[] => {
+    if (extractedPalettes[item.id]?.length) return extractedPalettes[item.id];
+    return item.swatches;
+  };
 
   const visibleItems =
     activeTab === 'all'
@@ -105,7 +167,7 @@ export function DesignWorksPage() {
 
             {/* Sharp 0px Filter Tabs */}
             <div className="flex flex-wrap gap-2">
-              {FILTER_TABS.map((tab) => {
+              {visibleTabs.map((tab) => {
                 const isActive = activeTab === tab.id;
                 return (
                   <button
@@ -130,9 +192,16 @@ export function DesignWorksPage() {
 
       {/* Organized Full-Width Moodboard Sections (No crooked Polaroids, zero clutter) */}
       <div className="space-y-20">
-        {visibleGroups.map((group) => {
+        {visibleGroups.map((group, visibleIdx) => {
           const items = designMoodboards.filter((i) => i.category === group.id);
+          if (items.length === 0) return null;
           const aspectClass = aspectClassFor(group.id);
+          const dynamicBoardPalette = mergeDistinctSwatches(
+            items.map((item) => getItemSwatches(item)),
+            4
+          );
+          const displayPalette =
+            dynamicBoardPalette.length > 0 ? dynamicBoardPalette : group.palette;
 
           return (
             <section key={group.id} aria-labelledby={`board-${group.id}`} className="w-full">
@@ -142,10 +211,10 @@ export function DesignWorksPage() {
                   <div>
                     <div className="flex items-center gap-3">
                       <span className="paren-label text-[var(--accent-primary)]">
-                        {group.index}
+                        BOARD {String(visibleIdx + 1).padStart(2, '0')}
                       </span>
                       <span className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
-                        {items.length} Pieces
+                        {items.length} {items.length === 1 ? 'Piece' : 'Pieces'}
                       </span>
                     </div>
                     <h2
@@ -158,12 +227,12 @@ export function DesignWorksPage() {
                     <p className="mt-1.5 text-sm text-[#6B6862]">{group.subtitle}</p>
                   </div>
 
-                  {/* Sharp 0px Palette Swatches */}
+                  {/* Sharp 0px Palette Swatches (Extracted from board images) */}
                   <div className="flex items-center gap-1.5">
                     <span className="mr-1.5 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#6B6862]">
                       Palette
                     </span>
-                    {group.palette.map((hex) => (
+                    {displayPalette.map((hex) => (
                       <span
                         key={hex}
                         title={hex}
@@ -377,7 +446,7 @@ export function DesignWorksPage() {
                   <div className="mt-0.5 text-white">{selectedItem.year}</div>
                 </div>
                 <div className="flex items-center gap-1">
-                  {selectedItem.swatches.map((hex) => (
+                  {getItemSwatches(selectedItem).map((hex) => (
                     <span
                       key={hex}
                       title={hex}

@@ -23,6 +23,7 @@ import {
 } from '../utils/compressImage';
 import { createUuid, isSupabaseConfigured, supabase, uploadMediaBlob } from '../lib/supabase';
 import { runWithConcurrency } from '../utils/uploadQueue';
+import { extractPaletteFromBlob } from '../utils/extractPalette';
 import type { DesignMoodboardCategory, MoodboardItem } from '../data/designMoodboards';
 import type { DesignCategory, DesignProject, PhotoItem, PhotographyDivision } from '../types/portfolio';
 
@@ -422,6 +423,7 @@ export function AdminPage() {
             blobToDataUrl(result.display.blob),
           ]);
         }
+        const extractedSwatches = await extractPaletteFromBlob(result.thumb.blob, 4);
         const cleanTitle = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
         uploaded.push({
           id: itemId,
@@ -435,7 +437,7 @@ export function AdminPage() {
           alt: cleanTitle,
           aspect: designCat === 'flyers' ? 'portrait' : designCat === 'logos' ? 'square' : 'landscape',
           notes: `Uploaded to ${catLabel} via Admin Console.`,
-          swatches: ['#0A0A0A', '#D12424', '#EFEEEB'],
+          swatches: extractedSwatches.length > 0 ? extractedSwatches : ['#0A0A0A', '#D12424', '#EFEEEB'],
         });
       });
 
