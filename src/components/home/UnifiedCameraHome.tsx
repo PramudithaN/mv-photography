@@ -228,11 +228,24 @@ export function UnifiedCameraHome() {
   const meniscusClipPathRef = useRef<SVGPathElement | null>(null);
   const meniscusEdgePathRef = useRef<SVGPathElement | null>(null);
   const meniscusShadowPathRef = useRef<SVGPathElement | null>(null);
-  const lensSmoothedRef = useRef<{ x: number; y: number; initialized: boolean; opacity: number }>({
+  const lensSmoothedRef = useRef<{
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    initialized: boolean;
+    opacity: number;
+    lastMergeT: number;
+    wobble: number;
+  }>({
     x: 0,
     y: 0,
+    vx: 0,
+    vy: 0,
     initialized: false,
     opacity: 0,
+    lastMergeT: 0,
+    wobble: 0,
   });
   const lastLensPointerRef = useRef<{ x: number; y: number; overCopy: boolean; active: boolean }>({
     x: 0,
@@ -242,10 +255,10 @@ export function UnifiedCameraHome() {
   });
   const [lensWarpUrl, setLensWarpUrl] = useState<string>('');
 
-  // Generate a high-precision radial spherical displacement map for real curved glass lens refraction
+  // Generate a high-precision Snell's-law spherical displacement map for realistic thick glass / water refraction
   useEffect(() => {
     try {
-      const size = 384;
+      const size = 512;
       const canvas = document.createElement('canvas');
       canvas.width = size;
       canvas.height = size;
@@ -262,10 +275,12 @@ export function UnifiedCameraHome() {
           let r = 128;
           let g = 128;
           if (dist < 1 && dist > 0.001) {
-            // Convex/liquid dome refraction curve: calm center, pronounced spherical pull toward rim
-            const strength = Math.pow(dist, 1.65) * (1 - Math.pow(dist, 5)) * 1.15;
-            r = Math.round(128 - (dx / dist) * strength * 127);
-            g = Math.round(128 - (dy / dist) * strength * 127);
+            // Real convex liquid-glass curve: razor-clear center, steep Snell refraction right around the outer rim
+            const edgeFeather = dist > 0.96 ? (1 - dist) / 0.04 : 1;
+            const z = Math.sqrt(Math.max(0.01, 1 - dist * dist));
+            const snell = ((1 - z) * 0.65 + Math.pow(dist, 2.6) * 0.95) * edgeFeather;
+            r = Math.round(128 - (dx / dist) * snell * 118);
+            g = Math.round(128 - (dy / dist) * snell * 118);
           }
           const i = (y * size + x) * 4;
           data[i] = Math.max(0, Math.min(255, r));
@@ -281,7 +296,7 @@ export function UnifiedCameraHome() {
     }
   }, []);
 
-  const updateLensDroplet = (smoothStep = false) => {
+  const updateLensDroplet = (smoothStep = false, timeMs = 0) => {
     const dome = lensDomeRef.current;
     const inner = lensInnerGridRef.current;
     const warpBox = lensWarpBoxRef.current;
@@ -299,7 +314,7 @@ export function UnifiedCameraHome() {
     const vh = window.innerHeight || 900;
     const vw = window.innerWidth || 1440;
     const isDesktop = vw >= 1024;
-    const R = 140; // 280px diameter
+    const R = 144; // 288px diameter
     const heroRect = heroEl?.getBoundingClientRect();
     const heroBottom = heroRect ? heroRect.bottom : vh;
 
@@ -314,13 +329,18 @@ export function UnifiedCameraHome() {
     if (!sm.initialized && ptr.active) {
       sm.x = ptr.x;
       sm.y = ptr.y;
+      sm.vx = 0;
+      sm.vy = 0;
       sm.initialized = true;
     }
 
     if (smoothStep && sm.initialized) {
-      sm.x = lerp(sm.x, ptr.x, 0.22);
-      sm.y = lerp(sm.y, ptr.y, 0.22);
-      sm.opacity = lerp(sm.opacity, targetOpacity, ptr.active ? 0.2 : 0.16);
+      // Damped harmonic spring physics for weighty liquid mercury glide & subtle momentum
+      sm.vx = (sm.vx + (ptr.x - sm.x) * 0.16) * 0.68;
+      sm.vy = (sm.vy + (ptr.y - sm.y) * 0.16) * 0.68;
+      sm.x += sm.vx;
+      sm.y += sm.vy;
+      sm.opacity = lerp(sm.opacity, targetOpacity, ptr.active ? 0.2 : 0.14);
     } else {
       sm.opacity = targetOpacity;
     }
@@ -336,25 +356,39 @@ export function UnifiedCameraHome() {
     const y = sm.y;
     const gap = heroBottom - (y + R); // >0 = floating above line, <=0 = merged into line
 
-    // Continuous, discontinuity-free magnetic pull -> meniscus dome -> flat line
-    const magnetRange = 115;
-    const u = clamp01((magnetRange - gap) / (magnetRange + R * 1.25));
-    const pull = smoothstep(clamp01(u / 0.42));
-    const spread = smoothstep(clamp01((u - 0.12) / 0.88));
+    // Living magnetic capture -> capillary meniscus bridge -> spreading flat hairline
+    const magnetRange = 135;
+    const u = clamp01((magnetRange - gap) / (magnetRange + R * 1.2));
+    const pull = smoothstep(clamp01(u / 0.36));
+    const spread = smoothstep(clamp01((u - 0.14) / 0.86));
     const k = 0.55228475;
 
-    // Single seamless symmetric closed Bezier curve (reduces to an exact circle when u === 0)
-    const bottomY = lerp(y + R, heroBottom, pull);
-    const peakY = lerp(y - R, heroBottom - 1.5, Math.pow(spread, 1.32));
-    const height = Math.max(1.5, bottomY - peakY);
-    const midY = lerp(y, peakY + height * 0.58, pull);
-    const footW = lerp(0, R * 2.55, Math.pow(pull, 1.12) * (0.38 + 0.62 * spread));
-    const midW = lerp(R, R * 0.58, spread);
+    // Excite subtle liquid surface-tension wobble when droplet enters/exits the edge
+    const mergeDelta = Math.abs(u - sm.lastMergeT);
+    sm.lastMergeT = u;
+    sm.wobble = Math.min(1, sm.wobble * 0.92 + mergeDelta * 9.5);
+    const wave =
+      Math.sin(timeMs * 0.009) * sm.wobble * 7.5 * (1 - spread * 0.65);
 
-    const lowerOut = lerp(k * R, Math.max(k * R * 0.85, footW * 0.52), pull);
-    const lowerUp = lerp(k * R, (bottomY - midY) * 0.52, pull);
-    const upperOut = lerp(k * R, midW * 0.84, spread);
-    const upperSide = lerp(k * R, (midY - peakY) * 0.55, spread);
+    // Subtle velocity squash & stretch when floating freely
+    const speed = Math.min(28, Math.hypot(sm.vx, sm.vy));
+    const freeStretch = (speed / 28) * (1 - pull) * 0.095;
+    const horizR = R * (1 + Math.abs(sm.vx) / Math.max(1, speed) * freeStretch - Math.abs(sm.vy) / Math.max(1, speed) * freeStretch * 0.6);
+    const vertR = R * (1 + Math.abs(sm.vy) / Math.max(1, speed) * freeStretch - Math.abs(sm.vx) / Math.max(1, speed) * freeStretch * 0.6);
+
+    // Single seamless symmetric closed Bezier curve (exact circle at u=0, animated liquid bell-curve at u>0)
+    const bottomY = lerp(y + vertR, heroBottom, pull);
+    const rawPeak = lerp(y - vertR, heroBottom - 1.5, Math.pow(spread, 1.28));
+    const peakY = Math.min(bottomY - 1.5, rawPeak + wave);
+    const height = Math.max(1.5, bottomY - peakY);
+    const midY = lerp(y, peakY + height * 0.56, pull);
+    const footW = lerp(0, R * 2.85, Math.pow(pull, 1.05) * (0.34 + 0.66 * spread));
+    const midW = lerp(horizR, R * 0.62, spread) + Math.cos(timeMs * 0.009) * sm.wobble * 4 * (1 - spread);
+
+    const lowerOut = lerp(k * horizR, Math.max(k * R * 0.85, footW * 0.54), pull);
+    const lowerUp = lerp(k * vertR, (bottomY - midY) * 0.54, pull);
+    const upperOut = lerp(k * horizR, midW * 0.86, spread);
+    const upperSide = lerp(k * vertR, (midY - peakY) * 0.56, spread);
 
     const d = [
       `M ${(x - footW).toFixed(1)} ${bottomY.toFixed(1)}`,
@@ -365,20 +399,20 @@ export function UnifiedCameraHome() {
       'Z',
     ].join(' ');
 
-    const visAlpha = u >= 0.99 ? 0 : sm.opacity;
+    const visAlpha = u >= 0.992 ? 0 : sm.opacity;
     if (clipPathEl) clipPathEl.setAttribute('d', d);
     if (edgePathEl) {
       edgePathEl.setAttribute('d', d);
-      edgePathEl.setAttribute('opacity', String((visAlpha * (1 - spread * 0.35)).toFixed(3)));
+      edgePathEl.setAttribute('opacity', String((visAlpha * (1 - spread * 0.3)).toFixed(3)));
     }
     if (shadowPathEl) {
       shadowPathEl.setAttribute('d', d);
-      shadowPathEl.setAttribute('opacity', String((visAlpha * (1 - spread * 0.5)).toFixed(3)));
+      shadowPathEl.setAttribute('opacity', String((visAlpha * (1 - spread * 0.48)).toFixed(3)));
     }
 
     dome.style.opacity = String(visAlpha.toFixed(3));
 
-    const zoom = 1.32;
+    const zoom = 1.38;
     const cy = lerp(y, peakY + height * 0.5, pull);
     const offsetX = x - x * zoom;
     const offsetY = cy - cy * zoom;
@@ -390,8 +424,8 @@ export function UnifiedCameraHome() {
       inner.style.transform = `translate3d(${offsetX.toFixed(1)}px, ${offsetY.toFixed(1)}px, 0) scale(${zoom})`;
     }
 
-    // Localized spherical fisheye warp centered right on the droplet (fades cleanly as feet flare wide)
-    const warpAlpha = clamp01(1 - spread * 1.15);
+    // Localized Snell-law spherical fisheye warp centered right on the droplet
+    const warpAlpha = clamp01(1 - spread * 1.1);
     const boxLeft = x - R;
     const boxTop = cy - R;
     if (warpBox) {
@@ -408,22 +442,22 @@ export function UnifiedCameraHome() {
     // Curved-glass edge blur ring & specular optical highlights tracking the exact droplet center
     if (edgeBlurEl) {
       edgeBlurEl.style.transform = `translate3d(${boxLeft.toFixed(1)}px, ${boxTop.toFixed(1)}px, 0)`;
-      edgeBlurEl.style.opacity = String(clamp01(1 - spread * 0.65).toFixed(3));
+      edgeBlurEl.style.opacity = String(clamp01(1 - spread * 0.55).toFixed(3));
     }
     if (opticsEl) {
       opticsEl.style.transform = `translate3d(${boxLeft.toFixed(1)}px, ${boxTop.toFixed(1)}px, 0)`;
-      opticsEl.style.opacity = String(clamp01(1 - spread * 0.55).toFixed(3));
+      opticsEl.style.opacity = String(clamp01(1 - spread * 0.45).toFixed(3));
     }
   };
 
   useEffect(() => {
     let lensRaf = 0;
-    const loop = () => {
-      updateLensDroplet(true);
+    const loop = (t: number) => {
+      updateLensDroplet(true, t);
       lensRaf = requestAnimationFrame(loop);
     };
     lensRaf = requestAnimationFrame(loop);
-    const onResize = () => updateLensDroplet(false);
+    const onResize = () => updateLensDroplet(false, 0);
     window.addEventListener('resize', onResize, { passive: true });
     return () => {
       cancelAnimationFrame(lensRaf);
@@ -1094,10 +1128,10 @@ export function UnifiedCameraHome() {
             <defs>
               <filter
                 id="liquid-lens-warp"
-                x="-8%"
-                y="-8%"
-                width="116%"
-                height="116%"
+                x="-12%"
+                y="-12%"
+                width="124%"
+                height="124%"
                 filterUnits="objectBoundingBox"
                 colorInterpolationFilters="sRGB"
               >
@@ -1113,7 +1147,7 @@ export function UnifiedCameraHome() {
                 <feDisplacementMap
                   in="SourceGraphic"
                   in2="dispMap"
-                  scale="54"
+                  scale="84"
                   xChannelSelector="R"
                   yChannelSelector="G"
                 />
@@ -1203,13 +1237,13 @@ export function UnifiedCameraHome() {
                 </div>
               </div>
 
-              {/* Localized Spherical Fisheye Warp (real feDisplacementMap barrel bend on droplet) */}
+              {/* Localized Spherical Fisheye Warp (real Snell-law feDisplacementMap barrel bend on droplet) */}
               <div
                 ref={lensWarpBoxRef}
-                className="pointer-events-none absolute left-0 top-0 h-[280px] w-[280px] overflow-hidden rounded-full"
+                className="pointer-events-none absolute left-0 top-0 h-[288px] w-[288px] overflow-hidden rounded-full"
                 style={{
                   filter: lensWarpUrl
-                    ? 'url(#liquid-lens-warp) saturate(1.24) contrast(1.08)'
+                    ? 'url(#liquid-lens-warp) saturate(1.26) contrast(1.09)'
                     : 'saturate(1.22) contrast(1.06)',
                   willChange: 'transform, opacity',
                 }}
@@ -1232,36 +1266,36 @@ export function UnifiedCameraHome() {
                 </div>
               </div>
 
-              {/* Thick Curved-Glass Edge Blur Ring (razor-sharp center, soft bent glass rim) */}
+              {/* Thick Curved-Glass Edge Blur Ring (razor-sharp center, rich bent glass softening at rim) */}
               <div
                 ref={lensEdgeBlurRef}
-                className="pointer-events-none absolute left-0 top-0 h-[280px] w-[280px] rounded-full"
+                className="pointer-events-none absolute left-0 top-0 h-[288px] w-[288px] rounded-full"
                 style={{
-                  backdropFilter: 'blur(7px) saturate(1.3)',
-                  WebkitBackdropFilter: 'blur(7px) saturate(1.3)',
+                  backdropFilter: 'blur(11px) saturate(1.38) contrast(1.04)',
+                  WebkitBackdropFilter: 'blur(11px) saturate(1.38) contrast(1.04)',
                   maskImage:
-                    'radial-gradient(circle, transparent 0%, transparent 56%, rgba(0,0,0,0.45) 76%, black 94%)',
+                    'radial-gradient(circle, transparent 0%, transparent 52%, rgba(0,0,0,0.4) 70%, rgba(0,0,0,0.88) 88%, black 100%)',
                   WebkitMaskImage:
-                    'radial-gradient(circle, transparent 0%, transparent 56%, rgba(0,0,0,0.45) 76%, black 94%)',
+                    'radial-gradient(circle, transparent 0%, transparent 52%, rgba(0,0,0,0.4) 70%, rgba(0,0,0,0.88) 88%, black 100%)',
                   willChange: 'transform, opacity',
                 }}
               />
 
-              {/* Curved Liquid-Glass Concavity Vignette, Specular Highlight & Prism Rim */}
+              {/* Curved Liquid-Glass Concavity Vignette, Specular Dome Arc & Prism Dispersion Rim */}
               <div
                 ref={lensOpticsRef}
-                className="pointer-events-none absolute left-0 top-0 h-[280px] w-[280px] rounded-full"
+                className="pointer-events-none absolute left-0 top-0 h-[288px] w-[288px] rounded-full"
                 style={{
                   background: [
-                    'radial-gradient(circle at 30% 24%, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0.12) 20%, transparent 46%)',
-                    'radial-gradient(circle at 72% 78%, rgba(255,255,255,0.16) 0%, transparent 38%)',
-                    'radial-gradient(circle at 50% 50%, transparent 56%, rgba(10,10,10,0.12) 82%, rgba(10,10,10,0.34) 100%)',
+                    'radial-gradient(ellipse 56% 32% at 32% 18%, rgba(255,255,255,0.52) 0%, rgba(255,255,255,0.14) 55%, transparent 100%)',
+                    'radial-gradient(circle at 74% 80%, rgba(255,255,255,0.22) 0%, transparent 34%)',
+                    'radial-gradient(circle at 50% 50%, transparent 54%, rgba(10,10,10,0.16) 78%, rgba(10,10,10,0.42) 100%)',
                   ].join(', '),
                   boxShadow: [
-                    'inset 0 2px 14px rgba(255,255,255,0.55)',
-                    'inset 0 -10px 26px rgba(10,10,10,0.28)',
-                    'inset 4px 0 14px rgba(120,210,255,0.16)',
-                    'inset -4px 0 14px rgba(255,140,140,0.16)',
+                    'inset 0 3px 16px rgba(255,255,255,0.62)',
+                    'inset 0 -14px 30px rgba(10,10,10,0.34)',
+                    'inset 6px 0 18px rgba(110,210,255,0.24)',
+                    'inset -6px 0 18px rgba(255,130,130,0.22)',
                   ].join(', '),
                   willChange: 'transform, opacity',
                 }}
