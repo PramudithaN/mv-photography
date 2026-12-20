@@ -219,26 +219,76 @@ export function UnifiedCameraHome() {
     return filled;
   })();
 
-  const lensLayerRef = useRef<HTMLDivElement | null>(null);
-  const lensZoomRef = useRef<HTMLDivElement | null>(null);
+  const lensDomeRef = useRef<HTMLDivElement | null>(null);
+  const lensInnerGridRef = useRef<HTMLDivElement | null>(null);
+  const [lensWarpUrl, setLensWarpUrl] = useState<string>('');
+
+  // Generate a smooth radial spherical displacement map for genuine curved liquid-glass refraction
+  useEffect(() => {
+    try {
+      const size = 256;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      const img = ctx.createImageData(size, size);
+      const data = img.data;
+      const half = size / 2;
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const dx = (x - half) / half;
+          const dy = (y - half) / half;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          let r = 128;
+          let g = 128;
+          if (dist < 1 && dist > 0.001) {
+            // Smooth spherical dome profile: strongest curvature near the rim, calm at center
+            const strength = Math.pow(dist, 2.2) * (1 - Math.pow(dist, 4)) * 0.95;
+            r = Math.round(128 - (dx / dist) * strength * 127);
+            g = Math.round(128 - (dy / dist) * strength * 127);
+          }
+          const i = (y * size + x) * 4;
+          data[i] = Math.max(0, Math.min(255, r));
+          data[i + 1] = Math.max(0, Math.min(255, g));
+          data[i + 2] = 128;
+          data[i + 3] = 255;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      setLensWarpUrl(canvas.toDataURL('image/png'));
+    } catch {
+      // Fallback to unwarped dome if canvas unavailable
+    }
+  }, []);
+
+  const LENS_SIZE = 260;
+  const LENS_HALF = LENS_SIZE / 2;
 
   const handleHeroMouseMove = (e: React.MouseEvent<HTMLElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    if (lensLayerRef.current) {
-      lensLayerRef.current.style.setProperty('--lens-x', `${x}px`);
-      lensLayerRef.current.style.setProperty('--lens-y', `${y}px`);
-      lensLayerRef.current.style.opacity = '1';
+    const x = e.clientX;
+    const y = e.clientY;
+    if (lensDomeRef.current) {
+      lensDomeRef.current.style.transform = `translate3d(${x - LENS_HALF}px, ${y - LENS_HALF}px, 0)`;
+      lensDomeRef.current.style.opacity = '1';
     }
-    if (lensZoomRef.current) {
-      lensZoomRef.current.style.transformOrigin = `${x}px ${y}px`;
+    if (lensInnerGridRef.current) {
+      const vw = window.innerWidth || 1440;
+      const vh = window.innerHeight || 900;
+      const zoom = 1.24;
+      // Align zoomed viewport grid exactly beneath the cursor inside the dome
+      const offsetX = LENS_HALF - x * zoom;
+      const offsetY = LENS_HALF - y * zoom;
+      lensInnerGridRef.current.style.width = `${vw}px`;
+      lensInnerGridRef.current.style.height = `${vh}px`;
+      lensInnerGridRef.current.style.transformOrigin = '0 0';
+      lensInnerGridRef.current.style.transform = `translate3d(${offsetX}px, ${offsetY}px, 0) scale(${zoom})`;
     }
   };
 
   const handleHeroMouseLeave = () => {
-    if (lensLayerRef.current) {
-      lensLayerRef.current.style.opacity = '0';
+    if (lensDomeRef.current) {
+      lensDomeRef.current.style.opacity = '0';
     }
   };
   const storyRef = useRef<HTMLDivElement | null>(null);
@@ -259,6 +309,7 @@ export function UnifiedCameraHome() {
   const [loadPct, setLoadPct] = useState(0);
   const [progress, setProgress] = useState(0);
   const [redBlend, setRedBlend] = useState(0);
+  const [heroGridOpacity, setHeroGridOpacity] = useState(1);
   const [designProgress, setDesignProgress] = useState(0);
   const [manualSlide, setManualSlide] = useState<number | null>(null);
   const [canvasOpacity, setCanvasOpacity] = useState(1);
@@ -478,7 +529,12 @@ export function UnifiedCameraHome() {
       canvasOpacity: 1,
     };
 
-    const computeTargetPose = (): { pose: CameraPose; pagePct: number; designLocalP: number } => {
+    const computeTargetPose = (): {
+      pose: CameraPose;
+      pagePct: number;
+      designLocalP: number;
+      heroMosaicFade: number;
+    } => {
       const vh = window.innerHeight || 800;
       const isMobile = window.innerWidth < 768;
       const totalScrollable = Math.max(1, storyEl.offsetHeight - vh);
@@ -668,9 +724,11 @@ export function UnifiedCameraHome() {
       }
 
       const designHideFade = 1 - smoothstep(clamp01(targetRedBlend * 1.45));
+      const heroMosaicFade = smoothstep(clamp01(wHero * 1.15));
       return {
         pagePct,
         designLocalP,
+        heroMosaicFade,
         pose: {
           ...out,
           redBlend: targetRedBlend,
@@ -683,7 +741,7 @@ export function UnifiedCameraHome() {
 
     let rafId = 0;
     const tick = (timeMs: number) => {
-      const { pose: tgt, pagePct, designLocalP } = computeTargetPose();
+      const { pose: tgt, pagePct, designLocalP, heroMosaicFade } = computeTargetPose();
       const k = prefersReduced ? 1 : 0.085;
 
       cur.px = lerp(cur.px, tgt.px, k);
@@ -771,6 +829,7 @@ export function UnifiedCameraHome() {
 
       setProgress((prev) => (Math.abs(prev - pagePct) < 0.002 ? prev : pagePct));
       setRedBlend((prev) => (Math.abs(prev - cur.redBlend) < 0.005 ? prev : cur.redBlend));
+      setHeroGridOpacity((prev) => (Math.abs(prev - heroMosaicFade) < 0.01 ? prev : heroMosaicFade));
       setDesignProgress((prev) => {
         if (Math.abs(prev - designLocalP) < 0.015) return prev;
         setManualSlide(null);
@@ -829,6 +888,104 @@ export function UnifiedCameraHome() {
         style={{ opacity: canvasOpacity }}
       >
         <div className="pointer-events-none absolute inset-0 burgundy-radial" />
+
+        {/* SVG Filter for genuine curved spherical / liquid-glass lens edge distortion */}
+        {lensWarpUrl && (
+          <svg aria-hidden="true" className="pointer-events-none absolute h-0 w-0">
+            <defs>
+              <filter id="liquid-lens-warp" x="0%" y="0%" width="100%" height="100%" colorInterpolationFilters="sRGB">
+                <feImage href={lensWarpUrl} result="dispMap" preserveAspectRatio="none" />
+                <feDisplacementMap
+                  in="SourceGraphic"
+                  in2="dispMap"
+                  scale="30"
+                  xChannelSelector="R"
+                  yChannelSelector="G"
+                />
+              </filter>
+            </defs>
+          </svg>
+        )}
+
+        {/* HERO Blurred Background Mosaic + Curved Liquid-Glass Lens (STRICTLY BEHIND 3D Camera) */}
+        {heroMosaicItems.length > 0 && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-0 z-[1] overflow-hidden transition-opacity duration-300"
+            style={{ opacity: heroGridOpacity }}
+          >
+            {/* Base blurred & softly faded photo/design grid */}
+            <div className="grid h-full w-full scale-[1.04] grid-cols-4 gap-1 opacity-[0.26] blur-[9px] saturate-[0.65] sm:grid-cols-6 lg:grid-cols-8">
+              {heroMosaicItems.map((item, idx) => (
+                <div key={`bg-${item.id}-${idx}`} className="h-full w-full overflow-hidden">
+                  <img
+                    src={item.src}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-cover object-top"
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="absolute inset-0 bg-[#EFEEEB]/50" />
+
+            {/* Curved Liquid-Glass Optical Lens Dome (follows cursor at 60fps behind the camera) */}
+            <div
+              ref={lensDomeRef}
+              className="pointer-events-none fixed left-0 top-0 hidden h-[260px] w-[260px] overflow-hidden rounded-full opacity-0 transition-opacity duration-200 lg:block"
+              style={{
+                willChange: 'transform, opacity',
+                boxShadow:
+                  '0 22px 48px -12px rgba(10,10,10,0.28), inset 0 2px 14px rgba(255,255,255,0.8), inset 0 -10px 26px rgba(10,10,10,0.22)',
+              }}
+            >
+              {/* Magnified sharp grid warped through the spherical liquid-glass displacement filter */}
+              <div
+                className="h-full w-full overflow-hidden rounded-full"
+                style={{
+                  filter: lensWarpUrl
+                    ? 'url(#liquid-lens-warp) saturate(1.18) contrast(1.06)'
+                    : 'saturate(1.18) contrast(1.06)',
+                }}
+              >
+                <div
+                  ref={lensInnerGridRef}
+                  className="grid grid-cols-4 gap-1 opacity-95 sm:grid-cols-6 lg:grid-cols-8"
+                >
+                  {heroMosaicItems.map((item, idx) => (
+                    <div key={`lens-${item.id}-${idx}`} className="h-full w-full overflow-hidden">
+                      <img
+                        src={item.src}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                        className="h-full w-full object-cover object-top"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Liquid glass specular arc highlight & subtle curved rim refraction */}
+              <div
+                className="pointer-events-none absolute inset-0 rounded-full border border-white/75"
+                style={{
+                  background:
+                    'radial-gradient(circle at 30% 24%, rgba(255,255,255,0.48) 0%, rgba(255,255,255,0.12) 26%, transparent 52%), radial-gradient(circle at 50% 50%, transparent 62%, rgba(10,10,10,0.22) 100%)',
+                }}
+              />
+              {/* Delicate curved highlight crescent along top-left glass edge */}
+              <div
+                className="pointer-events-none absolute left-[10%] top-[8%] h-[34%] w-[46%] -rotate-[22deg] rounded-full opacity-65 blur-[2px]"
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0) 100%)',
+                }}
+              />
+            </div>
+          </div>
+        )}
 
         {/* Deep Studio Red Layer — strictly locked to #design DOM bounds */}
         <div
@@ -897,70 +1054,13 @@ export function UnifiedCameraHome() {
 
       {/* REAL PAMIDOR SECTIONS */}
       <div className="relative z-10">
-        {/* 1. HERO (Blurred Fisheye Background Grid + Editorial Typography + 3D Camera) */}
+        {/* 1. HERO (Transparent layer over fixed mosaic + liquid lens + razor-sharp 3D camera) */}
         <section
           ref={heroSecRef}
           onMouseMove={handleHeroMouseMove}
           onMouseLeave={handleHeroMouseLeave}
           className="relative flex min-h-[100svh] flex-col justify-between overflow-hidden px-6 pt-24 pb-8 sm:px-10 lg:px-16 lg:pt-28"
         >
-          {/* Full-Bleed Blurred Background Mosaic Grid */}
-          {heroMosaicItems.length > 0 && (
-            <>
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
-              >
-                <div className="grid h-full w-full grid-cols-4 gap-1 opacity-[0.22] blur-[8px] saturate-[0.6] scale-[1.04] sm:grid-cols-6 lg:grid-cols-8">
-                  {heroMosaicItems.map((item, idx) => (
-                    <div key={`bg-${item.id}-${idx}`} className="h-full w-full overflow-hidden">
-                      <img
-                        src={item.src}
-                        alt=""
-                        loading="lazy"
-                        decoding="async"
-                        className="h-full w-full object-cover object-top"
-                      />
-                    </div>
-                  ))}
-                </div>
-                <div className="absolute inset-0 bg-[#EFEEEB]/55" />
-              </div>
-
-              {/* Interactive Concave / Fisheye Optical Zoom Lens Layer (Pure 60fps CSS mask) */}
-              <div
-                ref={lensLayerRef}
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 z-0 hidden overflow-hidden opacity-0 transition-opacity duration-300 lg:block"
-                style={{
-                  maskImage:
-                    'radial-gradient(circle 145px at var(--lens-x, 50%) var(--lens-y, 50%), rgba(0,0,0,1) 0%, rgba(0,0,0,0.88) 55%, rgba(0,0,0,0) 100%)',
-                  WebkitMaskImage:
-                    'radial-gradient(circle 145px at var(--lens-x, 50%) var(--lens-y, 50%), rgba(0,0,0,1) 0%, rgba(0,0,0,0.88) 55%, rgba(0,0,0,0) 100%)',
-                }}
-              >
-                <div
-                  ref={lensZoomRef}
-                  className="grid h-full w-full grid-cols-4 gap-1 opacity-75 sm:grid-cols-6 lg:grid-cols-8"
-                  style={{ transform: 'scale(1.18)' }}
-                >
-                  {heroMosaicItems.map((item, idx) => (
-                    <div key={`lens-${item.id}-${idx}`} className="h-full w-full overflow-hidden">
-                      <img
-                        src={item.src}
-                        alt=""
-                        loading="lazy"
-                        decoding="async"
-                        className="h-full w-full object-cover object-top"
-                      />
-                    </div>
-                  ))}
-                </div>
-                <div className="absolute inset-0 bg-[#EFEEEB]/25" />
-              </div>
-            </>
-          )}
-
           {/* Subtle Architectural Watermark & Studio Registration Marks */}
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
             <span className="absolute -bottom-8 right-[-2vw] select-none font-display text-[clamp(8rem,22vw,20rem)] font-semibold leading-none tracking-[-0.05em] text-[#0A0A0A]/[0.035]">
