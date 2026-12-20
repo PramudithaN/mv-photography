@@ -181,12 +181,7 @@ const EXPLODE_DELTAS: Record<string, { x?: number; y?: number; z?: number }> = {
 
 export function UnifiedCameraHome() {
   const { site, designMoodboards, southframePhotos, mininduPhotos } = usePortfolio();
-  const reelSource = designMoodboards.length > 0 ? designMoodboards.slice(0, 8) : [];
-  const reelBase =
-    reelSource.length > 0 && reelSource.length < 5
-      ? [...reelSource, ...reelSource, ...reelSource]
-      : reelSource;
-  const filmReelFrames = [...reelBase, ...reelBase];
+  const showcaseWorks = designMoodboards.slice(0, 6);
   const heroMosaicItems = (() => {
     const pool: Array<{ id: string; src: string; alt: string }> = [];
     const maxLen = Math.max(southframePhotos.length, designMoodboards.length, mininduPhotos.length);
@@ -264,7 +259,15 @@ export function UnifiedCameraHome() {
   const [loadPct, setLoadPct] = useState(0);
   const [progress, setProgress] = useState(0);
   const [redBlend, setRedBlend] = useState(0);
+  const [designProgress, setDesignProgress] = useState(0);
+  const [manualSlide, setManualSlide] = useState<number | null>(null);
   const [canvasOpacity, setCanvasOpacity] = useState(1);
+  const scrollSlideIndex =
+    showcaseWorks.length > 0
+      ? Math.min(showcaseWorks.length - 1, Math.floor(designProgress * showcaseWorks.length))
+      : 0;
+  const activeWorkIndex: number =
+    manualSlide !== null && manualSlide < showcaseWorks.length ? manualSlide : scrollSlideIndex;
 
   const [copied, setCopied] = useState(false);
 
@@ -475,7 +478,7 @@ export function UnifiedCameraHome() {
       canvasOpacity: 1,
     };
 
-    const computeTargetPose = (): { pose: CameraPose; pagePct: number } => {
+    const computeTargetPose = (): { pose: CameraPose; pagePct: number; designLocalP: number } => {
       const vh = window.innerHeight || 800;
       const isMobile = window.innerWidth < 768;
       const totalScrollable = Math.max(1, storyEl.offsetHeight - vh);
@@ -664,21 +667,23 @@ export function UnifiedCameraHome() {
         Object.assign(out, poses[0].p);
       }
 
+      const designHideFade = 1 - smoothstep(clamp01(targetRedBlend * 1.45));
       return {
         pagePct,
+        designLocalP,
         pose: {
           ...out,
           redBlend: targetRedBlend,
           wireAmount: targetWireAmount,
           solidAlpha: targetSolidAlpha,
-          canvasOpacity: contactFade,
+          canvasOpacity: contactFade * designHideFade,
         },
       };
     };
 
     let rafId = 0;
     const tick = (timeMs: number) => {
-      const { pose: tgt, pagePct } = computeTargetPose();
+      const { pose: tgt, pagePct, designLocalP } = computeTargetPose();
       const k = prefersReduced ? 1 : 0.085;
 
       cur.px = lerp(cur.px, tgt.px, k);
@@ -766,6 +771,11 @@ export function UnifiedCameraHome() {
 
       setProgress((prev) => (Math.abs(prev - pagePct) < 0.002 ? prev : pagePct));
       setRedBlend((prev) => (Math.abs(prev - cur.redBlend) < 0.005 ? prev : cur.redBlend));
+      setDesignProgress((prev) => {
+        if (Math.abs(prev - designLocalP) < 0.015) return prev;
+        setManualSlide(null);
+        return designLocalP;
+      });
       setCanvasOpacity((prev) => (Math.abs(prev - cur.canvasOpacity) < 0.01 ? prev : cur.canvasOpacity));
 
       rafId = requestAnimationFrame(tick);
@@ -1073,22 +1083,22 @@ export function UnifiedCameraHome() {
           <SelectedProjectsSection />
         </div>
 
-        {/* 4. DESIGN DIRECTION (Pinned runway so full Solid -> White Wireframe morph plays live in view!) */}
+        {/* 4. DESIGN DIRECTION (Camera fades out cleanly while scroll cycles through recent design work) */}
         <section
           id="design"
           ref={designSecRef}
           data-cursor-invert="true"
           className="relative h-[220vh] overflow-x-clip text-white"
         >
-          <div className="sticky top-0 flex h-[100svh] flex-col justify-between pt-20 lg:pt-24">
-            {/* Upper open stage: Left copy + clear unblocked 3D camera on the right */}
+          <div className="sticky top-0 flex h-[100svh] items-center px-6 py-20 sm:px-10 lg:py-24 lg:px-16">
             <div
-              className="mx-auto flex w-full max-w-[1440px] flex-1 items-end px-6 pb-8 transition-opacity duration-200 sm:px-10 lg:items-center lg:pb-0 lg:px-16"
+              className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-8 transition-opacity duration-200 lg:grid-cols-12 lg:gap-12"
               style={{ opacity: Math.max(0, Math.min(1, (redBlend - 0.15) / 0.45)) }}
             >
-              <div className="max-w-xl">
+              {/* Left: Designer Copy, Software Stack & CTA */}
+              <div className="max-w-xl lg:col-span-5">
                 <span className="paren-label text-white/80">Visual Craft · Design Archive</span>
-                <h2 className="mt-3 text-[clamp(2rem,5.4vw,4.75rem)] font-medium leading-[0.94] tracking-[-0.03em] text-white sm:mt-5">
+                <h2 className="mt-3 text-[clamp(2rem,5vw,4.5rem)] font-medium leading-[0.94] tracking-[-0.03em] text-white sm:mt-5">
                   Bold visuals, manipulations &amp; brand worlds.
                 </h2>
                 <p className="mt-4 max-w-md text-sm leading-relaxed text-white/85 sm:mt-6 sm:text-base">
@@ -1110,37 +1120,78 @@ export function UnifiedCameraHome() {
                   </Link>
                 </div>
               </div>
-            </div>
 
-            {/* Bottom razor-clean full-width contact strip (no sprockets, zero overlap with camera) */}
-            {filmReelFrames.length > 0 && (
-              <div
-                className="film-reel relative z-10 w-full border-t border-white/15 bg-black/25 py-3 backdrop-blur-sm transition-opacity duration-200"
-                style={{ opacity: Math.max(0, Math.min(1, (redBlend - 0.15) / 0.45)) }}
-              >
-                <div className="w-full overflow-hidden">
-                  <div className="film-reel-track flex w-max items-center gap-3 px-3">
-                    {filmReelFrames.map((item, idx) => (
-                      <Link
-                        key={`strip-${item.id}-${idx}`}
-                        to="/design"
-                        data-cursor="OPEN"
-                        title={item.title}
-                        className="group relative h-16 w-28 shrink-0 overflow-hidden border border-white/15 bg-black/40 transition-colors duration-300 hover:border-white/70 sm:h-20 sm:w-36"
-                      >
+              {/* Right: Scroll-Driven Recent Work Showcase (replaces camera while inside #design) */}
+              {showcaseWorks.length > 0 && (
+                <div className="w-full lg:col-span-7">
+                  <Link
+                    to="/design"
+                    data-cursor="OPEN"
+                    className="group relative block aspect-[4/3] w-full overflow-hidden border border-white/20 bg-black/50 shadow-[0_32px_70px_-18px_rgba(0,0,0,0.65)] sm:aspect-[16/11]"
+                  >
+                    {showcaseWorks.map((item, idx) => {
+                      const isActive = idx === activeWorkIndex;
+                      const isPast = idx < activeWorkIndex;
+                      return (
                         <img
-                          src={item.thumbSrc || item.src}
+                          key={item.id}
+                          src={item.src}
                           alt={item.alt}
                           loading="lazy"
                           decoding="async"
-                          className="h-full w-full object-cover opacity-75 grayscale-[45%] transition-all duration-500 group-hover:scale-105 group-hover:opacity-100 group-hover:grayscale-0"
+                          className={`absolute inset-0 h-full w-full object-cover transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                            isActive
+                              ? 'translate-y-0 scale-100 opacity-100 group-hover:scale-[1.03]'
+                              : isPast
+                                ? '-translate-y-6 scale-95 opacity-0'
+                                : 'translate-y-8 scale-105 opacity-0'
+                          }`}
                         />
-                      </Link>
-                    ))}
+                      );
+                    })}
+
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
+                    <div className="pointer-events-none absolute bottom-4 left-4 right-4 flex items-end justify-between gap-4 text-white sm:bottom-5 sm:left-5 sm:right-5">
+                      <div className="min-w-0">
+                        <div className="font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-[#ff8a8a]">
+                          {String(activeWorkIndex + 1).padStart(2, '0')} /{' '}
+                          {String(showcaseWorks.length).padStart(2, '0')} ·{' '}
+                          {showcaseWorks[activeWorkIndex]?.categoryLabel}
+                        </div>
+                        <div className="mt-1 truncate text-lg font-medium leading-tight sm:text-2xl">
+                          {showcaseWorks[activeWorkIndex]?.title}
+                        </div>
+                      </div>
+                      <span className="hidden shrink-0 font-archivo text-[10px] tracking-[0.1em] uppercase text-white/75 sm:inline">
+                        {showcaseWorks[activeWorkIndex]?.year}
+                      </span>
+                    </div>
+                  </Link>
+
+                  {/* Minimal Scroll Progress Selector Bars */}
+                  <div className="mt-4 flex items-center justify-between gap-4">
+                    <div className="flex flex-1 items-center gap-2">
+                      {showcaseWorks.map((item, idx) => (
+                        <button
+                          key={`dot-${item.id}`}
+                          type="button"
+                          aria-label={`View ${item.title}`}
+                          onClick={() => setManualSlide(idx)}
+                          className={`h-[3px] flex-1 transition-all duration-300 ${
+                            idx === activeWorkIndex
+                              ? 'bg-white'
+                              : 'bg-white/25 hover:bg-white/55'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <span className="shrink-0 font-archivo text-[10px] tracking-[0.1em] uppercase text-white/65">
+                      Scroll to browse
+                    </span>
                   </div>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </section>
 
