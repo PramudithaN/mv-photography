@@ -223,10 +223,10 @@ export function UnifiedCameraHome() {
   const lensInnerGridRef = useRef<HTMLDivElement | null>(null);
   const [lensWarpUrl, setLensWarpUrl] = useState<string>('');
 
-  // Generate a smooth radial spherical displacement map for genuine curved liquid-glass refraction
+  // Generate a high-precision radial spherical displacement map for real curved glass lens refraction
   useEffect(() => {
     try {
-      const size = 256;
+      const size = 384;
       const canvas = document.createElement('canvas');
       canvas.width = size;
       canvas.height = size;
@@ -243,8 +243,8 @@ export function UnifiedCameraHome() {
           let r = 128;
           let g = 128;
           if (dist < 1 && dist > 0.001) {
-            // Smooth spherical dome profile: strongest curvature near the rim, calm at center
-            const strength = Math.pow(dist, 2.2) * (1 - Math.pow(dist, 4)) * 0.95;
+            // Convex/liquid dome refraction curve: calm center, pronounced spherical pull toward rim
+            const strength = Math.pow(dist, 1.65) * (1 - Math.pow(dist, 5)) * 1.15;
             r = Math.round(128 - (dx / dist) * strength * 127);
             g = Math.round(128 - (dy / dist) * strength * 127);
           }
@@ -262,7 +262,7 @@ export function UnifiedCameraHome() {
     }
   }, []);
 
-  const LENS_SIZE = 260;
+  const LENS_SIZE = 280;
   const LENS_HALF = LENS_SIZE / 2;
 
   const handleHeroMouseMove = (e: React.MouseEvent<HTMLElement>) => {
@@ -275,7 +275,7 @@ export function UnifiedCameraHome() {
     if (lensInnerGridRef.current) {
       const vw = window.innerWidth || 1440;
       const vh = window.innerHeight || 900;
-      const zoom = 1.24;
+      const zoom = 1.3;
       // Align zoomed viewport grid exactly beneath the cursor inside the dome
       const offsetX = LENS_HALF - x * zoom;
       const offsetY = LENS_HALF - y * zoom;
@@ -905,12 +905,28 @@ export function UnifiedCameraHome() {
         {lensWarpUrl && (
           <svg aria-hidden="true" className="pointer-events-none absolute h-0 w-0">
             <defs>
-              <filter id="liquid-lens-warp" x="0%" y="0%" width="100%" height="100%" colorInterpolationFilters="sRGB">
-                <feImage href={lensWarpUrl} result="dispMap" preserveAspectRatio="none" />
+              <filter
+                id="liquid-lens-warp"
+                x="-8%"
+                y="-8%"
+                width="116%"
+                height="116%"
+                filterUnits="objectBoundingBox"
+                colorInterpolationFilters="sRGB"
+              >
+                <feImage
+                  href={lensWarpUrl}
+                  x="0"
+                  y="0"
+                  width="100%"
+                  height="100%"
+                  preserveAspectRatio="none"
+                  result="dispMap"
+                />
                 <feDisplacementMap
                   in="SourceGraphic"
                   in2="dispMap"
-                  scale="30"
+                  scale="54"
                   xChannelSelector="R"
                   yChannelSelector="G"
                 />
@@ -945,11 +961,11 @@ export function UnifiedCameraHome() {
             {/* Curved Liquid-Glass Optical Lens Dome (follows cursor at 60fps behind the camera) */}
             <div
               ref={lensDomeRef}
-              className="pointer-events-none fixed left-0 top-0 hidden h-[260px] w-[260px] overflow-hidden rounded-full opacity-0 transition-opacity duration-200 lg:block"
+              className="pointer-events-none fixed left-0 top-0 hidden h-[280px] w-[280px] overflow-hidden rounded-full opacity-0 transition-opacity duration-200 lg:block"
               style={{
                 willChange: 'transform, opacity',
                 boxShadow:
-                  '0 22px 48px -12px rgba(10,10,10,0.28), inset 0 2px 14px rgba(255,255,255,0.8), inset 0 -10px 26px rgba(10,10,10,0.22)',
+                  '0 32px 68px -10px rgba(10,10,10,0.34), 0 10px 24px -6px rgba(10,10,10,0.18), 0 0 0 1px rgba(255,255,255,0.65), 0 0 0 2px rgba(10,10,10,0.08)',
               }}
             >
               {/* Magnified sharp grid warped through the spherical liquid-glass displacement filter */}
@@ -957,13 +973,13 @@ export function UnifiedCameraHome() {
                 className="h-full w-full overflow-hidden rounded-full"
                 style={{
                   filter: lensWarpUrl
-                    ? 'url(#liquid-lens-warp) saturate(1.18) contrast(1.06)'
-                    : 'saturate(1.18) contrast(1.06)',
+                    ? 'url(#liquid-lens-warp) saturate(1.22) contrast(1.08)'
+                    : 'saturate(1.22) contrast(1.08)',
                 }}
               >
                 <div
                   ref={lensInnerGridRef}
-                  className="grid grid-cols-4 gap-1 opacity-95 sm:grid-cols-6 lg:grid-cols-8"
+                  className="grid grid-cols-4 gap-1 opacity-100 sm:grid-cols-6 lg:grid-cols-8"
                 >
                   {heroMosaicItems.map((item, idx) => (
                     <div key={`lens-${item.id}-${idx}`} className="h-full w-full overflow-hidden">
@@ -979,20 +995,52 @@ export function UnifiedCameraHome() {
                 </div>
               </div>
 
-              {/* Liquid glass specular arc highlight & subtle curved rim refraction */}
+              {/* Optical edge blur falloff (razor-sharp center, softly refracted blurred glass rim) */}
               <div
-                className="pointer-events-none absolute inset-0 rounded-full border border-white/75"
+                className="pointer-events-none absolute inset-0 rounded-full"
                 style={{
-                  background:
-                    'radial-gradient(circle at 30% 24%, rgba(255,255,255,0.48) 0%, rgba(255,255,255,0.12) 26%, transparent 52%), radial-gradient(circle at 50% 50%, transparent 62%, rgba(10,10,10,0.22) 100%)',
+                  backdropFilter: 'blur(7px) saturate(1.3)',
+                  WebkitBackdropFilter: 'blur(7px) saturate(1.3)',
+                  maskImage:
+                    'radial-gradient(circle, transparent 0%, transparent 56%, rgba(0,0,0,0.65) 78%, rgba(0,0,0,1) 100%)',
+                  WebkitMaskImage:
+                    'radial-gradient(circle, transparent 0%, transparent 56%, rgba(0,0,0,0.65) 78%, rgba(0,0,0,1) 100%)',
                 }}
               />
-              {/* Delicate curved highlight crescent along top-left glass edge */}
+
+              {/* Subtle chromatic dispersion glass fringe (warm red / cool cyan optical rim) */}
               <div
-                className="pointer-events-none absolute left-[10%] top-[8%] h-[34%] w-[46%] -rotate-[22deg] rounded-full opacity-65 blur-[2px]"
+                className="pointer-events-none absolute inset-0 rounded-full"
+                style={{
+                  boxShadow:
+                    'inset 2px 1px 6px rgba(255,95,95,0.22), inset -2px -1px 6px rgba(70,210,255,0.22), inset 0 3px 16px rgba(255,255,255,0.9), inset 0 -16px 32px rgba(0,0,0,0.32)',
+                }}
+              />
+
+              {/* Sculpted dome shading & inner spherical vignette */}
+              <div
+                className="pointer-events-none absolute inset-0 rounded-full border border-white/80"
                 style={{
                   background:
-                    'linear-gradient(180deg, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0) 100%)',
+                    'radial-gradient(circle at 28% 22%, rgba(255,255,255,0.52) 0%, rgba(255,255,255,0.14) 22%, transparent 48%), radial-gradient(circle at 50% 50%, transparent 58%, rgba(10,10,10,0.28) 100%)',
+                }}
+              />
+
+              {/* Primary curved glass specular highlight arc (top-left) */}
+              <div
+                className="pointer-events-none absolute left-[11%] top-[7%] h-[32%] w-[48%] -rotate-[24deg] rounded-full opacity-75 blur-[2.5px]"
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(255,255,255,0.88) 0%, rgba(255,255,255,0) 100%)',
+                }}
+              />
+
+              {/* Secondary subtle rim bounce glint (bottom-right) */}
+              <div
+                className="pointer-events-none absolute bottom-[8%] right-[12%] h-[16%] w-[34%] -rotate-[24deg] rounded-full opacity-45 blur-[3px]"
+                style={{
+                  background:
+                    'linear-gradient(0deg, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0) 100%)',
                 }}
               />
             </div>
