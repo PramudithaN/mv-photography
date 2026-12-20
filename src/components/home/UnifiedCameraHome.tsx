@@ -126,23 +126,31 @@ function SocialIcon({ id, label }: { id?: string; label: string }) {
   return <Globe className={cls} aria-hidden="true" />;
 }
 
-const ADOBE_TOOL_NAMES: Record<'Ps' | 'Ai' | 'Ae' | 'Pr', string> = {
-  Ps: 'Photoshop',
-  Ai: 'Illustrator',
-  Ae: 'After Effects',
-  Pr: 'Premiere Pro',
+const ADOBE_TOOLS: Record<
+  'Ps' | 'Ai' | 'Ae' | 'Pr',
+  { name: string; bg: string; fg: string; border: string }
+> = {
+  Ps: { name: 'Photoshop', bg: '#001E36', fg: '#31A8FF', border: '#31A8FF' },
+  Ai: { name: 'Illustrator', bg: '#330000', fg: '#FF9A00', border: '#FF9A00' },
+  Ae: { name: 'After Effects', bg: '#00005B', fg: '#9999FF', border: '#9999FF' },
+  Pr: { name: 'Premiere Pro', bg: '#00005B', fg: '#9999FF', border: '#9999FF' },
 };
 
 function AdobeToolBadge({ code }: { code: 'Ps' | 'Ai' | 'Ae' | 'Pr' }) {
-  const fullName = ADOBE_TOOL_NAMES[code];
+  const tool = ADOBE_TOOLS[code];
   return (
     <div
-      title={fullName}
-      className="group relative flex h-11 w-11 items-center justify-center border border-white/30 bg-black/25 font-sans text-sm font-bold tracking-tight text-white transition-colors hover:border-white hover:bg-white hover:text-[#0A0A0A]"
+      title={tool.name}
+      style={{
+        backgroundColor: tool.bg,
+        color: tool.fg,
+        borderColor: `${tool.border}66`,
+      }}
+      className="group relative flex h-11 w-11 items-center justify-center rounded-[6px] border-[1.5px] font-sans text-[15px] font-bold tracking-tight transition-transform duration-200 hover:-translate-y-0.5 hover:scale-105"
     >
       <span>{code}</span>
       <span className="pointer-events-none absolute -bottom-7 left-1/2 -translate-x-1/2 whitespace-nowrap bg-[#0A0A0A] px-2 py-0.5 font-archivo text-[9px] font-medium tracking-[0.08em] uppercase text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100">
-        {fullName}
+        {tool.name}
       </span>
     </div>
   );
@@ -181,7 +189,6 @@ const EXPLODE_DELTAS: Record<string, { x?: number; y?: number; z?: number }> = {
 
 export function UnifiedCameraHome() {
   const { site, designMoodboards, southframePhotos, mininduPhotos } = usePortfolio();
-  const showcaseWorks = designMoodboards.slice(0, 6);
   const heroMosaicItems = (() => {
     const pool: Array<{ id: string; src: string; alt: string }> = [];
     const maxLen = Math.max(southframePhotos.length, designMoodboards.length, mininduPhotos.length);
@@ -313,16 +320,8 @@ export function UnifiedCameraHome() {
   const [progress, setProgress] = useState(0);
   const [redBlend, setRedBlend] = useState(0);
   const [heroGridOpacity, setHeroGridOpacity] = useState(1);
-  const [designProgress, setDesignProgress] = useState(0);
-  const [manualSlide, setManualSlide] = useState<number | null>(null);
   const [canvasOpacity, setCanvasOpacity] = useState(1);
   const [cameraModelOpacity, setCameraModelOpacity] = useState(1);
-  const scrollSlideIndex =
-    showcaseWorks.length > 0
-      ? Math.min(showcaseWorks.length - 1, Math.floor(designProgress * showcaseWorks.length))
-      : 0;
-  const activeWorkIndex: number =
-    manualSlide !== null && manualSlide < showcaseWorks.length ? manualSlide : scrollSlideIndex;
 
   const [copied, setCopied] = useState(false);
 
@@ -747,7 +746,7 @@ export function UnifiedCameraHome() {
 
     let rafId = 0;
     const tick = (timeMs: number) => {
-      const { pose: tgt, pagePct, designLocalP, heroMosaicFade, cameraModelFade } = computeTargetPose();
+      const { pose: tgt, pagePct, heroMosaicFade, cameraModelFade } = computeTargetPose();
       const k = prefersReduced ? 1 : 0.085;
 
       cur.px = lerp(cur.px, tgt.px, k);
@@ -842,11 +841,6 @@ export function UnifiedCameraHome() {
       setCameraModelOpacity((prev) =>
         Math.abs(prev - cameraModelFade) < 0.01 ? prev : cameraModelFade
       );
-      setDesignProgress((prev) => {
-        if (Math.abs(prev - designLocalP) < 0.015) return prev;
-        setManualSlide(null);
-        return designLocalP;
-      });
       setCanvasOpacity((prev) => (Math.abs(prev - cur.canvasOpacity) < 0.01 ? prev : cur.canvasOpacity));
 
       rafId = requestAnimationFrame(tick);
@@ -1249,116 +1243,78 @@ export function UnifiedCameraHome() {
           <SelectedProjectsSection />
         </div>
 
-        {/* 4. DESIGN DIRECTION (Camera fades out cleanly while scroll cycles through recent design work) */}
+        {/* 4. DESIGN DIRECTION (Header above + edge-to-edge borderless image grid below on deep studio red) */}
         <section
           id="design"
           ref={designSecRef}
           data-cursor-invert="true"
-          className="relative h-[220vh] overflow-x-clip text-white"
+          className="relative overflow-x-clip py-24 text-white lg:py-28"
         >
-          <div className="sticky top-0 flex h-[100svh] items-center px-6 py-20 sm:px-10 lg:py-24 lg:px-16">
-            <div
-              className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-8 transition-opacity duration-200 lg:grid-cols-12 lg:gap-12"
-              style={{ opacity: Math.max(0, Math.min(1, (redBlend - 0.15) / 0.45)) }}
-            >
-              {/* Left: Designer Copy, Software Stack & CTA */}
-              <div className="max-w-xl lg:col-span-5">
-                <span className="paren-label text-white/80">Visual Craft · Design Archive</span>
-                <h2 className="mt-3 text-[clamp(2rem,5vw,4.5rem)] font-medium leading-[0.94] tracking-[-0.03em] text-white sm:mt-5">
+          <div
+            className="mx-auto max-w-[1440px] px-6 pb-12 transition-opacity duration-300 sm:px-10 lg:px-16"
+            style={{ opacity: Math.max(0, Math.min(1, (redBlend - 0.1) / 0.45)) }}
+          >
+            <span className="paren-label text-white/80">Visual Craft · Design Archive</span>
+
+            <div className="mt-4 flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
+              <div className="max-w-2xl">
+                <h2 className="text-[clamp(2.25rem,5.4vw,4.75rem)] font-medium leading-[0.94] tracking-[-0.03em] text-white">
                   Bold visuals, manipulations &amp; brand worlds.
                 </h2>
-                <p className="mt-4 max-w-md text-sm leading-relaxed text-white/85 sm:mt-6 sm:text-base">
+                <p className="mt-4 max-w-lg text-sm leading-relaxed text-white/85 sm:text-base">
                   From surreal photo manipulations and event posters to logos and visual campaigns,
                   every piece is crafted for mood, contrast, and unmistakable presence.
                 </p>
+              </div>
 
-                <div className="mt-6 flex items-center gap-3 sm:mt-8">
+              <div className="flex flex-col items-start gap-5 lg:items-end">
+                <div className="flex items-center gap-2.5">
                   <AdobeToolBadge code="Ps" />
                   <AdobeToolBadge code="Ai" />
                   <AdobeToolBadge code="Ae" />
                   <AdobeToolBadge code="Pr" />
                 </div>
 
-                <div className="mt-8 flex flex-wrap gap-4 sm:mt-10">
-                  <Link to="/design" className="btn-pamidor-light" data-cursor="ARCHIVE">
-                    <span>Open Design Archive</span>
-                    <ArrowRight className="pamidor-arrow h-4 w-4" />
-                  </Link>
-                </div>
+                <Link to="/design" className="btn-pamidor-light" data-cursor="ARCHIVE">
+                  <span>Open Design Archive</span>
+                  <ArrowRight className="pamidor-arrow h-4 w-4" />
+                </Link>
               </div>
-
-              {/* Right: Scroll-Driven Recent Work Showcase (replaces camera while inside #design) */}
-              {showcaseWorks.length > 0 && (
-                <div className="w-full lg:col-span-7">
-                  <Link
-                    to="/design"
-                    data-cursor="OPEN"
-                    className="group relative block aspect-[4/3] w-full overflow-hidden border border-white/20 bg-black/50 shadow-[0_32px_70px_-18px_rgba(0,0,0,0.65)] sm:aspect-[16/11]"
-                  >
-                    {showcaseWorks.map((item, idx) => {
-                      const isActive = idx === activeWorkIndex;
-                      const isPast = idx < activeWorkIndex;
-                      return (
-                        <img
-                          key={item.id}
-                          src={item.src}
-                          alt={item.alt}
-                          loading="lazy"
-                          decoding="async"
-                          className={`absolute inset-0 h-full w-full object-cover transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                            isActive
-                              ? 'translate-y-0 scale-100 opacity-100 group-hover:scale-[1.03]'
-                              : isPast
-                                ? '-translate-y-6 scale-95 opacity-0'
-                                : 'translate-y-8 scale-105 opacity-0'
-                          }`}
-                        />
-                      );
-                    })}
-
-                    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
-                    <div className="pointer-events-none absolute bottom-4 left-4 right-4 flex items-end justify-between gap-4 text-white sm:bottom-5 sm:left-5 sm:right-5">
-                      <div className="min-w-0">
-                        <div className="font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-[#ff8a8a]">
-                          {String(activeWorkIndex + 1).padStart(2, '0')} /{' '}
-                          {String(showcaseWorks.length).padStart(2, '0')} ·{' '}
-                          {showcaseWorks[activeWorkIndex]?.categoryLabel}
-                        </div>
-                        <div className="mt-1 truncate text-lg font-medium leading-tight sm:text-2xl">
-                          {showcaseWorks[activeWorkIndex]?.title}
-                        </div>
-                      </div>
-                      <span className="hidden shrink-0 font-archivo text-[10px] tracking-[0.1em] uppercase text-white/75 sm:inline">
-                        {showcaseWorks[activeWorkIndex]?.year}
-                      </span>
-                    </div>
-                  </Link>
-
-                  {/* Minimal Scroll Progress Selector Bars */}
-                  <div className="mt-4 flex items-center justify-between gap-4">
-                    <div className="flex flex-1 items-center gap-2">
-                      {showcaseWorks.map((item, idx) => (
-                        <button
-                          key={`dot-${item.id}`}
-                          type="button"
-                          aria-label={`View ${item.title}`}
-                          onClick={() => setManualSlide(idx)}
-                          className={`h-[3px] flex-1 transition-all duration-300 ${
-                            idx === activeWorkIndex
-                              ? 'bg-white'
-                              : 'bg-white/25 hover:bg-white/55'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                    <span className="shrink-0 font-archivo text-[10px] tracking-[0.1em] uppercase text-white/65">
-                      Scroll to browse
-                    </span>
-                  </div>
-                </div>
-              )}
             </div>
           </div>
+
+          {/* Edge-to-Edge Borderless Design Works Grid (0px gap, 0px borders) */}
+          {designMoodboards.length > 0 && (
+            <div
+              className="grid w-full grid-cols-1 gap-0 sm:grid-cols-2 lg:grid-cols-3 transition-opacity duration-300"
+              style={{ opacity: Math.max(0, Math.min(1, (redBlend - 0.1) / 0.45)) }}
+            >
+              {designMoodboards.slice(0, 9).map((item) => (
+                <Link
+                  key={item.id}
+                  to="/design"
+                  data-cursor="OPEN"
+                  className="group relative block aspect-[4/3] w-full overflow-hidden bg-black/40"
+                >
+                  <img
+                    src={item.thumbSrc || item.src}
+                    alt={item.alt}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                  />
+                  <div className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/80 via-black/15 to-transparent p-5 opacity-100 transition-opacity duration-300 sm:opacity-0 sm:group-hover:opacity-100">
+                    <span className="font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[#ff8a8a]">
+                      {item.categoryLabel} · {item.year}
+                    </span>
+                    <span className="mt-1 truncate text-base font-medium leading-tight text-white">
+                      {item.title}
+                    </span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
         </section>
 
         {/* 5. SKILLSET DARK NIGHT BAND */}
