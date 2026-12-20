@@ -1120,13 +1120,13 @@ export function UnifiedCameraHome() {
           data-cursor-invert="true"
           className="relative h-[220vh] overflow-x-clip text-white"
         >
-          <div className="sticky top-0 flex h-[100svh] items-end px-6 pb-12 pt-20 sm:px-10 lg:items-center lg:py-24 lg:px-16">
+          <div className="sticky top-0 flex h-[100svh] flex-col justify-between pt-20 lg:pt-24">
+            {/* Upper open stage: Left copy + clear unblocked 3D camera on the right */}
             <div
-              className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-8 transition-opacity duration-200 lg:grid-cols-12"
+              className="mx-auto flex w-full max-w-[1440px] flex-1 items-end px-6 pb-8 transition-opacity duration-200 sm:px-10 lg:items-center lg:pb-0 lg:px-16"
               style={{ opacity: Math.max(0, Math.min(1, (redBlend - 0.15) / 0.45)) }}
             >
-              {/* Left: Designer Copy, Software Stack & CTA */}
-              <div className="max-w-xl lg:col-span-5">
+              <div className="max-w-xl">
                 <span className="paren-label text-white/80">Visual Craft · Design Archive</span>
                 <h2 className="mt-3 text-[clamp(2rem,5.4vw,4.75rem)] font-medium leading-[0.94] tracking-[-0.03em] text-white sm:mt-5">
                   Bold visuals, manipulations &amp; brand worlds.
@@ -1143,100 +1143,44 @@ export function UnifiedCameraHome() {
                   <AdobeToolBadge code="Pr" />
                 </div>
 
-                <div className="mt-10 flex flex-wrap gap-4">
+                <div className="mt-8 flex flex-wrap gap-4 sm:mt-10">
                   <Link to="/design" className="btn-pamidor-light" data-cursor="ARCHIVE">
                     <span>Open Design Archive</span>
                     <ArrowRight className="pamidor-arrow h-4 w-4" />
                   </Link>
                 </div>
-
-                {/* Mobile compact 35mm film strip below CTA */}
-                {filmReelFrames.length > 0 && (
-                  <div className="film-reel mt-7 w-full overflow-hidden border-y border-white/20 bg-[#0D0D0B] lg:hidden">
-                    <div className="film-sprocket-rail h-2.5 w-full" />
-                    <div className="film-reel-track flex w-max items-center gap-2.5 px-2 py-2">
-                      {filmReelFrames.map((item, idx) => (
-                        <Link
-                          key={`mob-${item.id}-${idx}`}
-                          to="/design"
-                          className="group block w-24 shrink-0 overflow-hidden bg-black"
-                        >
-                          <div className="aspect-[4/3] w-full overflow-hidden">
-                            <img
-                              src={item.thumbSrc || item.src}
-                              alt={item.alt}
-                              loading="lazy"
-                              className="h-full w-full object-cover"
-                            />
-                          </div>
-                          <div className="flex items-center justify-between px-1 pt-0.5 font-mono text-[7px] tracking-[0.12em] text-white/45">
-                            <span>{String((idx % Math.max(1, reelSource.length)) + 1).padStart(2, '0')}A</span>
-                            <span>400</span>
-                          </div>
-                        </Link>
-                      ))}
-                    </div>
-                    <div className="film-sprocket-rail h-2.5 w-full" />
-                  </div>
-                )}
-              </div>
-
-              {/* Right: Open window for 3D camera + Angled 35mm film reel emerging from the right side */}
-              <div className="relative hidden h-[72vh] lg:col-span-7 lg:block">
-                {filmReelFrames.length > 0 && (
-                  <div
-                    aria-label="Design works film reel"
-                    className="film-reel pointer-events-auto absolute left-[64%] top-1/2 z-10 w-[56vw] max-w-[780px] -translate-y-1/2 -rotate-[8deg] overflow-hidden border-y border-white/20 bg-[#0A0A0A]/96 shadow-[0_28px_60px_-12px_rgba(0,0,0,0.65)]"
-                    style={{
-                      WebkitMaskImage:
-                        'linear-gradient(to right, transparent 0%, black 12%, black 100%)',
-                      maskImage:
-                        'linear-gradient(to right, transparent 0%, black 12%, black 100%)',
-                    }}
-                  >
-                    {/* Top sprocket perforations */}
-                    <div className="flex items-center justify-between px-3 py-1.5">
-                      <div className="film-sprocket-rail h-3 w-full" />
-                    </div>
-
-                    {/* Continuously looping developed frames */}
-                    <div className="film-reel-track flex w-max items-stretch gap-3 px-3">
-                      {filmReelFrames.map((item, idx) => {
-                        const frameNum = String(
-                          (idx % Math.max(1, reelSource.length)) + 1
-                        ).padStart(2, '0');
-                        return (
-                          <Link
-                            key={`reel-${item.id}-${idx}`}
-                            to="/design"
-                            data-cursor="OPEN"
-                            className="group relative flex w-44 shrink-0 flex-col bg-[#141414] transition-transform duration-300 hover:scale-[1.03] xl:w-52"
-                          >
-                            <div className="aspect-[4/3] w-full overflow-hidden bg-black">
-                              <img
-                                src={item.thumbSrc || item.src}
-                                alt={item.alt}
-                                loading="lazy"
-                                className="h-full w-full object-cover opacity-90 transition-all duration-500 group-hover:scale-105 group-hover:opacity-100"
-                              />
-                            </div>
-                            <div className="flex items-center justify-between px-2 py-1 font-mono text-[8px] tracking-[0.14em] uppercase text-white/50">
-                              <span className="truncate pr-2 text-white/70">{item.categoryLabel}</span>
-                              <span className="shrink-0 text-[#ff6b6b]">{frameNum}A</span>
-                            </div>
-                          </Link>
-                        );
-                      })}
-                    </div>
-
-                    {/* Bottom sprocket perforations + subtle film stock marking */}
-                    <div className="flex items-center justify-between gap-4 px-3 py-1.5">
-                      <div className="film-sprocket-rail h-3 flex-1" />
-                    </div>
-                  </div>
-                )}
               </div>
             </div>
+
+            {/* Bottom razor-clean full-width contact strip (no sprockets, zero overlap with camera) */}
+            {filmReelFrames.length > 0 && (
+              <div
+                className="film-reel relative z-10 w-full border-t border-white/15 bg-black/25 py-3 backdrop-blur-sm transition-opacity duration-200"
+                style={{ opacity: Math.max(0, Math.min(1, (redBlend - 0.15) / 0.45)) }}
+              >
+                <div className="w-full overflow-hidden">
+                  <div className="film-reel-track flex w-max items-center gap-3 px-3">
+                    {filmReelFrames.map((item, idx) => (
+                      <Link
+                        key={`strip-${item.id}-${idx}`}
+                        to="/design"
+                        data-cursor="OPEN"
+                        title={item.title}
+                        className="group relative h-16 w-28 shrink-0 overflow-hidden border border-white/15 bg-black/40 transition-colors duration-300 hover:border-white/70 sm:h-20 sm:w-36"
+                      >
+                        <img
+                          src={item.thumbSrc || item.src}
+                          alt={item.alt}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-cover opacity-75 grayscale-[45%] transition-all duration-500 group-hover:scale-105 group-hover:opacity-100 group-hover:grayscale-0"
+                        />
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </section>
 
