@@ -38,9 +38,7 @@ export function ViewfinderCursor() {
       const target = e.target as HTMLElement | null;
       const inInvertedDark = Boolean(target?.closest('[data-cursor-invert="true"]'));
       const inExplicitLight = Boolean(target?.closest('[data-cursor-light="true"]'));
-      if (pathname.startsWith('/admin')) {
-        setIsLightSurface(true);
-      } else if (theme === 'light') {
+      if (theme === 'light') {
         setIsLightSurface(!inInvertedDark);
       } else {
         setIsLightSurface(inExplicitLight);
