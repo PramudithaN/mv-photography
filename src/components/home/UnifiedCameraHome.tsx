@@ -800,39 +800,48 @@ export function UnifiedCameraHome() {
             : { px: 2.1, py: 0.08, pz: 0.1, rx: lerp(0.02, -0.12, pBio), ry: lerp(-0.35, 0.52, pBio), rz: lerp(-0.05, 0.04, pBio), scale: 1.18, camX: 0, camY: 0.1, camZ: 8.8, wireAmount: 0, solidAlpha: 1, explode: 0 },
         },
         {
-          // SELECTED PROJECTS (VISUAL ARCHIVE): Continuous scroll-driven optical sweep behind the section
+          // SELECTED PROJECTS (VISUAL ARCHIVE): Seamless multi-beat right -> left -> right sweep handing off directly into #design
           w: wProjects,
-          p: isMobile
-            ? {
-                px: lerp(-0.65, 0.55, pProjects),
-                py: lerp(0.55, -0.45, pProjects),
-                pz: -0.35,
-                rx: lerp(0.3, -0.12, pProjects),
-                ry: lerp(Math.PI / 2 - 0.6, Math.PI / 2 + 0.35, pProjects),
-                rz: lerp(0.06, -0.04, pProjects),
-                scale: lerp(0.84, 0.92, pProjects),
-                camX: 0,
-                camY: 0.1,
-                camZ: 9.2,
-                wireAmount: 0,
-                solidAlpha: 1,
-                explode: 0,
-              }
-            : {
-                px: lerp(-2.35, -1.75, pProjects),
-                py: lerp(0.42, -0.32, pProjects),
-                pz: lerp(-0.4, -0.15, pProjects),
-                rx: lerp(0.28, -0.14, pProjects),
-                ry: lerp(Math.PI / 2 - 0.58, Math.PI / 2 + 0.42, pProjects),
-                rz: lerp(0.08, -0.06, pProjects),
-                scale: lerp(1.04, 1.18, pProjects),
-                camX: 0,
-                camY: 0.1,
-                camZ: 9.2,
-                wireAmount: 0,
-                solidAlpha: 1,
-                explode: 0,
-              },
+          p: (() => {
+            const p = smoothstep(pProjects);
+            // Smooth 3-stop blend: 0 (About exit) -> 0.5 (Left side profile) -> 1 (Design entry)
+            const k3 = (a: number, b: number, c: number) =>
+              p < 0.5
+                ? lerp(a, b, smoothstep(p * 2))
+                : lerp(b, c, smoothstep((p - 0.5) * 2));
+
+            return isMobile
+              ? {
+                  px: k3(0.55, -0.75, 0.0),
+                  py: k3(0.95, 0.1, 1.55),
+                  pz: k3(0.0, -0.35, 0.0),
+                  rx: k3(-0.08, 0.16, 0.42),
+                  ry: k3(0.45, Math.PI / 2 - 0.25, -0.82),
+                  rz: k3(0.04, -0.05, 0.06),
+                  scale: k3(0.88, 0.94, 1.02),
+                  camX: 0,
+                  camY: k3(0.1, 0.08, 0.05),
+                  camZ: k3(9.2, 9.4, 9.0),
+                  wireAmount: 0,
+                  solidAlpha: 1,
+                  explode: 0,
+                }
+              : {
+                  px: k3(2.1, -2.15, 2.0),
+                  py: k3(0.08, 0.22, 0.05),
+                  pz: k3(0.1, -0.35, 0.1),
+                  rx: k3(-0.1, 0.14, 0.4),
+                  ry: k3(0.52, Math.PI / 2 - 0.12, -0.88),
+                  rz: k3(0.04, -0.05, 0.07),
+                  scale: k3(1.18, 1.08, 1.24),
+                  camX: 0,
+                  camY: k3(0.1, 0.08, 0.05),
+                  camZ: k3(8.8, 9.2, 8.5),
+                  wireAmount: 0,
+                  solidAlpha: 1,
+                  explode: 0,
+                };
+          })(),
         },
         {
           // DESIGN DIRECTION (PINNED WIREFRAME MORPH): Hold high on mobile so it never drops behind manifesto text on exit
