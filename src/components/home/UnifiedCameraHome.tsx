@@ -471,6 +471,27 @@ export function UnifiedCameraHome() {
   const [cameraModelOpacity, setCameraModelOpacity] = useState(1);
 
   const [copied, setCopied] = useState(false);
+  const [bioInView, setBioInView] = useState(false);
+
+  useEffect(() => {
+    const el = bioSecRef.current;
+    if (!el) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setBioInView(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setBioInView(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.2 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const storyEl = storyRef.current;
@@ -1466,36 +1487,81 @@ export function UnifiedCameraHome() {
             {/* Right: Frosted Dark Glass Manifesto revealing the blurred 3D camera behind it */}
             <div className="flex flex-col justify-between bg-[#0A0A0A]/92 px-6 py-12 backdrop-blur-[10px] sm:px-10 sm:py-14 lg:col-span-7 lg:bg-[#0A0A0A]/74 lg:px-14 lg:py-12 xl:px-20">
               <div>
-                <div className="flex items-center justify-between border-b border-white/15 pb-4">
-                  <span className="inline-flex items-center gap-2 font-archivo text-[11px] font-medium tracking-[0.12em] uppercase text-[#ff6b6b]">
+                <div className="relative flex items-center justify-between gap-4 pb-4">
+                  <span
+                    style={{ transitionDelay: '40ms' }}
+                    className={`inline-flex items-center gap-2 font-archivo text-[11px] font-medium tracking-[0.12em] uppercase text-[#ff6b6b] transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      bioInView ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0'
+                    }`}
+                  >
                     <span className="h-1.5 w-1.5 bg-[#D12424]" />
                     02 · Practice &amp; Philosophy
                   </span>
-                  <span className="hidden font-archivo text-[10px] tracking-[0.12em] uppercase text-white/55 sm:inline">
+                  <span
+                    style={{ transitionDelay: '120ms' }}
+                    className={`hidden font-archivo text-[10px] tracking-[0.12em] uppercase text-white/55 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] sm:inline ${
+                      bioInView ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0'
+                    }`}
+                  >
                     {site.location}
                   </span>
+                  <span
+                    aria-hidden="true"
+                    style={{ transitionDelay: '80ms' }}
+                    className={`absolute inset-x-0 bottom-0 h-px origin-left bg-white/15 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      bioInView ? 'scale-x-100' : 'scale-x-0'
+                    }`}
+                  />
                 </div>
 
-                <h2 className="mt-6 text-[clamp(2.1rem,4.4vw,4.15rem)] font-medium leading-[0.94] tracking-[-0.035em] text-white lg:mt-7">
-                  Obsessed with light, mood &amp;{' '}
-                  <span className="text-[#D12424]">visual impact.</span>
+                {/* Masked kinetic editorial headline reveal */}
+                <h2 className="mt-6 text-[clamp(2.1rem,4.4vw,4.15rem)] font-medium leading-[0.98] tracking-[-0.035em] text-white lg:mt-7">
+                  <span className="block overflow-hidden pb-0.5">
+                    <span
+                      style={{ transitionDelay: '140ms' }}
+                      className={`block transition-transform duration-[850ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                        bioInView ? 'translate-y-0' : 'translate-y-[110%]'
+                      }`}
+                    >
+                      Obsessed with light,
+                    </span>
+                  </span>
+                  <span className="block overflow-hidden pb-1">
+                    <span
+                      style={{ transitionDelay: '250ms' }}
+                      className={`block transition-transform duration-[850ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                        bioInView ? 'translate-y-0' : 'translate-y-[110%]'
+                      }`}
+                    >
+                      mood &amp;{' '}
+                      <span className="text-[#D12424]">visual impact.</span>
+                    </span>
+                  </span>
                 </h2>
 
-                <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/75 sm:text-base">
+                <p
+                  style={{ transitionDelay: '360ms' }}
+                  className={`mt-4 max-w-xl text-sm leading-relaxed text-white/75 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] sm:text-base ${
+                    bioInView ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0'
+                  }`}
+                >
                   {site.extendedBio}
                 </p>
 
-                {/* Numbered Studio Discipline Index */}
+                {/* Numbered Studio Discipline Index with staggered hairline entry */}
                 <div className="mt-6 grid grid-cols-1 gap-0 border-t border-white/15 sm:grid-cols-2 lg:mt-7">
                   {[
                     { num: '01', label: 'Brand Identity' },
                     { num: '02', label: 'Photo Manipulation' },
                     { num: '03', label: 'Commercial Shoots' },
                     { num: '04', label: 'Editorial Direction' },
-                  ].map((item) => (
+                  ].map((item, idx) => (
                     <div
                       key={item.num}
-                      className="flex items-center gap-4 border-b border-white/15 py-3 pr-4"
+                      style={{ transitionDelay: `${420 + idx * 65}ms` }}
+                      className={`flex items-center gap-4 border-b border-white/15 py-3 pr-4 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                        bioInView ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0'
+                      }`}
                     >
                       <span className="font-mono text-[11px] text-[#ff6b6b]">{item.num}</span>
                       <span className="text-sm font-medium tracking-[-0.01em] text-white sm:text-base">
@@ -1506,32 +1572,28 @@ export function UnifiedCameraHome() {
                 </div>
               </div>
 
-              {/* Bold Live Portfolio Counters (always visible above the fold on desktop) */}
+              {/* Bold Live Portfolio Counters with calm masked rise */}
               <div className="mt-8 grid grid-cols-3 gap-6 border-t border-white/15 pt-6">
-                <div>
-                  <div className="font-display text-3xl font-medium leading-none tracking-[-0.04em] text-white sm:text-4xl lg:text-5xl">
-                    {southframePhotos.length + mininduPhotos.length}
+                {[
+                  { value: southframePhotos.length + mininduPhotos.length, label: 'Archive Frames' },
+                  { value: designMoodboards.length, label: 'Design Works' },
+                  { value: (site.clients ?? []).length, label: 'Clients' },
+                ].map((stat, idx) => (
+                  <div
+                    key={stat.label}
+                    style={{ transitionDelay: `${560 + idx * 75}ms` }}
+                    className={`transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      bioInView ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0'
+                    }`}
+                  >
+                    <div className="font-display text-3xl font-medium leading-none tracking-[-0.04em] text-white sm:text-4xl lg:text-5xl">
+                      {stat.value}
+                    </div>
+                    <div className="mt-2 font-archivo text-[9px] font-medium tracking-[0.12em] uppercase text-white/60 sm:text-[10px]">
+                      {stat.label}
+                    </div>
                   </div>
-                  <div className="mt-2 font-archivo text-[9px] font-medium tracking-[0.12em] uppercase text-white/60 sm:text-[10px]">
-                    Archive Frames
-                  </div>
-                </div>
-                <div>
-                  <div className="font-display text-3xl font-medium leading-none tracking-[-0.04em] text-white sm:text-4xl lg:text-5xl">
-                    {designMoodboards.length}
-                  </div>
-                  <div className="mt-2 font-archivo text-[9px] font-medium tracking-[0.12em] uppercase text-white/60 sm:text-[10px]">
-                    Design Works
-                  </div>
-                </div>
-                <div>
-                  <div className="font-display text-3xl font-medium leading-none tracking-[-0.04em] text-white sm:text-4xl lg:text-5xl">
-                    {(site.clients ?? []).length}
-                  </div>
-                  <div className="mt-2 font-archivo text-[9px] font-medium tracking-[0.12em] uppercase text-white/60 sm:text-[10px]">
-                    Clients
-                  </div>
-                </div>
+                ))}
               </div>
             </div>
           </div>
