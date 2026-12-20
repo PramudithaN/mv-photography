@@ -78,9 +78,13 @@ export function SkillsetBandSection() {
     // 3. Southframes Commercial Photography
     if (southframePhotos.length > 0) {
       const lead = southframePhotos[0];
+      const studioLabel =
+        site.studioName && site.studioName.trim().toLowerCase() !== 'southframe'
+          ? site.studioName
+          : 'Southframes';
       rows.push({
         id: 'southframe-studio',
-        name: site.studioName || 'Southframes Studio',
+        name: studioLabel,
         description: summarizeCategories(
           southframePhotos,
           'Commercial campaigns, architectural spaces, and live event coverage directed for modern brands.'
@@ -92,12 +96,12 @@ export function SkillsetBandSection() {
       });
     }
 
-    // 5. Personal & Editorial Photography
+    // 4. Minindu Vithanage Photography
     if (mininduPhotos.length > 0) {
       const lead = mininduPhotos[0];
       rows.push({
         id: 'editorial-photo',
-        name: 'Editorial Photo',
+        name: site.personalPhotoName || 'Minindu Vithanage Photography',
         description: summarizeCategories(
           mininduPhotos,
           'Quiet portraiture, monochrome street studies, and natural-light storytelling.'
@@ -114,7 +118,7 @@ export function SkillsetBandSection() {
       rotation: ROTATIONS[idx % ROTATIONS.length],
       offsetClass: OFFSETS[idx % OFFSETS.length],
     }));
-  }, [designProjects, designMoodboards, southframePhotos, mininduPhotos, site.studioName]);
+  }, [designProjects, designMoodboards, southframePhotos, mininduPhotos, site.studioName, site.personalPhotoName]);
 
   useEffect(() => {
     if (activeIndex >= skillRows.length) {
