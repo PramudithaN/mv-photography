@@ -411,8 +411,8 @@ export function AdminPage() {
   const [albumYear, setAlbumYear] = useState(todayIsoDate);
   const [photoCategory, setPhotoCategory] = useState('Commercial');
   const [showAdvancedCamera, setShowAdvancedCamera] = useState(false);
-  const [photoExifCamera, setPhotoExifCamera] = useState('Sony A7 IV');
-  const [photoExifLens, setPhotoExifLens] = useState('50mm f/1.4 GM');
+  const [photoExifCamera, setPhotoExifCamera] = useState('');
+  const [photoExifLens, setPhotoExifLens] = useState('');
   const [isDraggingPhoto, setIsDraggingPhoto] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadQueue, setUploadQueue] = useState<UploadQueueItem[]>([]);
@@ -878,12 +878,12 @@ export function AdminPage() {
             aspect: result.aspect,
             description: `Captured for ${photoDivision === 'southframe' ? 'Southframes Studio' : 'Minindu Photography'}.`,
             exif: {
-              camera: result.exif.camera || photoExifCamera || 'Camera',
-              lens: result.exif.lens || photoExifLens || 'Lens',
-              focalLength: result.exif.focalLength || '50mm',
-              aperture: result.exif.aperture || 'f/2.0',
-              shutter: result.exif.shutter || '1/250s',
-              iso: result.exif.iso || 'ISO 200',
+              camera: result.exif.camera || photoExifCamera.trim(),
+              lens: result.exif.lens || photoExifLens.trim(),
+              focalLength: result.exif.focalLength || '',
+              aperture: result.exif.aperture || '',
+              shutter: result.exif.shutter || '',
+              iso: result.exif.iso || '',
               location: cms.site.location.split('·')[0].trim(),
               year: result.exif.year || extractYear(albumYear),
             },
@@ -1084,8 +1084,8 @@ export function AdminPage() {
       albumId: editPhotoAlbumId || undefined,
       exif: {
         ...editingPhoto.exif,
-        camera: editPhotoCamera.trim() || editingPhoto.exif.camera,
-        lens: editPhotoLens.trim() || editingPhoto.exif.lens,
+        camera: editPhotoCamera.trim(),
+        lens: editPhotoLens.trim(),
       },
     });
     showToast(`Updated "${editPhotoTitle.trim()}".`);
@@ -1791,6 +1791,48 @@ export function AdminPage() {
                         : 'Show all photos'}
                     </button>
                   )}
+                  {(() => {
+                    const fallbackPhotos = activePhotos.filter(
+                      (p) =>
+                        (p.exif.camera === 'Sony A7 IV' ||
+                          p.exif.camera === 'Camera' ||
+                          !p.exif.camera) &&
+                        (p.exif.lens === '50mm f/1.4 GM' ||
+                          p.exif.lens === 'Lens' ||
+                          !p.exif.lens) &&
+                        p.exif.focalLength === '50mm' &&
+                        p.exif.aperture === 'f/2.0' &&
+                        p.exif.shutter === '1/250s' &&
+                        p.exif.iso === 'ISO 200'
+                    );
+                    if (fallbackPhotos.length === 0) return null;
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          fallbackPhotos.forEach((p) => {
+                            cms.updatePhoto(photoDivision, p.id, {
+                              exif: {
+                                ...p.exif,
+                                camera: '',
+                                lens: '',
+                                focalLength: '',
+                                aperture: '',
+                                shutter: '',
+                                iso: '',
+                              },
+                            });
+                          });
+                          showToast(
+                            `Cleared fallback EXIF on ${fallbackPhotos.length} photo${fallbackPhotos.length === 1 ? '' : 's'}.`
+                          );
+                        }}
+                        className="border border-[#D12424] bg-[#D12424]/10 px-3 py-1.5 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#D12424] transition-colors hover:bg-[#D12424] hover:text-white"
+                      >
+                        Clean Fake EXIF ({fallbackPhotos.length})
+                      </button>
+                    );
+                  })()}
                 </div>
               </div>
 
