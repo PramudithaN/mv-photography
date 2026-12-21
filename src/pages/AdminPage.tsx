@@ -6,6 +6,7 @@ import {
   Camera,
   Check,
   ChevronDown,
+  ChevronUp,
   FolderOpen,
   GripVertical,
   ImagePlus,
@@ -347,7 +348,6 @@ export function AdminPage() {
   // Open Photography first by default
   const [tab, setTab] = useState<AdminTab>('photography');
   const [settingsSubTab, setSettingsSubTab] = useState<SettingsSubTab>('profile');
-  const [showDangerZone, setShowDangerZone] = useState(false);
 
   const [toast, setToast] = useState('');
   const [pendingConfirm, setPendingConfirm] = useState<ConfirmAction | null>(null);
@@ -406,10 +406,15 @@ export function AdminPage() {
   // Photography state
   const [photoDivision, setPhotoDivision] = useState<PhotographyDivision>('southframe');
   const [selectedAlbumId, setSelectedAlbumId] = useState<string>('');
+  const [dragAlbumId, setDragAlbumId] = useState<string | null>(null);
+  const [dragPreviewAlbumIds, setDragPreviewAlbumIds] = useState<string[] | null>(null);
   const [albumName, setAlbumName] = useState('');
   const [albumDesc, setAlbumDesc] = useState('');
   const [albumYear, setAlbumYear] = useState(todayIsoDate);
   const [photoCategory, setPhotoCategory] = useState('Commercial');
+  const [albumCategoryMap, setAlbumCategoryMap] = useState<Record<string, string>>({});
+  const [albumSearch, setAlbumSearch] = useState('');
+  const [showCreateAlbum, setShowCreateAlbum] = useState(false);
   const [showAdvancedCamera, setShowAdvancedCamera] = useState(false);
   const [photoExifCamera, setPhotoExifCamera] = useState('');
   const [photoExifLens, setPhotoExifLens] = useState('');
@@ -438,6 +443,7 @@ export function AdminPage() {
   // Design works upload & edit state
   const [designCat, setDesignCat] = useState<DesignMoodboardCategory>('manipulations');
   const [designFilter, setDesignFilter] = useState<'all' | DesignMoodboardCategory>('all');
+  const [showDesignUploader, setShowDesignUploader] = useState(false);
   const [designTools, setDesignTools] = useState('Photoshop · Illustrator');
   const [designYear, setDesignYear] = useState(todayIsoDate);
   const [isDraggingDesign, setIsDraggingDesign] = useState(false);
@@ -876,7 +882,7 @@ export function AdminPage() {
             thumbSrc: thumbUrl,
             alt: cleanTitle,
             aspect: result.aspect,
-            description: `Captured for ${photoDivision === 'southframe' ? 'Southframes Studio' : 'Minindu Photography'}.`,
+            description: '',
             exif: {
               camera: result.exif.camera || photoExifCamera.trim(),
               lens: result.exif.lens || photoExifLens.trim(),
@@ -884,8 +890,8 @@ export function AdminPage() {
               aperture: result.exif.aperture || '',
               shutter: result.exif.shutter || '',
               iso: result.exif.iso || '',
-              location: cms.site.location.split('·')[0].trim(),
-              year: result.exif.year || extractYear(albumYear),
+              location: result.exif.location || '',
+              year: result.exif.year || '',
             },
           };
 
@@ -1033,6 +1039,7 @@ export function AdminPage() {
     setSelectedAlbumId(newId);
     setAlbumName('');
     setAlbumDesc('');
+    setShowCreateAlbum(false);
     showToast(`Created album "${albumName.trim()}".`);
   };
 
@@ -1120,6 +1127,25 @@ export function AdminPage() {
 
   const activePhotos = photoDivision === 'southframe' ? cms.southframePhotos : cms.mininduPhotos;
   const divisionAlbums = cms.albums.filter((a) => a.division === photoDivision);
+  const displayedAlbums = useMemo(() => {
+    if (!dragPreviewAlbumIds) return divisionAlbums;
+    const map = new Map(divisionAlbums.map((a) => [a.id, a]));
+    const ordered = dragPreviewAlbumIds.map((id) => map.get(id)).filter((a): a is PhotoAlbum => Boolean(a));
+    return ordered.length === divisionAlbums.length ? ordered : divisionAlbums;
+  }, [divisionAlbums, dragPreviewAlbumIds]);
+
+  const commitAlbumDragOrder = () => {
+    if (dragPreviewAlbumIds) {
+      const currentIds = divisionAlbums.map((a) => a.id);
+      const changed = dragPreviewAlbumIds.some((id, idx) => id !== currentIds[idx]);
+      if (changed) {
+        cms.reorderAlbums(photoDivision, dragPreviewAlbumIds);
+        showToast('Album placement updated.');
+      }
+    }
+    setDragAlbumId(null);
+    setDragPreviewAlbumIds(null);
+  };
   const currentAlbum =
     divisionAlbums.find((a) => a.id === selectedAlbumId) || divisionAlbums[0] || null;
   const currentAlbumId = currentAlbum?.id || '';
@@ -1128,6 +1154,33 @@ export function AdminPage() {
       ? activePhotos
       : activePhotos.filter((p) => p.albumId === currentAlbum.id);
 
+  // Keep Step 2 filter section synced uniquely per selected album & division
+  useEffect(() => {
+    const fallback = photoDivision === 'southframe' ? 'Commercial' : 'Portraits';
+    if (!currentAlbumId || selectedAlbumId === '__all__') {
+      const key = `__all__:${photoDivision}`;
+      setPhotoCategory(albumCategoryMap[key] || fallback);
+      return;
+    }
+    const existingAlbumCat = activePhotos.find((p) => p.albumId === currentAlbumId)?.category;
+    setPhotoCategory(albumCategoryMap[currentAlbumId] || existingAlbumCat || fallback);
+  }, [currentAlbumId, selectedAlbumId, photoDivision, activePhotos, albumCategoryMap]);
+
+  const handleSelectAlbumSection = (nextSection: string) => {
+    const clean = nextSection.trim();
+    if (!clean) return;
+    setPhotoCategory(clean);
+    if (!currentAlbumId || selectedAlbumId === '__all__') {
+      setAlbumCategoryMap((prev) => ({ ...prev, [`__all__:${photoDivision}`]: clean }));
+      return;
+    }
+    setAlbumCategoryMap((prev) => ({ ...prev, [currentAlbumId]: clean }));
+    const hasPhotosInAlbum = activePhotos.some((p) => p.albumId === currentAlbumId);
+    if (hasPhotosInAlbum) {
+      cms.updateAlbumPhotosCategory(photoDivision, currentAlbumId, clean);
+      showToast(`Saved "${currentAlbum?.name || 'album'}" under "${clean}".`);
+    }
+  };
   // Dynamic Filter Section options for the active division (existing + curated presets)
   const divisionSectionOptions = useMemo(() => {
     const existing = activePhotos.map((p) => p.category).filter(Boolean);
@@ -1336,6 +1389,7 @@ export function AdminPage() {
                     onClick={() => {
                       setPhotoDivision(div);
                       setSelectedAlbumId('');
+                      setAlbumSearch('');
                       setPhotoCategory(div === 'southframe' ? 'Commercial' : 'Portraits');
                     }}
                     className={`border px-4 py-2.5 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase transition-colors ${
@@ -1344,7 +1398,7 @@ export function AdminPage() {
                         : 'border-[var(--border-medium)] bg-[var(--bg-admin-card)] text-[var(--text-primary)] hover:border-[var(--text-primary)]'
                     }`}
                   >
-                    {div === 'southframe' ? 'Southframes Studio' : 'Minindu Personal'}
+                    {div === 'southframe' ? 'Southframes Studio' : 'Minindu Vithanage Photography'}
                   </button>
                 ))}
               </div>
@@ -1353,51 +1407,180 @@ export function AdminPage() {
               </span>
             </div>
 
-            <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
               {/* Step 1: Albums Selector, Editor & Creator */}
-              <div className="space-y-4 border-[1.5px] border-[var(--border-rule)] bg-[var(--bg-admin-card)] p-5 sm:p-6 lg:col-span-5">
-                <div>
-                  <span className="font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-[var(--accent-primary)]">
-                    Step 1
-                  </span>
-                  <h2 className="mt-0.5 text-xl font-medium">Choose or Create Album</h2>
-                  <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                    Pick an album to view or upload photos. Click the pencil icon to rename or edit an album.
-                  </p>
-                </div>
-
-                {/* Clickable Album Cards */}
-                <div className="space-y-2">
+              <div className="space-y-3.5 border-[1.5px] border-[var(--border-rule)] bg-[var(--bg-admin-card)] p-4 sm:p-5 lg:col-span-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <span className="font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-[var(--accent-primary)]">
+                      Step 1
+                    </span>
+                    <h2 className="mt-0.5 text-lg font-medium">Choose or Create Album</h2>
+                    <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                      Drag or use arrows to reorder placement on the site.
+                    </p>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => setSelectedAlbumId('__all__')}
-                    className={`flex w-full items-center justify-between border px-3.5 py-2.5 text-left transition-colors ${
-                      selectedAlbumId === '__all__'
-                        ? 'border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-primary)]'
-                        : 'border-[var(--border-rule)] bg-[var(--bg-admin-subtle)] text-[var(--text-primary)] hover:border-[var(--text-primary)]'
+                    onClick={() => setShowCreateAlbum((v) => !v)}
+                    className={`inline-flex shrink-0 items-center gap-1.5 border px-3 py-1.5 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase transition-colors ${
+                      showCreateAlbum
+                        ? 'border-[var(--border-medium)] bg-[var(--bg-admin-subtle)] text-[var(--text-primary)]'
+                        : 'border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-primary)] hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white'
                     }`}
                   >
-                    <span className="font-archivo text-[11px] font-medium tracking-[0.08em] uppercase">
-                      All Photos in {photoDivision === 'southframe' ? 'Southframes' : 'Personal'}
-                    </span>
-                    <span
-                      className={`font-archivo text-[10px] ${
-                        selectedAlbumId === '__all__' ? 'opacity-80' : 'text-[var(--text-secondary)]'
-                      }`}
-                    >
-                      {activePhotos.length}
-                    </span>
+                    {showCreateAlbum ? <X className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
+                    <span>{showCreateAlbum ? 'Close' : 'New Album'}</span>
                   </button>
+                </div>
 
-                  {divisionAlbums.map((alb) => {
+                {/* Collapsible Create New Album Form */}
+                {showCreateAlbum && (
+                  <form
+                    onSubmit={handleCreateAlbum}
+                    className="space-y-3 border border-[var(--border-rule)] bg-[var(--bg-admin-subtle)]/60 p-3.5"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-primary)]">
+                        Create New Album
+                      </span>
+                      <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                        {photoDivision === 'southframe' ? 'Southframes' : 'Personal'}
+                      </span>
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-archivo text-[9px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)]">
+                        Album Title
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Galle Fort Shoot"
+                        value={albumName}
+                        onChange={(e) => setAlbumName(e.target.value)}
+                        className="w-full border border-[var(--border-rule)] bg-[var(--bg-primary)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--text-primary)] focus:outline-none"
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
+                      <div className="sm:col-span-7">
+                        <label className="mb-1 block font-archivo text-[9px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)]">
+                          Description
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="Optional short note"
+                          value={albumDesc}
+                          onChange={(e) => setAlbumDesc(e.target.value)}
+                          className="w-full border border-[var(--border-rule)] bg-[var(--bg-primary)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--text-primary)] focus:outline-none"
+                        />
+                      </div>
+                      <div className="sm:col-span-5">
+                        <label className="mb-1 block font-archivo text-[9px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)]">
+                          Shoot Date
+                        </label>
+                        <input
+                          type="date"
+                          aria-label="Album date"
+                          value={albumYear}
+                          onChange={(e) => setAlbumYear(e.target.value)}
+                          className="w-full border border-[var(--border-rule)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={!albumName.trim()}
+                      className="inline-flex w-full items-center justify-center gap-2 border border-[var(--text-primary)] bg-[var(--text-primary)] px-4 py-2 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[var(--bg-primary)] transition-all duration-200 hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>Create &amp; Select Album</span>
+                    </button>
+                  </form>
+                )}
+
+                {/* Quick search when there are many albums */}
+                {divisionAlbums.length > 4 && (
+                  <input
+                    type="search"
+                    value={albumSearch}
+                    onChange={(e) => setAlbumSearch(e.target.value)}
+                    placeholder={`Filter ${divisionAlbums.length} albums...`}
+                    aria-label="Filter albums"
+                    className="w-full border border-[var(--border-rule)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--text-primary)] focus:outline-none"
+                  />
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedAlbumId('__all__')}
+                  className={`flex w-full items-center justify-between border px-3.5 py-2 text-left transition-colors ${
+                    selectedAlbumId === '__all__'
+                      ? 'border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-primary)]'
+                      : 'border-[var(--border-rule)] bg-[var(--bg-admin-subtle)] text-[var(--text-primary)] hover:border-[var(--text-primary)]'
+                  }`}
+                >
+                  <span className="font-archivo text-[11px] font-medium tracking-[0.08em] uppercase">
+                    All Photos in {photoDivision === 'southframe' ? 'Southframes' : 'Personal'}
+                  </span>
+                  <span
+                    className={`font-archivo text-[10px] ${
+                      selectedAlbumId === '__all__' ? 'opacity-80' : 'text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    {activePhotos.length}
+                  </span>
+                </button>
+
+                {/* Scrollable Album Cards so photo grid stays immediately reachable */}
+                <div
+                  data-lenis-prevent
+                  className="max-h-[268px] space-y-2 overflow-y-auto overscroll-contain pr-1"
+                >
+                  {displayedAlbums
+                    .filter((alb) =>
+                      !albumSearch.trim()
+                        ? true
+                        : alb.name.toLowerCase().includes(albumSearch.trim().toLowerCase())
+                    )
+                    .map((alb, idx) => {
                     const albumPhotos = activePhotos.filter((p) => p.albumId === alb.id);
                     const coverPhoto =
                       albumPhotos.find((p) => p.id === alb.coverPhotoId) || albumPhotos[0];
                     const isSelected = selectedAlbumId !== '__all__' && currentAlbumId === alb.id;
+                    const isDragged = dragAlbumId === alb.id;
+                    const isFiltering = Boolean(albumSearch.trim());
 
                     return (
                       <div
                         key={alb.id}
+                        draggable={!isFiltering}
+                        onDragStart={(e) => {
+                          if (isFiltering) return;
+                          setDragAlbumId(alb.id);
+                          setDragPreviewAlbumIds(divisionAlbums.map((a) => a.id));
+                          e.dataTransfer.effectAllowed = 'move';
+                        }}
+                        onDragOver={(e) => {
+                          if (isFiltering) return;
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = 'move';
+                          if (!dragAlbumId || dragAlbumId === alb.id) return;
+                          setDragPreviewAlbumIds((prev) => {
+                            const base = prev ?? divisionAlbums.map((a) => a.id);
+                            const from = base.indexOf(dragAlbumId);
+                            const to = base.indexOf(alb.id);
+                            if (from === -1 || to === -1 || from === to) return prev;
+                            const next = [...base];
+                            const [moved] = next.splice(from, 1);
+                            if (!moved) return prev;
+                            next.splice(to, 0, moved);
+                            return next;
+                          });
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          commitAlbumDragOrder();
+                        }}
+                        onDragEnd={commitAlbumDragOrder}
                         role="button"
                         tabIndex={0}
                         onClick={() => setSelectedAlbumId(alb.id)}
@@ -1407,13 +1590,21 @@ export function AdminPage() {
                             setSelectedAlbumId(alb.id);
                           }
                         }}
-                        className={`flex cursor-pointer items-center gap-3 border p-2.5 transition-colors ${
-                          isSelected
-                            ? 'border-[var(--accent-primary)] bg-[var(--accent-tint)]'
-                            : 'border-[var(--border-rule)] bg-[var(--bg-admin-card)] hover:border-[var(--text-primary)]'
+                        className={`flex cursor-pointer items-center gap-2.5 border p-2 transition-all duration-200 ease-out ${
+                          isDragged
+                            ? 'scale-[0.985] border-[var(--accent-primary)] bg-[var(--accent-tint)] opacity-70 shadow-[0_8px_24px_rgba(0,0,0,0.35)] ring-1 ring-[var(--accent-primary)]/40'
+                            : isSelected
+                              ? 'border-[var(--accent-primary)] bg-[var(--accent-tint)]'
+                              : 'border-[var(--border-rule)] bg-[var(--bg-admin-card)] hover:border-[var(--text-primary)]'
                         }`}
                       >
-                        <div className="h-12 w-16 shrink-0 overflow-hidden bg-[var(--bg-primary)]">
+                        {!isFiltering && (
+                          <GripVertical
+                            className="h-4 w-4 shrink-0 cursor-grab text-[var(--text-secondary)] active:cursor-grabbing"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <div className="h-10 w-14 shrink-0 overflow-hidden bg-[var(--bg-primary)]">
                           {coverPhoto ? (
                             <img
                               src={coverPhoto.thumbSrc || coverPhoto.src}
@@ -1442,6 +1633,48 @@ export function AdminPage() {
                           </div>
                         </div>
                         <div className="flex shrink-0 items-center gap-0.5">
+                          {!isFiltering && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  const next = divisionAlbums.map((a) => a.id);
+                                  const [moved] = next.splice(idx, 1);
+                                  if (moved) {
+                                    next.splice(idx - 1, 0, moved);
+                                    cms.reorderAlbums(photoDivision, next);
+                                    showToast('Album placement updated.');
+                                  }
+                                }}
+                                title={`Move "${alb.name}" up`}
+                                aria-label={`Move album ${alb.name} up`}
+                                className="p-1 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] disabled:pointer-events-none disabled:opacity-25"
+                              >
+                                <ChevronUp className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === displayedAlbums.length - 1}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  const next = divisionAlbums.map((a) => a.id);
+                                  const [moved] = next.splice(idx, 1);
+                                  if (moved) {
+                                    next.splice(idx + 1, 0, moved);
+                                    cms.reorderAlbums(photoDivision, next);
+                                    showToast('Album placement updated.');
+                                  }
+                                }}
+                                title={`Move "${alb.name}" down`}
+                                aria-label={`Move album ${alb.name} down`}
+                                className="p-1 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] disabled:pointer-events-none disabled:opacity-25"
+                              >
+                                <ChevronDown className="h-3.5 w-3.5" />
+                              </button>
+                            </>
+                          )}
                           <button
                             type="button"
                             onClick={(e) => {
@@ -1481,47 +1714,6 @@ export function AdminPage() {
                     );
                   })}
                 </div>
-
-                {/* Create New Album Form */}
-                <form
-                  onSubmit={handleCreateAlbum}
-                  className="space-y-2.5 border-t border-[var(--border-rule)] pt-4"
-                >
-                  <div className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                    Create New Album
-                  </div>
-                  <input
-                    type="text"
-                    placeholder="Album title (e.g. Galle Fort Shoot)"
-                    value={albumName}
-                    onChange={(e) => setAlbumName(e.target.value)}
-                    className="w-full border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
-                  />
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <input
-                      type="text"
-                      placeholder="Short description (optional)"
-                      value={albumDesc}
-                      onChange={(e) => setAlbumDesc(e.target.value)}
-                      className="flex-1 border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
-                    />
-                    <input
-                      type="date"
-                      aria-label="Album date"
-                      value={albumYear}
-                      onChange={(e) => setAlbumYear(e.target.value)}
-                      className="w-full shrink-0 border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-2.5 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none sm:w-36"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={!albumName.trim()}
-                    className="inline-flex w-full items-center justify-center gap-2 border border-[var(--text-primary)] bg-[var(--text-primary)] px-4 py-2.5 text-xs font-medium text-[var(--bg-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white disabled:opacity-45"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    <span>Create &amp; Select Album</span>
-                  </button>
-                </form>
               </div>
 
               {/* Step 2: Friendly Bulk Uploader */}
@@ -1555,7 +1747,7 @@ export function AdminPage() {
                     <FilterSectionPicker
                       value={photoCategory}
                       options={divisionSectionOptions}
-                      onChange={setPhotoCategory}
+                      onChange={handleSelectAlbumSection}
                     />
                   </div>
                 </div>
@@ -1575,7 +1767,7 @@ export function AdminPage() {
                     }
                   }}
                   onClick={() => photoInputRef.current?.click()}
-                  className={`flex cursor-pointer flex-col items-center justify-center border-2 border-dashed px-6 py-11 text-center transition-colors ${
+                  className={`flex cursor-pointer flex-col items-center justify-center border-2 border-dashed px-6 py-7 text-center transition-colors ${
                     isDraggingPhoto
                       ? 'border-[var(--accent-primary)] bg-[var(--accent-tint)]'
                       : 'border-[var(--border-medium)] bg-[var(--bg-admin-subtle)] hover:border-[var(--text-primary)]'
@@ -1723,7 +1915,10 @@ export function AdminPage() {
                           style={{ width: `${pct}%` }}
                         />
                       </div>
-                      <div className="max-h-36 space-y-1 overflow-y-auto pr-1 text-[11px]">
+                      <div
+                        data-lenis-prevent
+                        className="max-h-36 space-y-1 overflow-y-auto overscroll-contain pr-1 text-[11px]"
+                      >
                         {uploadQueue.map((item) => (
                           <div key={item.id} className="flex items-center justify-between gap-2">
                             <span className="truncate text-[var(--text-primary)]">{item.file.name}</span>
@@ -1792,44 +1987,71 @@ export function AdminPage() {
                     </button>
                   )}
                   {(() => {
-                    const fallbackPhotos = activePhotos.filter(
-                      (p) =>
-                        (p.exif.camera === 'Sony A7 IV' ||
-                          p.exif.camera === 'Camera' ||
-                          !p.exif.camera) &&
-                        (p.exif.lens === '50mm f/1.4 GM' ||
-                          p.exif.lens === 'Lens' ||
-                          !p.exif.lens) &&
-                        p.exif.focalLength === '50mm' &&
-                        p.exif.aperture === 'f/2.0' &&
-                        p.exif.shutter === '1/250s' &&
-                        p.exif.iso === 'ISO 200'
-                    );
-                    if (fallbackPhotos.length === 0) return null;
+                    const defaultSiteLoc = cms.site.location.split('·')[0].trim();
+                    const isFallbackExif = (p: PhotoItem) =>
+                      (p.exif.camera === 'Sony A7 IV' ||
+                        p.exif.camera === 'Camera' ||
+                        !p.exif.camera) &&
+                      (p.exif.lens === '50mm f/1.4 GM' ||
+                        p.exif.lens === 'Lens' ||
+                        !p.exif.lens) &&
+                      p.exif.focalLength === '50mm' &&
+                      p.exif.aperture === 'f/2.0' &&
+                      p.exif.shutter === '1/250s' &&
+                      p.exif.iso === 'ISO 200';
+                    const isDefaultLoc = (p: PhotoItem) =>
+                      Boolean(
+                        p.exif.location &&
+                          (p.exif.location === defaultSiteLoc ||
+                            p.exif.location === 'Galle & Colombo, Sri Lanka')
+                      );
+                    const isBoilerplateDesc = (p: PhotoItem) =>
+                      p.description.startsWith('Uploaded via Admin CMS') ||
+                      p.description.startsWith('Captured for ');
+
+                    const targets: Array<{ div: 'southframe' | 'minindu'; photo: PhotoItem }> = [
+                      ...cms.southframePhotos
+                        .filter((p) => isFallbackExif(p) || isDefaultLoc(p) || isBoilerplateDesc(p))
+                        .map((photo) => ({ div: 'southframe' as const, photo })),
+                      ...cms.mininduPhotos
+                        .filter((p) => isFallbackExif(p) || isDefaultLoc(p) || isBoilerplateDesc(p))
+                        .map((photo) => ({ div: 'minindu' as const, photo })),
+                    ];
+                    if (targets.length === 0) return null;
                     return (
                       <button
                         type="button"
                         onClick={() => {
-                          fallbackPhotos.forEach((p) => {
-                            cms.updatePhoto(photoDivision, p.id, {
+                          targets.forEach(({ div, photo: p }) => {
+                            const fallbackExif = isFallbackExif(p);
+                            const defaultLoc = isDefaultLoc(p);
+                            const boilerplateDesc = isBoilerplateDesc(p);
+                            cms.updatePhoto(div, p.id, {
+                              ...(boilerplateDesc ? { description: '' } : {}),
                               exif: {
                                 ...p.exif,
-                                camera: '',
-                                lens: '',
-                                focalLength: '',
-                                aperture: '',
-                                shutter: '',
-                                iso: '',
+                                ...(fallbackExif
+                                  ? {
+                                      camera: '',
+                                      lens: '',
+                                      focalLength: '',
+                                      aperture: '',
+                                      shutter: '',
+                                      iso: '',
+                                      year: '',
+                                    }
+                                  : {}),
+                                ...(defaultLoc ? { location: '' } : {}),
                               },
                             });
                           });
                           showToast(
-                            `Cleared fallback EXIF on ${fallbackPhotos.length} photo${fallbackPhotos.length === 1 ? '' : 's'}.`
+                            `Cleaned default/fake data on ${targets.length} photo${targets.length === 1 ? '' : 's'}.`
                           );
                         }}
                         className="border border-[#D12424] bg-[#D12424]/10 px-3 py-1.5 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#D12424] transition-colors hover:bg-[#D12424] hover:text-white"
                       >
-                        Clean Fake EXIF ({fallbackPhotos.length})
+                        Clean Fake Data ({targets.length})
                       </button>
                     );
                   })()}
@@ -1957,125 +2179,138 @@ export function AdminPage() {
 
           return (
             <div className="mt-8 space-y-8">
-              {/* Upload Panel */}
-              <div className="border-[1.5px] border-[var(--border-rule)] bg-[var(--bg-admin-card)] p-5 sm:p-8">
-                <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--border-rule)] pb-4">
+              {/* Collapsible Upload Panel so Design Gallery is immediately visible */}
+              <div className="border-[1.5px] border-[var(--border-rule)] bg-[var(--bg-admin-card)] p-4 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <span className="font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-[var(--accent-primary)]">
                       Upload &amp; Organize
                     </span>
-                    <h2 className="mt-0.5 text-xl font-medium">Add Design Works</h2>
+                    <h2 className="mt-0.5 text-lg font-medium sm:text-xl">Add Design Works</h2>
                   </div>
-                  <span className="text-xs text-[var(--text-secondary)]">
-                    Images are automatically optimized and color-matched.
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowDesignUploader((v) => !v)}
+                    className={`inline-flex items-center gap-1.5 border px-4 py-2 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase transition-colors ${
+                      showDesignUploader
+                        ? 'border-[var(--border-medium)] bg-[var(--bg-admin-subtle)] text-[var(--text-primary)]'
+                        : 'border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-primary)] hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white'
+                    }`}
+                  >
+                    {showDesignUploader ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                    <span>{showDesignUploader ? 'Hide Uploader' : 'Upload Design Works'}</span>
+                  </button>
                 </div>
 
-                {/* Step 1: Visual 3-Card Category Picker */}
-                <div className="mt-5">
-                  <label className="block font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)]">
-                    1. Choose Section on Design Page
-                  </label>
-                  <div className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                    {categoryMeta.map((cat) => {
-                      const active = designCat === cat.id;
-                      return (
-                        <button
-                          key={cat.id}
-                          type="button"
-                          onClick={() => setDesignCat(cat.id)}
-                          className={`border p-3.5 text-left transition-colors ${
-                            active
-                              ? 'border-[var(--accent-primary)] bg-[var(--accent-tint)]'
-                              : 'border-[var(--border-rule)] bg-[var(--bg-admin-subtle)] hover:border-[var(--text-primary)]'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-sm font-medium text-[var(--text-primary)]">
-                              {cat.label}
-                            </span>
-                            <span className="font-archivo text-[10px] text-[var(--text-secondary)]">
-                              {cat.count}
-                            </span>
-                          </div>
-                          <p className="mt-1 text-xs text-[var(--text-secondary)]">{cat.hint}</p>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                {showDesignUploader && (
+                  <div className="mt-5 border-t border-[var(--border-rule)] pt-5">
+                    {/* Step 1: Visual 3-Card Category Picker */}
+                    <div>
+                      <label className="block font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)]">
+                        1. Choose Section on Design Page
+                      </label>
+                      <div className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                        {categoryMeta.map((cat) => {
+                          const active = designCat === cat.id;
+                          return (
+                            <button
+                              key={cat.id}
+                              type="button"
+                              onClick={() => setDesignCat(cat.id)}
+                              className={`border p-3 text-left transition-colors ${
+                                active
+                                  ? 'border-[var(--accent-primary)] bg-[var(--accent-tint)]'
+                                  : 'border-[var(--border-rule)] bg-[var(--bg-admin-subtle)] hover:border-[var(--text-primary)]'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-sm font-medium text-[var(--text-primary)]">
+                                  {cat.label}
+                                </span>
+                                <span className="font-archivo text-[10px] text-[var(--text-secondary)]">
+                                  {cat.count}
+                                </span>
+                              </div>
+                              <p className="mt-1 text-xs text-[var(--text-secondary)]">{cat.hint}</p>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
 
-                {/* Step 2: Clickable Software Chips + Date */}
-                <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-12">
-                  <div className="lg:col-span-8">
-                    <label className="block font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)]">
-                      2. Software Used
-                    </label>
-                    <div className="mt-2">
-                      <ToolChipPicker value={designTools} onChange={setDesignTools} />
+                    {/* Step 2: Clickable Software Chips + Date */}
+                    <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
+                      <div className="lg:col-span-8">
+                        <label className="block font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)]">
+                          2. Software Used
+                        </label>
+                        <div className="mt-2">
+                          <ToolChipPicker value={designTools} onChange={setDesignTools} />
+                        </div>
+                      </div>
+                      <div className="lg:col-span-4">
+                        <label className="block font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)]">
+                          3. Project Date
+                        </label>
+                        <input
+                          type="date"
+                          aria-label="Design work date"
+                          value={designYear}
+                          onChange={(e) => setDesignYear(e.target.value)}
+                          className="mt-2 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Dropzone */}
+                    <div
+                      onDragOver={(e: DragEvent) => {
+                        e.preventDefault();
+                        setIsDraggingDesign(true);
+                      }}
+                      onDragLeave={() => setIsDraggingDesign(false)}
+                      onDrop={(e: DragEvent) => {
+                        e.preventDefault();
+                        setIsDraggingDesign(false);
+                        if (e.dataTransfer.files?.length) {
+                          void processDesignFiles(e.dataTransfer.files);
+                        }
+                      }}
+                      onClick={() => designInputRef.current?.click()}
+                      className={`mt-5 flex cursor-pointer flex-col items-center justify-center border-2 border-dashed px-6 py-7 text-center transition-colors ${
+                        isDraggingDesign
+                          ? 'border-[var(--accent-primary)] bg-[var(--accent-tint)]'
+                          : 'border-[var(--border-medium)] bg-[var(--bg-admin-subtle)] hover:border-[var(--text-primary)]'
+                      }`}
+                    >
+                      {uploading ? (
+                        <Loader2 className="h-6 w-6 animate-spin text-[var(--accent-primary)]" />
+                      ) : (
+                        <ImagePlus className="h-6 w-6 text-[var(--accent-primary)]" />
+                      )}
+                      <p className="mt-3 text-sm font-medium text-[var(--text-primary)]">
+                        {uploading
+                          ? 'Uploading & preparing your design works...'
+                          : `Drop images here to add to ${activeTargetLabel}`}
+                      </p>
+                      <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                        Or click to choose multiple images · You can rename any item below after uploading
+                      </p>
+                      <input
+                        ref={designInputRef}
+                        type="file"
+                        multiple
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          if (e.target.files?.length) {
+                            void processDesignFiles(e.target.files);
+                          }
+                        }}
+                      />
                     </div>
                   </div>
-                  <div className="lg:col-span-4">
-                    <label className="block font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)]">
-                      3. Project Date
-                    </label>
-                    <input
-                      type="date"
-                      aria-label="Design work date"
-                      value={designYear}
-                      onChange={(e) => setDesignYear(e.target.value)}
-                      className="mt-2 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
-                    />
-                  </div>
-                </div>
-
-                {/* Dropzone */}
-                <div
-                  onDragOver={(e: DragEvent) => {
-                    e.preventDefault();
-                    setIsDraggingDesign(true);
-                  }}
-                  onDragLeave={() => setIsDraggingDesign(false)}
-                  onDrop={(e: DragEvent) => {
-                    e.preventDefault();
-                    setIsDraggingDesign(false);
-                    if (e.dataTransfer.files?.length) {
-                      void processDesignFiles(e.dataTransfer.files);
-                    }
-                  }}
-                  onClick={() => designInputRef.current?.click()}
-                  className={`mt-6 flex cursor-pointer flex-col items-center justify-center border-2 border-dashed px-6 py-10 text-center transition-colors ${
-                    isDraggingDesign
-                      ? 'border-[var(--accent-primary)] bg-[var(--accent-tint)]'
-                      : 'border-[var(--border-medium)] bg-[var(--bg-admin-subtle)] hover:border-[var(--text-primary)]'
-                  }`}
-                >
-                  {uploading ? (
-                    <Loader2 className="h-6 w-6 animate-spin text-[var(--accent-primary)]" />
-                  ) : (
-                    <ImagePlus className="h-6 w-6 text-[var(--accent-primary)]" />
-                  )}
-                  <p className="mt-3 text-sm font-medium text-[var(--text-primary)]">
-                    {uploading
-                      ? 'Uploading & preparing your design works...'
-                      : `Drop images here to add to ${activeTargetLabel}`}
-                  </p>
-                  <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                    Or click to choose multiple images · You can rename any item below after uploading
-                  </p>
-                  <input
-                    ref={designInputRef}
-                    type="file"
-                    multiple
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      if (e.target.files?.length) {
-                        void processDesignFiles(e.target.files);
-                      }
-                    }}
-                  />
-                </div>
+                )}
               </div>
 
               {/* Filterable Gallery Bar */}
@@ -2403,49 +2638,6 @@ export function AdminPage() {
                     <Check className="h-4 w-4" />
                   </button>
                 </form>
-
-                {/* Safely tucked Danger Zone (moved out of top header) */}
-                <div className="border border-[var(--border-rule)] bg-[var(--bg-admin-card)]">
-                  <button
-                    type="button"
-                    onClick={() => setShowDangerZone((v) => !v)}
-                    className="flex w-full items-center justify-between px-5 py-3.5 text-left font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)] hover:text-[var(--accent-primary)]"
-                  >
-                    <span>Advanced: Reset Website Data</span>
-                    <ChevronDown
-                      className={`h-4 w-4 transition-transform duration-200 ${
-                        showDangerZone ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </button>
-                  {showDangerZone && (
-                    <div className="flex flex-col justify-between gap-4 border-t border-[var(--border-rule)] px-5 py-4 sm:flex-row sm:items-center">
-                      <p className="text-xs text-[var(--text-secondary)]">
-                        Resetting clears all custom edits and restores the original starter demo content. Only use this if you want to start over.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          requestConfirm({
-                            title: 'Reset All Studio Data?',
-                            message:
-                              'This will permanently clear all local edits, uploaded photos, albums, and design works, restoring the original default content.',
-                            confirmLabel: 'Reset Everything',
-                            requireText: 'RESET',
-                            onConfirm: () => {
-                              cms.resetAllData();
-                              showToast('Studio data reset to defaults.');
-                            },
-                          })
-                        }
-                        className="inline-flex shrink-0 items-center gap-1.5 border border-[var(--accent-primary)] px-3.5 py-2 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-primary)] hover:text-white"
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" />
-                        <span>Reset to Defaults</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
               </div>
             )}
 
@@ -2492,10 +2684,12 @@ export function AdminPage() {
                             setDragSocialIdx(null);
                             setDragOverSocialIdx(null);
                           }}
-                          className={`flex cursor-grab items-center justify-between gap-2 py-3 transition-colors active:cursor-grabbing ${
-                            isDragged ? 'opacity-45' : ''
+                          className={`flex cursor-grab items-center justify-between gap-2 py-3 transition-all duration-200 ease-out active:cursor-grabbing ${
+                            isDragged
+                              ? 'scale-[0.985] bg-[var(--accent-tint)] px-2 opacity-65 shadow-[0_8px_24px_rgba(0,0,0,0.35)] ring-1 ring-[var(--accent-primary)]/40'
+                              : ''
                           } ${isEditing ? 'bg-[var(--accent-tint)] px-2' : ''} ${
-                            isDropTarget ? 'border-t-2 border-t-[var(--accent-primary)] bg-[var(--accent-tint)]' : ''
+                            isDropTarget ? 'border-t-2 border-t-[var(--accent-primary)] bg-[var(--accent-tint)] px-2' : ''
                           }`}
                         >
                           <div className="flex min-w-0 items-center gap-2.5">
@@ -3085,7 +3279,8 @@ export function AdminPage() {
             onClick={() => setEditingAlbum(null)}
           >
             <div
-              className="max-h-[90vh] w-full max-w-lg overflow-y-auto border-[1.5px] border-[var(--text-primary)] bg-[var(--bg-admin-card)] p-6 text-[var(--text-primary)] shadow-2xl sm:p-7"
+              data-lenis-prevent
+              className="max-h-[90vh] w-full max-w-lg overflow-y-auto overscroll-contain border-[1.5px] border-[var(--text-primary)] bg-[var(--bg-admin-card)] p-6 text-[var(--text-primary)] shadow-2xl sm:p-7"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-start justify-between gap-4 border-b border-[var(--border-rule)] pb-4">
@@ -3207,7 +3402,8 @@ export function AdminPage() {
           onClick={() => setEditingPhoto(null)}
         >
           <div
-            className="max-h-[90vh] w-full max-w-lg overflow-y-auto border-[1.5px] border-[var(--text-primary)] bg-[var(--bg-admin-card)] p-6 text-[var(--text-primary)] shadow-2xl sm:p-7"
+            data-lenis-prevent
+            className="max-h-[90vh] w-full max-w-lg overflow-y-auto overscroll-contain border-[1.5px] border-[var(--text-primary)] bg-[var(--bg-admin-card)] p-6 text-[var(--text-primary)] shadow-2xl sm:p-7"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4 border-b border-[var(--border-rule)] pb-4">
@@ -3357,7 +3553,8 @@ export function AdminPage() {
           onClick={() => setEditingDesign(null)}
         >
           <div
-            className="max-h-[90vh] w-full max-w-lg overflow-y-auto border-[1.5px] border-[var(--text-primary)] bg-[var(--bg-admin-card)] p-6 text-[var(--text-primary)] shadow-2xl sm:p-7"
+            data-lenis-prevent
+            className="max-h-[90vh] w-full max-w-lg overflow-y-auto overscroll-contain border-[1.5px] border-[var(--text-primary)] bg-[var(--bg-admin-card)] p-6 text-[var(--text-primary)] shadow-2xl sm:p-7"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4 border-b border-[var(--border-rule)] pb-4">

@@ -44,6 +44,7 @@ export interface PhotoAlbum {
   description: string;
   year: string;
   coverPhotoId?: string;
+  sortOrder?: number;
 }
 
 interface PortfolioStoreData {
@@ -62,6 +63,7 @@ interface PortfolioContextValue extends PortfolioStoreData {
   updateSite: (patch: Partial<SiteSettings>) => void;
   addAlbum: (album: Omit<PhotoAlbum, 'id'>) => string;
   updateAlbum: (albumId: string, patch: Partial<Omit<PhotoAlbum, 'id' | 'division'>>) => void;
+  reorderAlbums: (division: PhotographyDivision, orderedIds: string[]) => void;
   updateAlbumPhotosCategory: (division: PhotographyDivision, albumId: string, category: string) => void;
   deleteAlbum: (albumId: string) => void;
   setAlbumCover: (albumId: string, photoId: string) => void;
@@ -251,6 +253,7 @@ function mapAlbumFromDb(row: Record<string, unknown>): PhotoAlbum {
     description: String(row.description ?? ''),
     year: String(row.year ?? '2026'),
     coverPhotoId: row.cover_photo_id ? String(row.cover_photo_id) : undefined,
+    sortOrder: typeof row.sort_order === 'number' ? row.sort_order : undefined,
   };
 }
 
@@ -407,13 +410,23 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       setIsLoading(true);
       setSyncError('');
       try {
-        const [siteRes, albumsRes, photosRes, moodboardsRes, projectsRes] = await Promise.all([
+        const [siteRes, albumsOrderedRes, photosRes, moodboardsRes, projectsRes] = await Promise.all([
           client.from('site_settings').select('*').eq('id', 'main').maybeSingle(),
-          client.from('photo_albums').select('*').order('created_at', { ascending: false }),
+          client
+            .from('photo_albums')
+            .select('*')
+            .order('sort_order', { ascending: true })
+            .order('created_at', { ascending: false }),
           client.from('photos').select('*').order('created_at', { ascending: false }),
           client.from('design_moodboards').select('*').order('created_at', { ascending: false }),
           client.from('design_projects').select('*').order('created_at', { ascending: false }),
         ]);
+
+        // Fallback if live database has not yet added the sort_order column
+        const albumsRes =
+          albumsOrderedRes.error && albumsOrderedRes.error.message.includes('sort_order')
+            ? await client.from('photo_albums').select('*').order('created_at', { ascending: false })
+            : albumsOrderedRes;
 
         if (cancelled) return;
 
@@ -444,12 +457,11 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
           site: siteRes.data
             ? mapSiteFromDb(siteRes.data as Record<string, unknown>, DEFAULT_DATA.site)
             : DEFAULT_DATA.site,
-          albums: remoteAlbums.length > 0 ? remoteAlbums : DEFAULT_DATA.albums,
-          southframePhotos: remoteSouthframe.length > 0 ? remoteSouthframe : DEFAULT_DATA.southframePhotos,
-          mininduPhotos: remoteMinindu.length > 0 ? remoteMinindu : DEFAULT_DATA.mininduPhotos,
-          designMoodboards:
-            remoteMoodboards.length > 0 ? remoteMoodboards : DEFAULT_DATA.designMoodboards,
-          designProjects: remoteProjects.length > 0 ? remoteProjects : DEFAULT_DATA.designProjects,
+          albums: remoteAlbums,
+          southframePhotos: remoteSouthframe,
+          mininduPhotos: remoteMinindu,
+          designMoodboards: remoteMoodboards,
+          designProjects: remoteProjects,
         });
       } catch (err) {
         if (!cancelled) {
@@ -537,6 +549,45 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
               if (error) reportError('Update album', error.message);
             });
         }
+      }
+    },
+    reorderAlbums: (division, orderedIds) => {
+      setData((prev) => {
+        const divisionMap = new Map(
+          prev.albums.filter((a) => a.division === division).map((a) => [a.id, a])
+        );
+        const reorderedDivision: PhotoAlbum[] = [];
+        orderedIds.forEach((id, idx) => {
+          const alb = divisionMap.get(id);
+          if (alb) {
+            reorderedDivision.push({ ...alb, sortOrder: idx });
+            divisionMap.delete(id);
+          }
+        });
+        for (const leftover of divisionMap.values()) {
+          reorderedDivision.push({ ...leftover, sortOrder: reorderedDivision.length });
+        }
+        const otherAlbums = prev.albums.filter((a) => a.division !== division);
+        return {
+          ...prev,
+          albums: [...reorderedDivision, ...otherAlbums],
+        };
+      });
+      if (supabase) {
+        const client = supabase;
+        void Promise.all(
+          orderedIds
+            .map((id, idx) => ({ id, idx }))
+            .filter(({ id }) => isUuid(id))
+            .map(({ id, idx }) =>
+              client.from('photo_albums').update({ sort_order: idx }).eq('id', id)
+            )
+        ).then((results) => {
+          const firstErr = results.find((r) => r.error)?.error;
+          if (firstErr) {
+            reportError('Reorder albums', firstErr.message);
+          }
+        });
       }
     },
     updateAlbumPhotosCategory: (division, albumId, category) => {

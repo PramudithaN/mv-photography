@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -11,8 +11,11 @@ import { MININDU_PHOTOS } from '../../data/minindu';
 import { SOUTHFRAME_PHOTOS } from '../../data/southframe';
 import { assetUrl } from '../../utils/assetPath';
 import { scrollToHomeSection } from '../../utils/scrollToSection';
-import { SelectedProjectsSection } from './SelectedProjectsSection';
 import { SmoothImage } from '../ui/SmoothImage';
+
+const SelectedProjectsSection = lazy(() =>
+  import('./SelectedProjectsSection').then((m) => ({ default: m.SelectedProjectsSection }))
+);
 
 function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
@@ -41,6 +44,9 @@ function formatDisplayPhone(raw: string): string {
   if (!trimmed) return '';
   return trimmed.replace(/^\+94\s*0(\d)/, '+94 $1');
 }
+
+// Module-level session flag so the wireframe-first loading reveal only runs once per visit
+let hasCompletedCameraIntro = false;
 
 function DesignGridOverlay({ opacity }: { opacity: number }) {
   if (opacity <= 0.01) return null;
@@ -493,8 +499,6 @@ export function UnifiedCameraHome() {
   const activeLayerRef = useRef<CameraLayerId | null>(null);
   activeLayerRef.current = activeLayer;
 
-  const [modelLoaded, setModelLoaded] = useState(false);
-  const [loadPct, setLoadPct] = useState(0);
   const [progress, setProgress] = useState(0);
   const [redBlend, setRedBlend] = useState(0);
   const [heroGridOpacity, setHeroGridOpacity] = useState(1);
@@ -661,118 +665,160 @@ export function UnifiedCameraHome() {
     }> = [];
     const seenMaterials = new Set<THREE.Material>();
 
+    const mountTimeMs = performance.now();
+    let introReadyAtMs: number | null = null;
+    const INTRO_WIRE_DRAW_MS = 600;
+    const INTRO_WIRE_HOLD_MS = 320;
+    const INTRO_SOLID_FADE_MS = 1050;
+
     const dracoLoader = new DRACOLoader();
     dracoLoader.setDecoderPath(assetUrl('draco/'));
     const loader = new GLTFLoader();
     loader.setDRACOLoader(dracoLoader);
 
-    loader.load(
-      assetUrl('models/poliphemus-mkii.glb'),
-      (gltf) => {
-        if (disposed) return;
+    const startModelLoad = () => {
+      if (disposed) return;
+      loader.load(
+        assetUrl('models/poliphemus-mkii.glb'),
+        (gltf) => {
+          if (disposed) return;
 
-        const model = gltf.scene;
-        model.scale.setScalar(1.72);
+          const model = gltf.scene;
+          model.scale.setScalar(1.72);
+          const pendingMeshes: THREE.Mesh[] = [];
 
-        model.traverse((obj) => {
-          if (obj instanceof THREE.Mesh) {
-            obj.castShadow = true;
-            obj.receiveShadow = true;
-            const isFrontGlass =
-              obj.name === 'frontGlass' || obj.parent?.name === 'frontGlass';
-            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-            const updatedMats = mats.map((m) => {
-              if (!m) return m;
-              if (
-                isFrontGlass &&
-                (m instanceof THREE.MeshStandardMaterial ||
-                  m instanceof THREE.MeshPhysicalMaterial)
-              ) {
-                const lum = m.color.r * 0.299 + m.color.g * 0.587 + m.color.b * 0.114;
-                if (lum < 0.25) {
-                  const glassMat = m.clone();
-                  glassMat.color.setHex(0x0b0d10);
-                  glassMat.roughness = 0.04;
-                  glassMat.metalness = 0.22;
-                  glassMat.envMap = lensEnvTex;
-                  glassMat.envMapIntensity = 2.6;
-                  if (glassMat instanceof THREE.MeshPhysicalMaterial) {
-                    glassMat.clearcoat = 1;
-                    glassMat.clearcoatRoughness = 0.03;
-                    glassMat.reflectivity = 1;
+          model.traverse((obj) => {
+            if (obj instanceof THREE.Mesh) {
+              obj.castShadow = true;
+              obj.receiveShadow = true;
+              const isFrontGlass =
+                obj.name === 'frontGlass' || obj.parent?.name === 'frontGlass';
+              const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+              const updatedMats = mats.map((m) => {
+                if (!m) return m;
+                if (
+                  isFrontGlass &&
+                  (m instanceof THREE.MeshStandardMaterial ||
+                    m instanceof THREE.MeshPhysicalMaterial)
+                ) {
+                  const lum = m.color.r * 0.299 + m.color.g * 0.587 + m.color.b * 0.114;
+                  if (lum < 0.25) {
+                    const glassMat = m.clone();
+                    glassMat.color.setHex(0x0b0d10);
+                    glassMat.roughness = 0.04;
+                    glassMat.metalness = 0.22;
+                    glassMat.envMap = lensEnvTex;
+                    glassMat.envMapIntensity = 2.6;
+                    if (glassMat instanceof THREE.MeshPhysicalMaterial) {
+                      glassMat.clearcoat = 1;
+                      glassMat.clearcoatRoughness = 0.03;
+                      glassMat.reflectivity = 1;
+                    }
+                    glassMat.needsUpdate = true;
+                    return glassMat;
                   }
-                  glassMat.needsUpdate = true;
-                  return glassMat;
                 }
-              }
-              return m;
-            });
-            obj.material = Array.isArray(obj.material) ? updatedMats : updatedMats[0];
+                return m;
+              });
+              obj.material = Array.isArray(obj.material) ? updatedMats : updatedMats[0];
 
-            updatedMats.forEach((m) => {
-              if (m && !seenMaterials.has(m)) {
-                seenMaterials.add(m);
-                trackedMaterials.push({
-                  mat: m,
-                  origOpacity: m.opacity,
-                  origTransparent: m.transparent,
-                  origDepthWrite: m.depthWrite,
-                  origVisible: m.visible,
-                });
-              }
-            });
-            const edges = new THREE.EdgesGeometry(obj.geometry, 28);
-            const lines = new THREE.LineSegments(edges, edgeMat);
-            lines.renderOrder = 1;
-            obj.add(lines);
+              updatedMats.forEach((m) => {
+                if (m && !seenMaterials.has(m)) {
+                  seenMaterials.add(m);
+                  trackedMaterials.push({
+                    mat: m,
+                    origOpacity: m.opacity,
+                    origTransparent: m.transparent,
+                    origDepthWrite: m.depthWrite,
+                    origVisible: m.visible,
+                  });
+                }
+              });
 
-            const fullWire = new THREE.WireframeGeometry(obj.geometry);
-            const maxCount = fullWire.attributes.position?.count ?? 0;
-            fullWire.setDrawRange(0, 0);
-            wireGeometries.push({ geo: fullWire, maxCount });
-            const wireLines = new THREE.LineSegments(fullWire, wireframeMat);
-            wireLines.renderOrder = 2;
-            obj.add(wireLines);
-          }
-        });
+              const fullWire = new THREE.WireframeGeometry(obj.geometry);
+              const maxCount = fullWire.attributes.position?.count ?? 0;
+              fullWire.setDrawRange(0, 0);
+              wireGeometries.push({ geo: fullWire, maxCount });
+              const wireLines = new THREE.LineSegments(fullWire, wireframeMat);
+              wireLines.renderOrder = 2;
+              obj.add(wireLines);
 
-        const byName = (name: string) => model.getObjectByName(name);
-        const bodyNames = ['chassis', 'leftModule', 'rightModule', 'frontGrip', 'topControls', 'evfModule'] as const;
-        const lensNames = ['throatCollar', 'rearLensRing', 'apertureBarrel', 'focusBarrel', 'frontGlass'] as const;
+              pendingMeshes.push(obj);
+            }
+          });
 
-        bodyNames.forEach((name) => {
-          const obj = byName(name);
-          if (obj) {
-            parts[name] = obj;
-            originPos[name] = obj.position.clone();
-            partBoost[name] = 0;
-            bodyGroup.add(obj);
-          }
-        });
-        lensNames.forEach((name) => {
-          const obj = byName(name);
-          if (obj) {
-            parts[name] = obj;
-            originPos[name] = obj.position.clone();
-            partBoost[name] = 0;
-            lensGroup.add(obj);
-          }
-        });
+          const byName = (name: string) => model.getObjectByName(name);
+          const bodyNames = ['chassis', 'leftModule', 'rightModule', 'frontGrip', 'topControls', 'evfModule'] as const;
+          const lensNames = ['throatCollar', 'rearLensRing', 'apertureBarrel', 'focusBarrel', 'frontGlass'] as const;
 
-        setLoadPct(100);
-        setModelLoaded(true);
-      },
-      (progressEvent) => {
-        if (disposed) return;
-        if (progressEvent.total > 0) {
-          const pct = Math.min(99, Math.round((progressEvent.loaded / progressEvent.total) * 100));
-          setLoadPct(pct);
+          bodyNames.forEach((name) => {
+            const obj = byName(name);
+            if (obj) {
+              parts[name] = obj;
+              originPos[name] = obj.position.clone();
+              partBoost[name] = 0;
+              bodyGroup.add(obj);
+            }
+          });
+          lensNames.forEach((name) => {
+            const obj = byName(name);
+            if (obj) {
+              parts[name] = obj;
+              originPos[name] = obj.position.clone();
+              partBoost[name] = 0;
+              lensGroup.add(obj);
+            }
+          });
+
+          // Pre-compile original opaque & glass materials first, then batch EdgesGeometry
+          renderer.compile(scene, camera);
+
+          let meshCursor = 0;
+          const processEdgeBatch = () => {
+            if (disposed) return;
+            const batchEnd = Math.min(pendingMeshes.length, meshCursor + 4);
+            for (; meshCursor < batchEnd; meshCursor++) {
+              const meshObj = pendingMeshes[meshCursor];
+              const edges = new THREE.EdgesGeometry(meshObj.geometry, 28);
+              const lines = new THREE.LineSegments(edges, edgeMat);
+              lines.renderOrder = 1;
+              meshObj.add(lines);
+            }
+            if (meshCursor < pendingMeshes.length) {
+              requestAnimationFrame(processEdgeBatch);
+            } else {
+              introReadyAtMs = hasCompletedCameraIntro
+                ? performance.now()
+                : Math.max(performance.now(), mountTimeMs + 320);
+            }
+          };
+          requestAnimationFrame(processEdgeBatch);
+        },
+        undefined,
+        (err) => {
+          console.error('Failed to load poliphemus-mkii.glb:', err);
         }
-      },
-      (err) => {
-        console.error('Failed to load poliphemus-mkii.glb:', err);
+      );
+    };
+
+    // Defer GLB mesh download on first paint; load immediately on subsequent visits
+    let idleHandle = 0;
+    let delayTimer = 0;
+    const rafLoad = requestAnimationFrame(() => {
+      if (disposed) return;
+      if (hasCompletedCameraIntro) {
+        startModelLoad();
+        return;
       }
-    );
+      const win = window as Window & {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      };
+      if (typeof win.requestIdleCallback === 'function') {
+        idleHandle = win.requestIdleCallback(() => startModelLoad(), { timeout: 220 });
+      } else {
+        delayTimer = window.setTimeout(startModelLoad, 60);
+      }
+    });
 
     let lastResizeW = window.innerWidth;
     const handleResize = (force = false) => {
@@ -1258,10 +1304,38 @@ export function UnifiedCameraHome() {
         );
       });
 
-      // Solid <-> Crisp White Wireframe morph + Light Mode silhouette edge contrast
       const isDarkMode = themeRef.current === 'dark';
-      const wireEase = smoothstep(cur.wireAmount);
-      const drawProgress = smoothstep(clamp01(cur.wireAmount * 1.15));
+
+      // One-time wireframe-first intro on initial load -> smooth crossfade into full textured camera
+      const skipIntro = prefersReduced || hasCompletedCameraIntro;
+      const introElapsed = introReadyAtMs === null ? 0 : Math.max(0, timeMs - introReadyAtMs);
+      const introWireDraw =
+        introReadyAtMs === null
+          ? 0
+          : skipIntro
+            ? 1
+            : smoothstep(clamp01(introElapsed / INTRO_WIRE_DRAW_MS));
+      const introSolidBlend =
+        introReadyAtMs === null
+          ? 0
+          : skipIntro
+            ? 1
+            : smoothstep(
+                clamp01((introElapsed - INTRO_WIRE_DRAW_MS - INTRO_WIRE_HOLD_MS) / INTRO_SOLID_FADE_MS)
+              );
+      if (introReadyAtMs !== null && introSolidBlend >= 0.999) {
+        hasCompletedCameraIntro = true;
+      }
+      const effectiveWire = Math.max(cur.wireAmount, (1 - introSolidBlend) * introWireDraw);
+      const effectiveSolid = cur.solidAlpha * introSolidBlend;
+
+      const wireEase = smoothstep(effectiveWire);
+      const drawProgress =
+        introReadyAtMs === null
+          ? 0
+          : introSolidBlend < 1
+            ? Math.max(introWireDraw, smoothstep(clamp01(cur.wireAmount * 1.15)))
+            : smoothstep(clamp01(cur.wireAmount * 1.15));
       const onDarkCanvas = clamp01(cur.redBlend * 1.6);
       const wireTargetEdge = isDarkMode ? darkWireEdgeColor : lightThemeEdgeColor;
       edgeMat.color.copy(solidBodyEdgeColor).lerp(wireTargetEdge, clamp01(wireEase + onDarkCanvas));
@@ -1276,7 +1350,7 @@ export function UnifiedCameraHome() {
         wg.geo.setDrawRange(0, Math.floor((wg.maxCount / 2) * drawProgress) * 2);
       }
 
-      const solidVis = clamp01(cur.solidAlpha);
+      const solidVis = clamp01(effectiveSolid);
       for (let i = 0; i < trackedMaterials.length; i++) {
         const entry = trackedMaterials[i];
         if (solidVis >= 0.99) {
@@ -1315,6 +1389,12 @@ export function UnifiedCameraHome() {
 
     return () => {
       disposed = true;
+      cancelAnimationFrame(rafLoad);
+      if (idleHandle) {
+        const win = window as Window & { cancelIdleCallback?: (id: number) => void };
+        win.cancelIdleCallback?.(idleHandle);
+      }
+      if (delayTimer) window.clearTimeout(delayTimer);
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('pointermove', onPointerMove);
@@ -1593,38 +1673,6 @@ export function UnifiedCameraHome() {
         />
         <DesignGridOverlay opacity={redBlend} />
 
-        {/* 3D Camera Autofocus Loader */}
-        <div
-          className={`pointer-events-none fixed inset-0 z-20 flex items-center justify-center transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] md:justify-end md:pr-[16vw] ${
-            modelLoaded ? 'scale-105 opacity-0' : 'scale-100 opacity-100'
-          }`}
-          style={{ paddingTop: 'min(22vh, 180px)' }}
-        >
-          <div className="relative flex h-44 w-56 flex-col items-center justify-center sm:h-52 sm:w-64 md:-mt-[22vh]">
-            <span className="absolute left-0 top-0 h-4 w-4 border-l-[1.5px] border-t-[1.5px] border-[var(--text-primary)]" />
-            <span className="absolute right-0 top-0 h-4 w-4 border-r-[1.5px] border-t-[1.5px] border-[var(--text-primary)]" />
-            <span className="absolute bottom-0 left-0 h-4 w-4 border-b-[1.5px] border-l-[1.5px] border-[var(--text-primary)]" />
-            <span className="absolute bottom-0 right-0 h-4 w-4 border-b-[1.5px] border-r-[1.5px] border-[var(--text-primary)]" />
-
-            <div className="relative flex h-12 w-12 items-center justify-center">
-              <span className="h-full w-full border border-[var(--border-medium)]" />
-              <span className="absolute h-2 w-2 animate-pulse bg-[var(--accent-primary)]" />
-            </div>
-
-            <div className="mt-5 h-[2px] w-32 bg-[var(--border-rule)]">
-              <div
-                className="h-full bg-[var(--accent-primary)] transition-all duration-150"
-                style={{ width: `${loadPct}%` }}
-              />
-            </div>
-
-            <div className="mt-2.5 flex w-32 items-center justify-between font-archivo text-[10px] font-medium tracking-[0.14em] uppercase text-[var(--text-secondary)]">
-              <span>AF · Optics</span>
-              <span className="text-[var(--text-primary)]">{String(loadPct).padStart(2, '0')}%</span>
-            </div>
-          </div>
-        </div>
-
         {/* Minimal persistent scroll progress needle */}
         <div className="absolute inset-x-0 bottom-0 z-20 h-[3px] bg-[var(--border-subtle)]">
           <div
@@ -1669,21 +1717,21 @@ export function UnifiedCameraHome() {
                 className="hero-rise flex w-fit flex-wrap items-center gap-x-2 gap-y-1.5 font-archivo text-[11px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)] sm:gap-x-3 sm:gap-y-2"
                 style={{ animationDelay: '60ms' }}
               >
-                {portraitSrc && (
-                  <button
-                    type="button"
-                    onClick={() => scrollToHomeSection('about-intro', 'smooth')}
-                    aria-label={`About ${site.name}`}
-                    className="h-7 w-7 shrink-0 overflow-hidden border border-[var(--border-medium)] bg-[var(--bg-card)] transition-colors hover:border-[var(--accent-primary)] sm:h-8 sm:w-8"
-                    data-cursor="ABOUT"
-                  >
+                <button
+                  type="button"
+                  onClick={() => scrollToHomeSection('about-intro', 'smooth')}
+                  aria-label={`About ${site.name}`}
+                  className="h-7 w-7 shrink-0 overflow-hidden border border-[var(--border-medium)] bg-[var(--bg-card)] transition-colors hover:border-[var(--accent-primary)] sm:h-8 sm:w-8"
+                  data-cursor="ABOUT"
+                >
+                  {portraitSrc && (
                     <img
                       src={portraitSrc}
                       alt={site.name}
                       className="h-full w-full object-cover object-top"
                     />
-                  </button>
-                )}
+                  )}
+                </button>
                 <span className="whitespace-nowrap border border-[var(--border-rule)] bg-[var(--bg-card)] px-2 py-1 text-[9px] tracking-[0.08em] text-[var(--text-primary)] sm:px-2.5 sm:text-[10px] sm:tracking-[0.12em]">
                   01 · Visual Designer &amp; Photographer
                 </span>
@@ -1776,7 +1824,9 @@ export function UnifiedCameraHome() {
 
         {/* ACT 02: SELECTED WORK & THREE DIVISIONS (Prove the Craft First) */}
         <div ref={projectsWrapRef} className="relative z-10">
-          <SelectedProjectsSection />
+          <Suspense fallback={<div className="min-h-[600px]" />}>
+            <SelectedProjectsSection />
+          </Suspense>
         </div>
 
         {/* ACT 03: CRAFT, TOOLS & OPTICAL ANATOMY (Crimson Wireframe + Exploded 3D Camera) */}

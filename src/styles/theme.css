@@ -6,6 +6,7 @@
 
 :root,
 :root[data-theme='dark'] {
+  color-scheme: dark;
   /* 70% Dark Charcoal / 20% Light / 10% Red Palette */
   --bg-primary: #0d0d0b;
   --bg-elevated: #141412;
@@ -71,6 +72,7 @@
 }
 
 :root[data-theme='light'] {
+  color-scheme: light;
   --bg-primary: #efeeeb;
   --bg-elevated: #e7e5e0;
   --bg-section-alt: rgba(231, 229, 224, 0.68);

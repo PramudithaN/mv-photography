@@ -1,13 +1,16 @@
-import { useEffect, useRef, useState, type ImgHTMLAttributes } from 'react';
+import { useEffect, useRef, useState, type ImgHTMLAttributes, type SyntheticEvent } from 'react';
 
 interface SmoothImageProps extends ImgHTMLAttributes<HTMLImageElement> {
   wrapperClassName?: string;
   shimmerClassName?: string;
+  priority?: boolean;
+  /** Applied only while `!loaded` so unloaded landscape tiles still have shimmer height without leaving bars after load. */
+  loadingMinHeightClass?: string;
 }
 
 /**
- * Renders an image with a subtle editorial pulse placeholder and a smooth
- * opacity fade-in once decoded, preventing jarring pop-in or glitchy grid loads.
+ * Renders an image with an editorial pulse placeholder, off-thread decode(),
+ * and a smooth opacity fade-in once ready, preventing pop-in or scroll jank.
  * Cached images (`img.complete`) appear immediately with zero flicker.
  */
 export function SmoothImage({
@@ -15,9 +18,11 @@ export function SmoothImage({
   alt = '',
   className = '',
   wrapperClassName = 'relative h-full w-full overflow-hidden',
-  shimmerClassName = 'bg-[#181816]',
-  loading = 'lazy',
+  shimmerClassName = 'bg-[#161614]',
+  priority = false,
+  loading = priority ? 'eager' : 'lazy',
   decoding = 'async',
+  fetchPriority,
   onLoad,
   onError,
   ...rest
@@ -34,6 +39,19 @@ export function SmoothImage({
     }
   }, [src]);
 
+  const handleImageLoad = (e: SyntheticEvent<HTMLImageElement>) => {
+    const img = e.currentTarget;
+    if (typeof img.decode === 'function') {
+      img
+        .decode()
+        .catch(() => undefined)
+        .finally(() => setLoaded(true));
+    } else {
+      setLoaded(true);
+    }
+    onLoad?.(e);
+  };
+
   return (
     <div className={wrapperClassName}>
       {!loaded && (
@@ -48,10 +66,8 @@ export function SmoothImage({
         alt={alt}
         loading={loading}
         decoding={decoding}
-        onLoad={(e) => {
-          setLoaded(true);
-          onLoad?.(e);
-        }}
+        fetchPriority={fetchPriority ?? (priority ? 'high' : 'auto')}
+        onLoad={handleImageLoad}
         onError={(e) => {
           setLoaded(true);
           onError?.(e);

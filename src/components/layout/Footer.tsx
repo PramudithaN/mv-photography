@@ -57,14 +57,14 @@ export function Footer() {
           </div>
 
           <div className="flex flex-col items-start gap-4 lg:items-end">
-            <div className="flex w-full flex-wrap items-center justify-between gap-3 lg:w-auto lg:flex-col lg:items-end lg:gap-4">
+            <div className="flex w-full flex-nowrap items-center justify-between gap-2 lg:w-auto lg:flex-col lg:items-end lg:gap-4">
               {/* Reserved optical dock where the 3D camera lands at the bottom of the page */}
               <div
                 id="footer-camera-anchor"
                 aria-hidden="true"
-                className="pointer-events-none order-2 h-14 w-20 shrink-0 lg:order-1 lg:h-28 lg:w-48"
+                className="pointer-events-none order-2 h-12 w-16 shrink-0 sm:h-14 sm:w-20 lg:order-1 lg:h-28 lg:w-48"
               />
-              <div className="order-1 flex flex-wrap items-center gap-3 lg:order-2">
+              <div className="order-1 flex flex-nowrap items-center gap-1.5 sm:gap-2.5 lg:order-2">
                 {site.socials.map((social, idx) => (
                   <a
                     key={`${social.id}-${social.handle || idx}`}
@@ -73,9 +73,9 @@ export function Footer() {
                     rel="noreferrer noopener"
                     aria-label={`${social.label} (${social.handle})`}
                     title={`${social.label}: ${social.handle}`}
-                    className="inline-flex h-9 w-9 items-center justify-center border border-white/15 text-white/85 transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
+                    className="inline-flex h-8 w-8 items-center justify-center border border-white/15 text-white/85 transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] sm:h-9 sm:w-9"
                   >
-                    <SocialIcon id={social.id} className="h-4 w-4" />
+                    <SocialIcon id={social.id} className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                   </a>
                 ))}
               </div>

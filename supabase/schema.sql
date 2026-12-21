@@ -33,6 +33,7 @@ create table if not exists public.photo_albums (
   description text default '',
   year text default '2026',
   cover_photo_id uuid,
+  sort_order integer not null default 0,
   created_at timestamptz not null default now()
 );
 

@@ -37,6 +37,8 @@ export interface OptimizedImageResult {
 export async function extractExifMetadata(file: File): Promise<Partial<ExifMetadata>> {
   try {
     const raw = (await exifr.parse(file, {
+      gps: true,
+      iptc: true,
       pick: [
         'Make',
         'Model',
@@ -46,6 +48,12 @@ export async function extractExifMetadata(file: File): Promise<Partial<ExifMetad
         'ExposureTime',
         'ISO',
         'DateTimeOriginal',
+        'GPSLatitude',
+        'GPSLatitudeRef',
+        'GPSLongitude',
+        'GPSLongitudeRef',
+        'City',
+        'Country',
       ],
     })) as Record<string, unknown> | undefined;
 
@@ -88,6 +96,22 @@ export async function extractExifMetadata(file: File): Promise<Partial<ExifMetad
       year = String(dateRaw.getFullYear());
     }
 
+    const city = typeof raw.City === 'string' ? raw.City.trim() : '';
+    const country = typeof raw.Country === 'string' ? raw.Country.trim() : '';
+    let location: string | undefined;
+    if (city || country) {
+      location = [city, country].filter(Boolean).join(', ');
+    } else if (
+      typeof raw.latitude === 'number' &&
+      typeof raw.longitude === 'number' &&
+      Number.isFinite(raw.latitude) &&
+      Number.isFinite(raw.longitude)
+    ) {
+      const latDir = raw.latitude >= 0 ? 'N' : 'S';
+      const lonDir = raw.longitude >= 0 ? 'E' : 'W';
+      location = `${Math.abs(raw.latitude).toFixed(4)}° ${latDir}, ${Math.abs(raw.longitude).toFixed(4)}° ${lonDir}`;
+    }
+
     return {
       ...(camera ? { camera } : {}),
       ...(lens ? { lens } : {}),
@@ -95,6 +119,7 @@ export async function extractExifMetadata(file: File): Promise<Partial<ExifMetad
       ...(aperture ? { aperture } : {}),
       ...(shutter ? { shutter } : {}),
       ...(iso ? { iso } : {}),
+      ...(location ? { location } : {}),
       ...(year ? { year } : {}),
     };
   } catch {

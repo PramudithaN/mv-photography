@@ -9,6 +9,7 @@ import {
   Camera,
   Aperture,
   MapPin,
+  Calendar,
   Loader2,
 } from 'lucide-react';
 import type { PhotoItem } from '../../types/portfolio';
@@ -223,148 +224,142 @@ export function ExifLightbox({
       </div>
 
       {/* Bottom EXIF Telemetry Strip */}
-      <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)]/95 px-4 py-3 sm:px-8 sm:py-4">
-        <div className="mx-auto flex max-w-[1440px] flex-col justify-between gap-3 lg:flex-row lg:items-center lg:gap-4">
-          <div className="flex items-start justify-between gap-3 lg:max-w-xl">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                <h3 className="font-display text-base font-medium text-[var(--text-primary)] sm:text-lg">
-                  {current.title}
-                </h3>
-                <span className="font-mono text-[10px] tracking-[0.16em] uppercase text-[var(--accent-primary)]">
-                  {current.clientOrSeries}
-                </span>
-              </div>
-              <p className="mt-1 hidden text-xs leading-relaxed text-[var(--text-secondary)] sm:block">
-                {current.description}
-              </p>
-            </div>
-          </div>
+      {(() => {
+        const cameraText = current.exif.camera?.trim() || '';
+        const lensText = current.exif.lens?.trim() || '';
+        const exposureParts = [
+          current.exif.focalLength?.trim(),
+          current.exif.aperture?.trim(),
+          current.exif.shutter?.trim(),
+          current.exif.iso?.trim(),
+        ].filter(Boolean) as string[];
+        const locationText = current.exif.location?.trim() || '';
+        const yearText = current.exif.year?.trim() || '';
+        const locationDisplay =
+          locationText && yearText
+            ? `${locationText} (${yearText})`
+            : locationText || yearText;
+        const hasAnyExif = Boolean(
+          cameraText || lensText || exposureParts.length > 0 || locationDisplay
+        );
 
-          {/* Mobile Compact Controls + EXIF Drawer Toggle */}
-          {(() => {
-            const cameraText = current.exif.camera?.trim() || '';
-            const lensText = current.exif.lens?.trim() || '';
-            const exposureParts = [
-              current.exif.focalLength?.trim(),
-              current.exif.aperture?.trim(),
-              current.exif.shutter?.trim(),
-              current.exif.iso?.trim(),
-            ].filter(Boolean) as string[];
-            const locationText = current.exif.location?.trim() || '';
-            const yearText = current.exif.year?.trim() || '';
-            const locationDisplay =
-              locationText && yearText
-                ? `${locationText} (${yearText})`
-                : locationText || yearText;
-            const hasAnyExif = Boolean(
-              cameraText || lensText || exposureParts.length > 0 || locationDisplay
-            );
+        return (
+          <div
+            className={`border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)]/95 px-4 py-3 sm:px-8 sm:py-4 ${
+              hasAnyExif ? '' : 'lg:hidden'
+            }`}
+          >
+            <div className="mx-auto flex max-w-[1440px] flex-col justify-between gap-3 lg:flex-row lg:items-center lg:justify-center lg:gap-4">
+              {/* Mobile Compact Controls + EXIF Drawer Toggle */}
+              <div className="flex items-center justify-between gap-2 lg:hidden">
+                <div className="flex items-center gap-1.5 sm:hidden">
+                  <button
+                    type="button"
+                    onClick={goPrev}
+                    aria-label="Previous photograph"
+                    className="flex h-11 w-11 items-center justify-center border border-[var(--border-medium)] bg-[var(--bg-card)] text-[var(--text-primary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
+                  >
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+                  <span className="px-1.5 font-mono text-[10px] tracking-[0.16em] text-[var(--text-secondary)]">
+                    {String(currentIndex + 1).padStart(2, '0')} / {String(photos.length).padStart(2, '0')}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={goNext}
+                    aria-label="Next photograph"
+                    className="flex h-11 w-11 items-center justify-center border border-[var(--border-medium)] bg-[var(--bg-card)] text-[var(--text-primary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
+                  >
+                    <ChevronRight className="h-5 w-5" />
+                  </button>
+                </div>
 
-            return (
-              <>
-                <div className="flex items-center justify-between gap-2 lg:hidden">
-                  <div className="flex items-center gap-1.5 sm:hidden">
-                    <button
-                      type="button"
-                      onClick={goPrev}
-                      aria-label="Previous photograph"
-                      className="flex h-11 w-11 items-center justify-center border border-[var(--border-medium)] bg-[var(--bg-card)] text-[var(--text-primary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
-                    >
-                      <ChevronLeft className="h-5 w-5" />
-                    </button>
-                    <span className="px-1.5 font-mono text-[10px] tracking-[0.16em] text-[var(--text-secondary)]">
-                      {String(currentIndex + 1).padStart(2, '0')} / {String(photos.length).padStart(2, '0')}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={goNext}
-                      aria-label="Next photograph"
-                      className="flex h-11 w-11 items-center justify-center border border-[var(--border-medium)] bg-[var(--bg-card)] text-[var(--text-primary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
-                    >
-                      <ChevronRight className="h-5 w-5" />
-                    </button>
+                {exposureParts.length > 0 && (
+                  <div className="hidden font-mono text-[10px] text-[var(--text-secondary)] sm:block">
+                    {exposureParts.join(' · ')}
                   </div>
+                )}
 
-                  {exposureParts.length > 0 && (
-                    <div className="hidden font-mono text-[10px] text-[var(--text-secondary)] sm:block">
-                      {exposureParts.join(' · ')}
+                {hasAnyExif && (
+                  <button
+                    type="button"
+                    onClick={() => setExifExpanded((v) => !v)}
+                    aria-expanded={exifExpanded}
+                    className="inline-flex min-h-[44px] items-center gap-1.5 border border-[var(--border-medium)] bg-[var(--bg-card)] px-3 py-2 font-mono text-[10px] tracking-[0.16em] uppercase text-[var(--text-primary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
+                  >
+                    <span>{exifExpanded ? 'Hide EXIF' : 'EXIF Info'}</span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform ${exifExpanded ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+                )}
+              </div>
+
+              {/* Technical EXIF Bar */}
+              {hasAnyExif && (
+                <div
+                  className={`${
+                    exifExpanded ? 'grid' : 'hidden'
+                  } grid-cols-2 gap-x-8 gap-y-2.5 border-t border-[var(--border-subtle)] pt-3 font-mono text-[10px] sm:grid-cols-4 lg:flex lg:flex-wrap lg:items-center lg:justify-center lg:gap-x-10 lg:border-t-0 lg:pt-0`}
+                >
+                  {cameraText && (
+                    <div>
+                      <div className="flex items-center gap-1 text-[9px] uppercase tracking-[0.18em] text-[var(--text-muted)]">
+                        <Camera className="h-3 w-3 text-[var(--accent-bright)]" /> Body
+                      </div>
+                      <div className="mt-0.5 text-[var(--text-primary)]">{cameraText}</div>
                     </div>
                   )}
 
-                  {hasAnyExif && (
-                    <button
-                      type="button"
-                      onClick={() => setExifExpanded((v) => !v)}
-                      aria-expanded={exifExpanded}
-                      className="inline-flex min-h-[44px] items-center gap-1.5 border border-[var(--border-medium)] bg-[var(--bg-card)] px-3 py-2 font-mono text-[10px] tracking-[0.16em] uppercase text-[var(--text-primary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
-                    >
-                      <span>{exifExpanded ? 'Hide EXIF' : 'EXIF Info'}</span>
-                      <ChevronDown
-                        className={`h-3.5 w-3.5 transition-transform ${exifExpanded ? 'rotate-180' : ''}`}
-                      />
-                    </button>
+                  {exposureParts.length > 0 && (
+                    <div>
+                      <div className="flex items-center gap-1 text-[9px] uppercase tracking-[0.18em] text-[var(--text-muted)]">
+                        <Aperture className="h-3 w-3 text-[var(--accent-bright)]" /> Exposure
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[var(--text-primary)]">
+                        {exposureParts.map((part, idx) => (
+                          <span key={`${part}-${idx}`} className="inline-flex items-center gap-x-1.5">
+                            {idx > 0 && <span className="text-[var(--text-muted)]">·</span>}
+                            <span className="whitespace-nowrap">{part}</span>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {lensText && (
+                    <div>
+                      <div className="text-[9px] uppercase tracking-[0.18em] text-[var(--text-muted)]">
+                        Lens / Profile
+                      </div>
+                      <div className="mt-0.5 text-[var(--text-primary)] lg:truncate" title={lensText}>
+                        {lensText}
+                      </div>
+                    </div>
+                  )}
+
+                  {locationDisplay && (
+                    <div>
+                      <div className="flex items-center gap-1 text-[9px] uppercase tracking-[0.18em] text-[var(--text-muted)]">
+                        {locationText ? (
+                          <>
+                            <MapPin className="h-3 w-3 text-[var(--accent-bright)]" /> Location
+                          </>
+                        ) : (
+                          <>
+                            <Calendar className="h-3 w-3 text-[var(--accent-bright)]" /> Year
+                          </>
+                        )}
+                      </div>
+                      <div className="mt-0.5 text-[var(--text-primary)]">{locationDisplay}</div>
+                    </div>
                   )}
                 </div>
-
-                {/* Technical EXIF Bar */}
-                {hasAnyExif && (
-                  <div
-                    className={`${
-                      exifExpanded ? 'grid' : 'hidden'
-                    } grid-cols-2 gap-x-5 gap-y-2.5 border-t border-[var(--border-subtle)] pt-3 font-mono text-[10px] sm:grid-cols-4 lg:grid lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0`}
-                  >
-                    {cameraText && (
-                      <div>
-                        <div className="flex items-center gap-1 text-[9px] uppercase tracking-[0.18em] text-[var(--text-muted)]">
-                          <Camera className="h-3 w-3 text-[var(--accent-bright)]" /> Body
-                        </div>
-                        <div className="mt-0.5 text-[var(--text-primary)]">{cameraText}</div>
-                      </div>
-                    )}
-
-                    {exposureParts.length > 0 && (
-                      <div>
-                        <div className="flex items-center gap-1 text-[9px] uppercase tracking-[0.18em] text-[var(--text-muted)]">
-                          <Aperture className="h-3 w-3 text-[var(--accent-bright)]" /> Exposure
-                        </div>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[var(--text-primary)]">
-                          {exposureParts.map((part, idx) => (
-                            <span key={`${part}-${idx}`} className="inline-flex items-center gap-x-1.5">
-                              {idx > 0 && <span className="text-[var(--text-muted)]">·</span>}
-                              <span className="whitespace-nowrap">{part}</span>
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {lensText && (
-                      <div>
-                        <div className="text-[9px] uppercase tracking-[0.18em] text-[var(--text-muted)]">
-                          Lens / Profile
-                        </div>
-                        <div className="mt-0.5 text-[var(--text-primary)] lg:truncate" title={lensText}>
-                          {lensText}
-                        </div>
-                      </div>
-                    )}
-
-                    {locationDisplay && (
-                      <div>
-                        <div className="flex items-center gap-1 text-[9px] uppercase tracking-[0.18em] text-[var(--text-muted)]">
-                          <MapPin className="h-3 w-3 text-[var(--accent-bright)]" /> Location
-                        </div>
-                        <div className="mt-0.5 text-[var(--text-primary)]">{locationDisplay}</div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </>
-            );
-          })()}
-        </div>
-      </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

@@ -4,6 +4,8 @@ import { animate, stagger } from 'animejs';
 import { ArrowLeft, ArrowUpRight, FolderOpen, Grid3X3, Maximize2 } from 'lucide-react';
 import type { PhotoItem, PhotographyDivision } from '../../types/portfolio';
 import { usePortfolio } from '../../context/PortfolioContext';
+import { useTheme } from '../../context/ThemeContext';
+import { assetUrl } from '../../utils/assetPath';
 import { SmoothImage } from '../ui/SmoothImage';
 import { ExifLightbox } from './ExifLightbox';
 
@@ -21,6 +23,8 @@ interface PhotoGalleryViewProps {
   };
 }
 
+const GRID_BATCH_SIZE = 24;
+
 export function PhotoGalleryView({
   division,
   name,
@@ -31,11 +35,14 @@ export function PhotoGalleryView({
   siblingLink,
 }: PhotoGalleryViewProps) {
   const { albums, isLoading } = usePortfolio();
+  const { theme } = useTheme();
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedAlbumId, setSelectedAlbumId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'grid' | 'albums'>('grid');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [visibleCount, setVisibleCount] = useState(GRID_BATCH_SIZE);
   const gridRef = useRef<HTMLDivElement | null>(null);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   const divisionAlbums = useMemo(
     () => albums.filter((a) => a.division === division),
@@ -107,7 +114,26 @@ export function PhotoGalleryView({
 
   useEffect(() => {
     setLightboxIndex(null);
-  }, [selectedCategory, selectedAlbumId, viewMode]);
+    setVisibleCount(GRID_BATCH_SIZE);
+  }, [selectedCategory, selectedAlbumId, division, viewMode]);
+
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (!sentinel || viewMode !== 'grid') return;
+    if (visibleCount >= filtered.length) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisibleCount((prev) => Math.min(filtered.length, prev + GRID_BATCH_SIZE));
+        }
+      },
+      { rootMargin: '900px 0px' }
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [viewMode, visibleCount, filtered.length]);
 
   useEffect(() => {
     const el = gridRef.current;
@@ -172,16 +198,19 @@ export function PhotoGalleryView({
         {/* Header: Centered for Southframe, Today Minimalist Swiss layout for Minindu */}
         {isSouthframe ? (
           <div className="mt-10 flex flex-col items-center text-center">
-            <div className="relative mb-6 inline-block sm:mb-3">
-              <h1
-                className="text-5xl font-bold leading-[0.94] tracking-[-0.03em] text-[var(--text-primary)] sm:text-7xl"
-                style={{ fontFamily: 'var(--font-editorial-bold)' }}
-              >
-                Southframes
-                <span className="block">Studio</span>
-              </h1>
+            <div className="relative mb-6 inline-block sm:mb-4">
+              <h1 className="sr-only">Southframes Studio</h1>
+              <img
+                src={assetUrl(
+                  theme === 'dark'
+                    ? 'images/southframe/southframes-logo-white.avif'
+                    : 'images/southframe/southframes-logo.avif',
+                )}
+                alt="Southframes by Minindu"
+                className="h-14 w-auto max-w-[85vw] object-contain sm:h-20"
+              />
               <span
-                className="absolute -bottom-6 -right-4 rotate-[-8deg] px-3 py-1 font-mono text-[10px] font-semibold tracking-[0.18em] uppercase text-white shadow-md sm:-bottom-4 sm:-right-8"
+                className="absolute -bottom-5 -right-2 rotate-[-8deg] px-3 py-1 font-mono text-[10px] font-semibold tracking-[0.18em] uppercase text-white shadow-md sm:-bottom-4 sm:-right-6"
                 style={{ backgroundColor: 'var(--accent-primary)' }}
               >
                 COMMERCIAL
@@ -221,21 +250,16 @@ export function PhotoGalleryView({
           <div className="mx-auto mt-12 max-w-[920px]">
             <div className="flex items-start justify-between gap-6">
               <div>
-                <div className="mb-4 inline-flex flex-col text-[var(--text-primary)]">
-                  <span className="font-serif text-lg tracking-[0.06em] uppercase sm:text-xl">
-                    Minindu Vithanage
-                  </span>
-                  <span className="font-serif text-[9px] tracking-[0.46em] uppercase text-[var(--text-secondary)] sm:text-[10px]">
-                    Photography
-                  </span>
-                </div>
-                {/* Cohesive Contrast Block behind Minindu */}
-                <h1 className="font-display text-4xl font-bold leading-[1.06] tracking-tight text-[var(--text-primary)] sm:text-6xl">
-                  <span className="inline-block bg-[var(--text-primary)] px-2.5 py-0.5 text-[var(--bg-primary)]">
-                    Minindu
-                  </span>
-                  <span className="mt-1.5 block">Minimalist.</span>
-                </h1>
+                <h1 className="sr-only">Minindu Vithanage Photography</h1>
+                <img
+                  src={assetUrl(
+                    theme === 'dark'
+                      ? 'images/minindu/minindu-logo-white.avif'
+                      : 'images/minindu/minindu-logo.avif',
+                  )}
+                  alt="Minindu Vithanage Photography"
+                  className="h-12 w-auto max-w-[80vw] object-contain sm:h-16"
+                />
 
                 {/* Three-dot minimal divider */}
                 <div className="mt-6 flex items-center gap-2 pl-1">
@@ -450,38 +474,13 @@ export function PhotoGalleryView({
         ) : (
         <div
           key={`${selectedCategory}-${selectedAlbumId ?? 'all'}-${viewMode}`}
-          className="relative overflow-hidden"
+          className="bg-[#0D0D0B] sm:bg-transparent"
         >
-          {/* Blurred ambient layer so the 2px grid gaps glow with surrounding image colors */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 overflow-hidden opacity-90"
-          >
-            <div className="grid w-full scale-[1.02] gap-[2px] p-[2px] blur-[16px] saturate-[1.5] brightness-90 [grid-template-columns:repeat(auto-fill,minmax(115px,1fr))] sm:block sm:columns-2 sm:gap-[2px] lg:columns-3">
-              {filtered.map((photo) => (
-                <div
-                  key={`amb-${photo.id}`}
-                  className="mb-0 block w-full break-inside-avoid overflow-hidden sm:mb-[2px]"
-                >
-                  <div className="relative aspect-[4/5] w-full overflow-hidden sm:aspect-auto sm:min-h-[220px]">
-                    <img
-                      src={photo.thumbSrc || photo.src}
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
-                      className="block h-full w-full object-cover object-top sm:h-auto"
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
           <div
             ref={gridRef}
-            className="relative z-10 grid w-full gap-[2px] p-[2px] [grid-template-columns:repeat(auto-fill,minmax(115px,1fr))] sm:block sm:columns-2 sm:gap-[2px] lg:columns-3"
+            className="grid w-full gap-[2px] bg-[#0D0D0B] p-[2px] [grid-template-columns:repeat(auto-fill,minmax(115px,1fr))] sm:block sm:columns-2 sm:gap-0 sm:gap-x-0 sm:gap-y-0 sm:bg-transparent sm:p-0 lg:columns-3 xl:columns-4"
           >
-          {filtered.map((photo, realIdx) => (
+          {filtered.slice(0, visibleCount).map((photo, realIdx) => (
             <article
               key={photo.id}
               onClick={() => setLightboxIndex(realIdx)}
@@ -494,12 +493,17 @@ export function PhotoGalleryView({
                 }
               }}
               data-cursor="INSPECT"
-              className="gallery-plate group relative mb-0 block w-full break-inside-avoid cursor-pointer overflow-hidden bg-transparent active:scale-[0.98] sm:mb-[2px]"
+              style={{
+                contentVisibility: 'auto',
+                containIntrinsicSize: '260px 325px',
+              }}
+              className="gallery-plate group relative mb-0 block w-full break-inside-avoid cursor-pointer overflow-hidden bg-transparent active:scale-[0.98] sm:mb-0"
             >
               <SmoothImage
                 src={photo.thumbSrc || photo.src}
                 alt={photo.alt}
-                wrapperClassName="relative aspect-[4/5] w-full overflow-hidden sm:aspect-auto sm:min-h-[220px]"
+                priority={realIdx < 9}
+                wrapperClassName="relative aspect-[4/5] w-full overflow-hidden sm:aspect-auto"
                 className="block h-full w-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-[1.03] sm:h-auto"
               />
               <div className="pointer-events-none absolute inset-0 hidden flex-col justify-end bg-gradient-to-t from-black/70 via-transparent to-transparent p-4 opacity-0 transition-opacity duration-300 group-hover:opacity-100 sm:flex sm:p-5">
@@ -515,6 +519,9 @@ export function PhotoGalleryView({
             </article>
           ))}
           </div>
+          {visibleCount < filtered.length && (
+            <div ref={sentinelRef} className="h-6 w-full" aria-hidden="true" />
+          )}
         </div>
         )}
 

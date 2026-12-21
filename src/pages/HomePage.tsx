@@ -1,13 +1,10 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { UnifiedCameraHome } from '../components/home/UnifiedCameraHome';
-import { LegacyUnifiedCameraHome } from '../legacy/home/LegacyUnifiedCameraHome';
-import { useDesignVersion } from '../context/DesignVersionContext';
 import { scrollToHomeSection } from '../utils/scrollToSection';
 
 export function HomePage() {
   const { hash } = useLocation();
-  const { designVersion } = useDesignVersion();
 
   useEffect(() => {
     if (!hash) return;
@@ -16,11 +13,11 @@ export function HomePage() {
       scrollToHomeSection(id, 'smooth');
     }, 100);
     return () => window.clearTimeout(timer);
-  }, [hash, designVersion]);
+  }, [hash]);
 
   return (
     <main>
-      {designVersion === 'previous' ? <LegacyUnifiedCameraHome /> : <UnifiedCameraHome />}
+      <UnifiedCameraHome />
     </main>
   );
 }

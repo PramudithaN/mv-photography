@@ -262,45 +262,18 @@ export function DesignWorksPage() {
                 </div>
               </div>
 
-              {/* Adaptive Seamless Edge-to-Edge Rectilinear Contact Sheet (Blurred ambient 2px borders) */}
-              <div className="relative overflow-hidden">
+              {/* Adaptive Seamless Edge-to-Edge Rectilinear Contact Sheet (2px black bars on mobile, seamless on desktop) */}
+              <div className="bg-[#0D0D0B] sm:bg-transparent">
                 <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 overflow-hidden opacity-90"
-                >
-                  <div
-                    className={`grid w-full scale-[1.03] gap-[2px] p-[2px] blur-[18px] saturate-[1.45] brightness-90 ${
-                      items.length === 1
-                        ? 'grid-cols-1 sm:grid-cols-1'
-                        : items.length === 2 || items.length === 4
-                          ? 'grid-cols-2 sm:grid-cols-2'
-                          : '[grid-template-columns:repeat(auto-fill,minmax(115px,1fr))] sm:grid-cols-2 lg:grid-cols-3'
-                    }`}
-                  >
-                    {items.map((item) => (
-                      <div key={`amb-${item.id}`} className={`${aspectClass} w-full overflow-hidden`}>
-                        <img
-                          src={item.thumbSrc || item.src}
-                          alt=""
-                          loading="lazy"
-                          decoding="async"
-                          className="h-full w-full object-cover"
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div
-                  className={`relative z-10 grid w-full gap-[2px] p-[2px] ${
+                  className={`grid w-full gap-[2px] p-[2px] sm:gap-0 sm:p-0 ${
                     items.length === 1
                       ? 'grid-cols-1 sm:grid-cols-1'
-                      : items.length === 2 || items.length === 4
+                      : items.length === 2
                         ? 'grid-cols-2 sm:grid-cols-2'
-                        : '[grid-template-columns:repeat(auto-fill,minmax(115px,1fr))] sm:grid-cols-2 lg:grid-cols-3'
+                        : '[grid-template-columns:repeat(auto-fill,minmax(115px,1fr))] sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
                   }`}
                 >
-                {items.map((item) => (
+                {items.map((item, itemIdx) => (
                   <article
                     key={item.id}
                     onClick={() => setSelectedId(item.id)}
@@ -313,6 +286,10 @@ export function DesignWorksPage() {
                       }
                     }}
                     data-cursor="INSPECT"
+                    style={{
+                      contentVisibility: 'auto',
+                      containIntrinsicSize: '280px 350px',
+                    }}
                     className={`group relative w-full cursor-pointer overflow-hidden active:scale-[0.99] ${
                       group.id === 'logos'
                         ? 'border border-white/15 bg-[#EFEEEB]'
@@ -323,6 +300,7 @@ export function DesignWorksPage() {
                       <SmoothImage
                         src={item.thumbSrc || item.src}
                         alt={item.alt}
+                        priority={visibleIdx === 0 && itemIdx < 6}
                         className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
                       />
                     </div>

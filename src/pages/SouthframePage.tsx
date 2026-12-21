@@ -1,16 +1,12 @@
 import { PhotoGalleryView } from '../components/photography/PhotoGalleryView';
-import { LegacyPhotoGalleryView } from '../legacy/photography/LegacyPhotoGalleryView';
 import { SOUTHFRAME_META } from '../data/southframe';
 import { usePortfolio } from '../context/PortfolioContext';
-import { useDesignVersion } from '../context/DesignVersionContext';
 
 export function SouthframePage() {
   const { southframePhotos, site } = usePortfolio();
-  const { designVersion } = useDesignVersion();
-  const GalleryComponent = designVersion === 'previous' ? LegacyPhotoGalleryView : PhotoGalleryView;
 
   return (
-    <GalleryComponent
+    <PhotoGalleryView
       division="southframe"
       name={site.studioName || SOUTHFRAME_META.name}
       tagline={SOUTHFRAME_META.tagline}
