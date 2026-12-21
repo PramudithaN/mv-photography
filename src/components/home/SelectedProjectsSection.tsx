@@ -47,6 +47,25 @@ export function SelectedProjectsSection() {
   const { site, southframePhotos, mininduPhotos, designMoodboards, designProjects } = usePortfolio();
   const gridRef = useRef<HTMLDivElement | null>(null);
   const [inView, setInView] = useState(false);
+  const [activeCardIdx, setActiveCardIdx] = useState(0);
+
+  const handleDeckScroll = () => {
+    const el = gridRef.current;
+    if (!el || window.innerWidth >= 768) return;
+    const step = el.clientWidth * 0.82 || 300;
+    const idx = Math.round(el.scrollLeft / step);
+    setActiveCardIdx(Math.max(0, Math.min(2, idx)));
+  };
+
+  const scrollToDeckCard = (idx: number) => {
+    const el = gridRef.current;
+    if (!el) return;
+    const child = el.children[idx] as HTMLElement | undefined;
+    if (child) {
+      child.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      setActiveCardIdx(idx);
+    }
+  };
 
   useEffect(() => {
     const el = gridRef.current;
@@ -227,10 +246,11 @@ export function SelectedProjectsSection() {
           </p>
         </div>
 
-        {/* 3-Pillar Interactive Division Portals */}
+        {/* 3-Pillar Interactive Division Portals (Horizontal Scroll-Snap Deck on Mobile, 3-Col Grid on Desktop) */}
         <div
           ref={gridRef}
-          className="mt-10 grid grid-cols-1 gap-8 md:grid-cols-3 lg:mt-12 lg:gap-8"
+          onScroll={handleDeckScroll}
+          className="-mx-6 mt-10 flex snap-x snap-mandatory gap-4 overflow-x-auto px-6 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:grid md:grid-cols-3 md:gap-8 md:overflow-visible md:px-0 md:pb-0 lg:mt-12"
         >
           {portals.map((portal, idx) => (
             <Link
@@ -238,7 +258,7 @@ export function SelectedProjectsSection() {
               to={portal.to}
               data-cursor="ENTER"
               style={{ transitionDelay: `${idx * 90}ms` }}
-              className={`group flex flex-col border border-[var(--border-rule)] bg-[var(--bg-card)] transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[var(--accent-primary)] ${
+              className={`group flex w-[84vw] max-w-[330px] shrink-0 snap-center flex-col border border-[var(--border-rule)] bg-[var(--bg-card)] transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[var(--accent-primary)] md:w-auto md:max-w-none md:shrink ${
                 inView ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0'
               }`}
             >
@@ -284,17 +304,44 @@ export function SelectedProjectsSection() {
             </Link>
           ))}
         </div>
+
+        {/* Mobile Scroll-Snap Deck Progress Indicator */}
+        {portals.length > 1 && (
+          <div className="mt-4 flex items-center justify-between md:hidden">
+            <div className="flex items-center gap-1.5">
+              {portals.map((p, idx) => (
+                <button
+                  key={`dot-${p.id}`}
+                  type="button"
+                  aria-label={`View ${p.title}`}
+                  onClick={() => scrollToDeckCard(idx)}
+                  className={`h-1.5 transition-all duration-300 ${
+                    activeCardIdx === idx
+                      ? 'w-7 bg-[#D12424]'
+                      : 'w-2.5 bg-[var(--border-medium)]'
+                  }`}
+                />
+              ))}
+            </div>
+            <span className="font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-[var(--text-secondary)]">
+              Swipe · {String(activeCardIdx + 1).padStart(2, '0')} / {String(portals.length).padStart(2, '0')}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Live Contact Sheet: Opposing Horizontal Filmstrip Marquee */}
       {(photoLoop.length > 0 || designLoop.length > 0) && (
-        <div className="mt-16 border-t border-[var(--border-rule)] pt-12 lg:mt-20 lg:pt-14">
+        <div className="mt-12 border-t border-[var(--border-rule)] pt-10 lg:mt-20 lg:pt-14">
           <div className="mx-auto mb-6 flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-6 sm:px-10 lg:px-16">
             <span className="paren-label text-[var(--text-secondary)]">
               Live Contact Sheet · Recent Frames &amp; Visuals
             </span>
-            <span className="font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)]">
+            <span className="hidden font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)] sm:inline">
               Hover to Pause · Click to Open
+            </span>
+            <span className="font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)] sm:hidden">
+              Tap any frame to open
             </span>
           </div>
 

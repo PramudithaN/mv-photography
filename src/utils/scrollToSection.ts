@@ -7,6 +7,12 @@ export function scrollToHomeSection(
     return true;
   }
 
+  const directEl = document.getElementById(sectionId);
+  if (directEl) {
+    directEl.scrollIntoView({ behavior });
+    return true;
+  }
+
   // Backward-compatible aliases for legacy section links
   const aliasMap: Record<string, string> = {
     design: 'craft',

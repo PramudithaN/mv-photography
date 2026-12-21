@@ -257,6 +257,8 @@ export function UnifiedCameraHome() {
   const lensDomeRef = useRef<HTMLDivElement | null>(null);
   const lensInnerGridRef = useRef<HTMLDivElement | null>(null);
   const lensContainerRef = useRef<HTMLDivElement | null>(null);
+  const mobileMosaicGridRef = useRef<HTMLDivElement | null>(null);
+  const mobileMosaicDriftRef = useRef(0);
   const lensSmoothedRef = useRef<{ x: number; y: number; initialized: boolean; opacity: number }>({
     x: 0,
     y: 0,
@@ -270,6 +272,7 @@ export function UnifiedCameraHome() {
     active: false,
   });
   const [lensWarpUrl, setLensWarpUrl] = useState<string>('');
+  const [fisheyeWarpUrl, setFisheyeWarpUrl] = useState<string>('');
 
   useEffect(() => {
     try {
@@ -303,6 +306,42 @@ export function UnifiedCameraHome() {
       }
       ctx.putImageData(img, 0, 0);
       setLensWarpUrl(canvas.toDataURL('image/png'));
+
+      // Full-frame barrel fisheye displacement map centered behind the mobile 3D camera (50%, 62%)
+      const fSize = 256;
+      const fCanvas = document.createElement('canvas');
+      fCanvas.width = fSize;
+      fCanvas.height = fSize;
+      const fCtx = fCanvas.getContext('2d');
+      if (fCtx) {
+        const fImg = fCtx.createImageData(fSize, fSize);
+        const fData = fImg.data;
+        const cx = fSize * 0.5;
+        const cy = fSize * 0.62;
+        const maxR = fSize * 0.56;
+        for (let y = 0; y < fSize; y++) {
+          for (let x = 0; x < fSize; x++) {
+            const dx = (x - cx) / maxR;
+            const dy = (y - cy) / maxR;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            let r = 128;
+            let g = 128;
+            if (dist < 1 && dist > 0.001) {
+              // Smooth optical barrel curve: center magnifies & grid lines bow outward around the lens
+              const barrel = Math.sin(dist * Math.PI) * 0.92;
+              r = Math.round(128 - (dx / dist) * barrel * 127);
+              g = Math.round(128 - (dy / dist) * barrel * 127);
+            }
+            const idx = (y * fSize + x) * 4;
+            fData[idx] = Math.max(0, Math.min(255, r));
+            fData[idx + 1] = Math.max(0, Math.min(255, g));
+            fData[idx + 2] = 128;
+            fData[idx + 3] = 255;
+          }
+        }
+        fCtx.putImageData(fImg, 0, 0);
+        setFisheyeWarpUrl(fCanvas.toDataURL('image/png'));
+      }
     } catch {
       // Fallback to unwarped dome if canvas unavailable
     }
@@ -326,6 +365,16 @@ export function UnifiedCameraHome() {
     if (container) {
       const bottomInset = Math.max(0, vh - heroBottom);
       container.style.clipPath = `inset(0px 0px ${bottomInset}px 0px)`;
+    }
+
+    // Smooth, slow scroll-driven parallax inside the mobile fisheye lens window
+    const mobGrid = mobileMosaicGridRef.current;
+    if (!isDesktop && mobGrid && heroBottom > 0) {
+      const targetDriftY = Math.max(-160, Math.min(0, -window.scrollY * 0.24));
+      mobileMosaicDriftRef.current = smoothStep
+        ? lerp(mobileMosaicDriftRef.current, targetDriftY, 0.08)
+        : targetDriftY;
+      mobGrid.style.transform = `translate3d(0, ${mobileMosaicDriftRef.current.toFixed(1)}px, 0) scale(1.22)`;
     }
 
     if (!dome) return;
@@ -429,6 +478,7 @@ export function UnifiedCameraHome() {
 
   const [copied, setCopied] = useState(false);
   const [bioInView, setBioInView] = useState(false);
+  const [mobileCraftIdx, setMobileCraftIdx] = useState(0);
   const [selectedIntentId, setSelectedIntentId] = useState<(typeof INQUIRY_INTENTS)[number]['id']>('design');
 
   const selectedIntent =
@@ -829,12 +879,12 @@ export function UnifiedCameraHome() {
           p: isMobile
             ? {
                 px: 0,
-                py: -1.18,
+                py: -1.04,
                 pz: 0,
                 rx: lerp(0.82, 0.24, pHero),
                 ry: lerp(-0.2, -0.52, pHero),
                 rz: lerp(0.06, -0.02, pHero),
-                scale: 0.84,
+                scale: 0.78,
                 camX: 0,
                 camY: 0.08,
                 camZ: 8.8,
@@ -899,12 +949,12 @@ export function UnifiedCameraHome() {
           p: isMobile
             ? {
                 px: 0,
-                py: lerp(2.05, 2.35, pCraft),
+                py: lerp(2.25, 2.55, pCraft),
                 pz: 0,
                 rx: lerp(0.4, 0.2, pCraft),
                 ry: lerp(-0.55, 0.25, pCraft) + layerYawBoost,
                 rz: lerp(0.08, 0.02, pCraft),
-                scale: 0.56,
+                scale: 0.52,
                 camX: 0,
                 camY: 0.25,
                 camZ: 10.6,
@@ -1033,6 +1083,8 @@ export function UnifiedCameraHome() {
       }
 
       const heroMosaicFade = smoothstep(clamp01(wHero * 1.15));
+      // On mobile, hide the fixed 3D camera cleanly during Act 02 (#projects) and Act 04 (#about-intro) so it never ghosts behind cards
+      const mobileStageVisibility = isMobile ? smoothstep(clamp01(Math.max(wHero, wCraft) * 1.45)) : 1;
       return {
         pagePct,
         heroMosaicFade,
@@ -1042,7 +1094,7 @@ export function UnifiedCameraHome() {
           wireAmount: targetWireAmount,
           solidAlpha: targetSolidAlpha,
           explode: targetExplode,
-          canvasOpacity: contactFade,
+          canvasOpacity: Math.min(contactFade, mobileStageVisibility),
         },
       };
     };
@@ -1223,35 +1275,65 @@ export function UnifiedCameraHome() {
       >
         <div className="pointer-events-none absolute inset-0 burgundy-radial" />
 
-        {lensWarpUrl && (
+        {(lensWarpUrl || fisheyeWarpUrl) && (
           <svg aria-hidden="true" className="pointer-events-none absolute h-0 w-0">
             <defs>
-              <filter
-                id="liquid-lens-warp"
-                x="-12%"
-                y="-12%"
-                width="124%"
-                height="124%"
-                filterUnits="objectBoundingBox"
-                colorInterpolationFilters="sRGB"
-              >
-                <feImage
-                  href={lensWarpUrl}
-                  x="0"
-                  y="0"
-                  width="100%"
-                  height="100%"
-                  preserveAspectRatio="none"
-                  result="dispMap"
-                />
-                <feDisplacementMap
-                  in="SourceGraphic"
-                  in2="dispMap"
-                  scale="54"
-                  xChannelSelector="R"
-                  yChannelSelector="G"
-                />
-              </filter>
+              {lensWarpUrl && (
+                <filter
+                  id="liquid-lens-warp"
+                  x="-12%"
+                  y="-12%"
+                  width="124%"
+                  height="124%"
+                  filterUnits="objectBoundingBox"
+                  colorInterpolationFilters="sRGB"
+                >
+                  <feImage
+                    href={lensWarpUrl}
+                    x="0"
+                    y="0"
+                    width="100%"
+                    height="100%"
+                    preserveAspectRatio="none"
+                    result="dispMap"
+                  />
+                  <feDisplacementMap
+                    in="SourceGraphic"
+                    in2="dispMap"
+                    scale="54"
+                    xChannelSelector="R"
+                    yChannelSelector="G"
+                  />
+                </filter>
+              )}
+              {fisheyeWarpUrl && (
+                <filter
+                  id="mobile-fisheye-warp"
+                  x="-10%"
+                  y="-10%"
+                  width="120%"
+                  height="120%"
+                  filterUnits="objectBoundingBox"
+                  colorInterpolationFilters="sRGB"
+                >
+                  <feImage
+                    href={fisheyeWarpUrl}
+                    x="0"
+                    y="0"
+                    width="100%"
+                    height="100%"
+                    preserveAspectRatio="none"
+                    result="fisheyeMap"
+                  />
+                  <feDisplacementMap
+                    in="SourceGraphic"
+                    in2="fisheyeMap"
+                    scale="84"
+                    xChannelSelector="R"
+                    yChannelSelector="G"
+                  />
+                </filter>
+              )}
             </defs>
           </svg>
         )}
@@ -1264,23 +1346,73 @@ export function UnifiedCameraHome() {
             className="pointer-events-none fixed inset-0 z-[1] overflow-hidden transition-opacity duration-300"
             style={{ opacity: heroGridOpacity }}
           >
-            <div className="grid h-full w-full scale-[1.04] grid-cols-4 gap-1 opacity-[0.24] blur-[9px] saturate-[0.65] sm:grid-cols-6 lg:grid-cols-8">
-              {heroMosaicItems.map((item, idx) => (
-                <div key={`bg-${item.id}-${idx}`} className="h-full w-full overflow-hidden">
-                  <img
-                    src={item.src}
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                    className="h-full w-full object-cover object-top"
-                  />
-                </div>
-              ))}
-            </div>
+            {/* Mobile: Subtle fisheye-curved frosted glass backdrop dissolving seamlessly into black */}
             <div
-              className="absolute inset-0 transition-colors duration-300"
-              style={{ backgroundColor: 'var(--bg-mosaic-scrim)' }}
-            />
+              className="relative h-full w-full lg:hidden"
+              style={{
+                maskImage:
+                  'radial-gradient(ellipse 88% 38% at 50% 62%, rgba(0,0,0,1) 0%, rgba(0,0,0,0.72) 45%, rgba(0,0,0,0.18) 74%, transparent 96%)',
+                WebkitMaskImage:
+                  'radial-gradient(ellipse 88% 38% at 50% 62%, rgba(0,0,0,1) 0%, rgba(0,0,0,0.72) 45%, rgba(0,0,0,0.18) 74%, transparent 96%)',
+              }}
+            >
+              <div
+                className={`h-full w-full ${
+                  fisheyeWarpUrl ? '[filter:url(#mobile-fisheye-warp)]' : ''
+                }`}
+              >
+                <div
+                  ref={mobileMosaicGridRef}
+                  className="grid h-full w-full grid-cols-3 gap-1.5 opacity-[0.66] blur-[4px] saturate-[0.95] will-change-transform sm:grid-cols-5"
+                  style={{ transform: 'translate3d(0, 0, 0) scale(1.22)' }}
+                >
+                  {heroMosaicItems.map((item, idx) => (
+                    <div key={`bg-mob-${item.id}-${idx}`} className="h-full w-full overflow-hidden">
+                      <img
+                        src={item.src}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                        className="h-full w-full object-cover object-top"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Soft frosted glass depth veil so the 3D camera pops cleanly */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  background:
+                    theme === 'dark'
+                      ? 'radial-gradient(ellipse 85% 40% at 50% 62%, rgba(13,13,11,0.12) 0%, rgba(13,13,11,0.48) 58%, rgba(13,13,11,0.9) 100%)'
+                      : 'radial-gradient(ellipse 85% 40% at 50% 62%, rgba(239,238,235,0.14) 0%, rgba(239,238,235,0.5) 58%, rgba(239,238,235,0.9) 100%)',
+                }}
+              />
+            </div>
+
+            {/* Desktop: Full-bleed blurred mosaic behind interactive liquid-glass lens */}
+            <div className="hidden h-full w-full lg:block">
+              <div className="grid h-full w-full scale-[1.04] grid-cols-8 gap-1 opacity-[0.24] blur-[9px] saturate-[0.65]">
+                {heroMosaicItems.map((item, idx) => (
+                  <div key={`bg-${item.id}-${idx}`} className="h-full w-full overflow-hidden">
+                    <img
+                      src={item.src}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover object-top"
+                    />
+                  </div>
+                ))}
+              </div>
+              <div
+                className="absolute inset-0 transition-colors duration-300"
+                style={{ backgroundColor: 'var(--bg-mosaic-scrim)' }}
+              />
+            </div>
 
             <div
               ref={lensDomeRef}
@@ -1406,7 +1538,7 @@ export function UnifiedCameraHome() {
           ref={heroSecRef}
           onMouseMove={handleHeroMouseMove}
           onMouseLeave={handleHeroMouseLeave}
-          className="relative flex min-h-[100svh] flex-col justify-between overflow-hidden border-b-[1.5px] border-[var(--border-rule)] px-6 pt-24 pb-7 sm:px-10 lg:px-16 lg:pt-28 lg:pb-8"
+          className="relative flex min-h-[100svh] flex-col justify-between overflow-hidden border-b-[1.5px] border-[var(--border-rule)] px-6 pt-24 pb-16 sm:px-10 sm:pb-14 lg:px-16 lg:pt-28 lg:pb-8"
         >
           {/* Subtle Architectural Watermark & Studio Corner Crop Marks */}
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -1465,33 +1597,56 @@ export function UnifiedCameraHome() {
                 Crafting bold brand identities, surreal photo manipulations, and commercial photography across Sri Lanka and worldwide.
               </p>
 
-              {/* Streamlined 2-CTA Hierarchy */}
+              {/* Streamlined 2-CTA Hierarchy (Balanced full-width 2-col on mobile) */}
               <div
-                className="hero-rise mt-6 flex flex-wrap items-center gap-3 sm:mt-8"
+                className="hero-rise mt-6 grid w-full grid-cols-2 gap-2.5 sm:mt-8 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-3"
                 style={{ animationDelay: '340ms' }}
               >
                 <button
                   type="button"
                   onClick={() => scrollToHomeSection('projects', 'smooth')}
-                  className="inline-flex items-center gap-2.5 border border-[#D12424] bg-[#D12424] px-5 py-3 text-xs font-medium tracking-[0.02em] text-white transition-colors duration-300 hover:border-[var(--text-primary)] hover:bg-[var(--text-primary)] hover:text-[var(--bg-primary)] sm:px-6 sm:py-3.5 sm:text-sm"
+                  className="inline-flex items-center justify-center gap-2 border border-[#D12424] bg-[#D12424] px-3 py-3 text-[11px] font-medium tracking-[0.01em] text-white transition-colors duration-300 hover:border-[var(--text-primary)] hover:bg-[var(--text-primary)] hover:text-[var(--bg-primary)] sm:px-6 sm:py-3.5 sm:text-sm"
                   data-cursor="WORK"
                 >
-                  <span>Explore Selected Work</span>
-                  <ArrowDown className="h-4 w-4" />
+                  <span className="truncate">Selected Work</span>
+                  <ArrowDown className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
                 </button>
                 <button
                   type="button"
                   onClick={() => scrollToHomeSection('contact', 'smooth')}
-                  className="inline-flex items-center gap-2.5 border border-[var(--border-medium)] bg-[var(--bg-card)]/85 px-5 py-3 text-xs font-medium tracking-[0.02em] text-[var(--text-primary)] backdrop-blur-sm transition-colors duration-300 hover:border-[var(--text-primary)] hover:bg-[var(--text-primary)] hover:text-[var(--bg-primary)] sm:px-6 sm:py-3.5 sm:text-sm"
+                  className="inline-flex items-center justify-center gap-2 border border-[var(--border-medium)] bg-[var(--bg-card)]/85 px-3 py-3 text-[11px] font-medium tracking-[0.01em] text-[var(--text-primary)] backdrop-blur-sm transition-colors duration-300 hover:border-[var(--text-primary)] hover:bg-[var(--text-primary)] hover:text-[var(--bg-primary)] sm:px-6 sm:py-3.5 sm:text-sm"
                   data-cursor="INQUIRE"
                 >
-                  <span>Start a Project</span>
-                  <ArrowRight className="pamidor-arrow h-4 w-4" />
+                  <span className="truncate">Start a Project</span>
+                  <ArrowRight className="pamidor-arrow h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
                 </button>
               </div>
 
-              {/* Mobile optical stage spacer sized so 3D camera + scroll cue both sit cleanly above the fold */}
-              <div aria-hidden="true" className="h-[220px] w-full sm:h-[260px] lg:hidden" />
+              {/* Minimal Mobile Camera Viewfinder HUD framing the 3D Poliphemus camera */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none relative mt-4 flex h-[236px] w-full flex-col justify-between p-2.5 sm:h-[255px] lg:hidden"
+              >
+                {/* Corner Crop Brackets */}
+                <span className="absolute left-0 top-0 h-3.5 w-3.5 border-l border-t border-[var(--text-primary)]/45" />
+                <span className="absolute right-0 top-0 h-3.5 w-3.5 border-r border-t border-[var(--text-primary)]/45" />
+                <span className="absolute bottom-0 left-0 h-3.5 w-3.5 border-b border-l border-[var(--text-primary)]/45" />
+                <span className="absolute bottom-0 right-0 h-3.5 w-3.5 border-b border-r border-[var(--text-primary)]/45" />
+
+                <div className="flex items-center justify-between font-mono text-[9px] tracking-[0.14em] uppercase text-[var(--text-secondary)]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-1.5 w-1.5 animate-pulse bg-[#D12424]" />
+                    AF-C · 35MM
+                  </span>
+                  <span>f/1.4 · 1/250</span>
+                </div>
+              </div>
+              <div
+                aria-hidden="true"
+                className="mt-2 w-full text-center font-archivo text-[9px] tracking-[0.16em] uppercase text-[var(--text-secondary)]/80 lg:hidden"
+              >
+                Drag to tilt camera
+              </div>
             </div>
           </div>
 
@@ -1521,8 +1676,8 @@ export function UnifiedCameraHome() {
           className="relative overflow-x-clip border-t-[3px] border-[#EFEEEB] px-6 py-20 text-white sm:px-10 lg:px-16 lg:py-28"
         >
           <div className="relative z-10 mx-auto max-w-[1440px]">
-            {/* Mobile dedicated top 3D optical stage so exploded camera never overlaps cards */}
-            <div aria-hidden="true" className="h-[230px] w-full sm:h-[260px] lg:hidden" />
+            {/* Mobile dedicated top 3D optical stage so exploded camera never overlaps heading or cards */}
+            <div aria-hidden="true" className="h-[250px] w-full sm:h-[270px] lg:hidden" />
 
             <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-start">
               {/* Left 6 Cols on Desktop: Editorial Craft Statement + Tools + Interactive Kit Cards */}
@@ -1566,10 +1721,81 @@ export function UnifiedCameraHome() {
                   </Link>
                 </div>
 
-                {/* Interactive Kit & Workflow Cards (Sequentially numbered, wired to 3D camera layers) */}
+                {/* Mobile Tap-to-Inspect Kit Tabs (inspects 3D camera layer in-place without accidental navigation) */}
+                {gearList.length > 0 && (
+                  <div className="mt-8 sm:hidden">
+                    <div className="flex flex-wrap gap-2">
+                      {gearList.map((gear, idx) => {
+                        const isSelected = idx === mobileCraftIdx;
+                        const cleanCode = gear.code.replace(/^\d+\s*[·\-:]\s*/, '');
+                        const displayIndex = String(idx + 1).padStart(2, '0');
+                        return (
+                          <button
+                            key={`mob-tab-${gear.id}`}
+                            type="button"
+                            onClick={() => {
+                              setMobileCraftIdx(idx);
+                              setActiveLayer(gear.cameraPart);
+                            }}
+                            className={`border px-3 py-2 font-archivo text-[10px] font-medium tracking-[0.1em] uppercase transition-colors ${
+                              isSelected
+                                ? 'border-white bg-white text-[#0D0D0B]'
+                                : 'border-white/25 bg-[#0D0D0B]/80 text-white/85'
+                            }`}
+                          >
+                            {displayIndex} · {cleanCode}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {gearList[mobileCraftIdx] && (() => {
+                      const activeGear = gearList[mobileCraftIdx];
+                      const cleanCode = activeGear.code.replace(/^\d+\s*[·\-:]\s*/, '');
+                      const displayIndex = String(mobileCraftIdx + 1).padStart(2, '0');
+                      return (
+                        <div className="mt-3 border-[1.5px] border-white/30 bg-[#0D0D0B]/92 p-4 backdrop-blur-md">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-[#ff8a8a]">
+                              {displayIndex} · {cleanCode} · Inspecting
+                            </span>
+                            <span className="h-1.5 w-1.5 animate-pulse bg-[#D12424]" />
+                          </div>
+                          <div className="mt-1.5 font-sans text-base font-medium text-white">
+                            {activeGear.title}
+                          </div>
+                          {activeGear.subtitle && (
+                            <p className="mt-1 text-xs leading-relaxed text-white/75">
+                              {activeGear.subtitle}
+                            </p>
+                          )}
+                          {activeGear.items.length > 0 && (
+                            <ul className="mt-3 space-y-1 border-t border-white/15 pt-2.5 text-xs text-white/90">
+                              {activeGear.items.map((entry, itemIdx) => (
+                                <li key={`mob-item-${itemIdx}`} className="truncate">
+                                  {entry}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleNavigate(activeGear.linkTo)}
+                            className="mt-4 inline-flex w-full items-center justify-between border border-white/25 bg-white/[0.06] px-3.5 py-2.5 font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-white transition-colors hover:border-white hover:bg-white hover:text-[#0D0D0B]"
+                          >
+                            <span>{activeGear.linkLabel}</span>
+                            <ArrowUpRight className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                )}
+
+                {/* Desktop Interactive Kit & Workflow Cards */}
                 {gearList.length > 0 && (
                   <div
-                    className={`mt-10 grid grid-cols-1 gap-3.5 sm:grid-cols-2 ${
+                    className={`mt-10 hidden gap-3.5 sm:grid sm:grid-cols-2 ${
                       gearList.length === 1 ? 'sm:grid-cols-1' : ''
                     }`}
                   >
@@ -1772,7 +1998,9 @@ export function UnifiedCameraHome() {
                     }`}
                   >
                     <div className="font-display text-3xl font-medium leading-none tracking-[-0.04em] text-[var(--text-primary)] sm:text-4xl lg:text-5xl">
-                      {stat.value}
+                      {typeof stat.value === 'number' && stat.value < 10
+                        ? String(stat.value).padStart(2, '0')
+                        : stat.value}
                     </div>
                     <div className="mt-2 font-archivo text-[9px] font-medium tracking-[0.12em] uppercase text-[var(--text-secondary)] sm:text-[10px]">
                       {stat.label}
@@ -1882,7 +2110,7 @@ export function UnifiedCameraHome() {
                 <div className="font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-[#9E9991]">
                   What are we creating?
                 </div>
-                <div className="mt-2.5 flex flex-wrap gap-2">
+                <div className="mt-2.5 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
                   {INQUIRY_INTENTS.map((intent) => {
                     const active = intent.id === selectedIntentId;
                     return (
@@ -1890,7 +2118,7 @@ export function UnifiedCameraHome() {
                         key={intent.id}
                         type="button"
                         onClick={() => setSelectedIntentId(intent.id)}
-                        className={`border px-3 py-2 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase transition-colors ${
+                        className={`border px-3 py-2 text-left font-archivo text-[10px] font-medium tracking-[0.08em] uppercase transition-colors sm:text-center ${
                           active
                             ? 'border-[#D12424] bg-[#D12424] text-white'
                             : 'border-white/20 bg-white/[0.03] text-white/80 hover:border-white/50 hover:text-white'
@@ -1936,7 +2164,7 @@ export function UnifiedCameraHome() {
                   Connect &amp; Channels
                 </div>
 
-                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-3">
                   {site.socials.map((soc, idx) => {
                     const isWhatsapp = `${soc.id} ${soc.label}`.toLowerCase().includes('whatsapp');
                     const displayHandle = isWhatsapp ? formatDisplayPhone(soc.handle) : soc.handle;
@@ -1954,23 +2182,23 @@ export function UnifiedCameraHome() {
                         target="_blank"
                         rel="noreferrer noopener"
                         data-cursor="OPEN"
-                        className="group flex items-center justify-between gap-3 border border-white/15 bg-white/[0.03] px-4 py-3.5 transition-colors duration-200 hover:border-[var(--accent-primary)] hover:bg-white/[0.07]"
+                        className="group flex items-center justify-between gap-2 border border-white/15 bg-white/[0.03] px-3 py-3 transition-colors duration-200 hover:border-[var(--accent-primary)] hover:bg-white/[0.07] sm:gap-3 sm:px-4 sm:py-3.5"
                       >
-                        <div className="flex min-w-0 items-center gap-3.5">
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-white/15 bg-white/[0.04] text-white/80 transition-colors duration-200 group-hover:border-[var(--accent-primary)] group-hover:text-[var(--accent-primary)]">
+                        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3.5">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center border border-white/15 bg-white/[0.04] text-white/80 transition-colors duration-200 group-hover:border-[var(--accent-primary)] group-hover:text-[var(--accent-primary)] sm:h-9 sm:w-9">
                             <SocialIcon id={soc.id} label={soc.label} />
                           </span>
                           <div className="min-w-0">
-                            <div className="flex items-center gap-2 font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[#9E9991] transition-colors group-hover:text-[var(--accent-primary)]">
+                            <div className="flex items-center gap-1.5 font-archivo text-[9px] font-medium tracking-[0.08em] uppercase text-[#9E9991] transition-colors group-hover:text-[var(--accent-primary)] sm:gap-2 sm:text-[10px]">
                               <span>{String(idx + 1).padStart(2, '0')}</span>
-                              <span>{soc.label}</span>
+                              <span className="truncate">{soc.label}</span>
                             </div>
-                            <div className="mt-0.5 break-all text-sm font-medium leading-snug text-white">
+                            <div className="mt-0.5 truncate text-xs font-medium leading-snug text-white sm:text-sm">
                               {displayHandle}
                             </div>
                           </div>
                         </div>
-                        <ArrowUpRight className="h-4 w-4 shrink-0 text-white/50 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--accent-primary)]" />
+                        <ArrowUpRight className="hidden h-4 w-4 shrink-0 text-white/50 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--accent-primary)] sm:block" />
                       </a>
                     );
                   })}
@@ -1979,23 +2207,23 @@ export function UnifiedCameraHome() {
                     <a
                       href={`tel:${site.phone.replace(/[^+\d]/g, '')}`}
                       data-cursor="CALL"
-                      className="group flex items-center justify-between gap-3 border border-white/15 bg-white/[0.03] px-4 py-3.5 transition-colors duration-200 hover:border-[var(--accent-primary)] hover:bg-white/[0.07]"
+                      className="group flex items-center justify-between gap-2 border border-white/15 bg-white/[0.03] px-3 py-3 transition-colors duration-200 hover:border-[var(--accent-primary)] hover:bg-white/[0.07] sm:gap-3 sm:px-4 sm:py-3.5"
                     >
-                      <div className="flex min-w-0 items-center gap-3.5">
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-white/15 bg-white/[0.04] text-white/80 transition-colors duration-200 group-hover:border-[var(--accent-primary)] group-hover:text-[var(--accent-primary)]">
+                      <div className="flex min-w-0 items-center gap-2.5 sm:gap-3.5">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center border border-white/15 bg-white/[0.04] text-white/80 transition-colors duration-200 group-hover:border-[var(--accent-primary)] group-hover:text-[var(--accent-primary)] sm:h-9 sm:w-9">
                           <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
                         </span>
                         <div className="min-w-0">
-                          <div className="flex items-center gap-2 font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[#9E9991] transition-colors group-hover:text-[var(--accent-primary)]">
+                          <div className="flex items-center gap-1.5 font-archivo text-[9px] font-medium tracking-[0.08em] uppercase text-[#9E9991] transition-colors group-hover:text-[var(--accent-primary)] sm:gap-2 sm:text-[10px]">
                             <span>{String(site.socials.length + 1).padStart(2, '0')}</span>
-                            <span>Direct Line</span>
+                            <span className="truncate">Direct Line</span>
                           </div>
-                          <div className="mt-0.5 text-sm font-medium leading-snug text-white">
+                          <div className="mt-0.5 truncate text-xs font-medium leading-snug text-white sm:text-sm">
                             {formatDisplayPhone(site.phone)}
                           </div>
                         </div>
                       </div>
-                      <ArrowUpRight className="h-4 w-4 shrink-0 text-white/50 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--accent-primary)]" />
+                      <ArrowUpRight className="hidden h-4 w-4 shrink-0 text-white/50 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--accent-primary)] sm:block" />
                     </a>
                   )}
                 </div>
