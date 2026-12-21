@@ -57,6 +57,12 @@ export function Footer() {
           </div>
 
           <div className="flex flex-col items-start gap-4 lg:items-end">
+            {/* Reserved optical dock where the 3D camera lands at the bottom of the page */}
+            <div
+              id="footer-camera-anchor"
+              aria-hidden="true"
+              className="pointer-events-none h-24 w-36 sm:h-28 sm:w-44"
+            />
             <div className="flex flex-wrap items-center gap-3">
               {site.socials.map((social, idx) => (
                 <a

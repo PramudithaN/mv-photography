@@ -829,8 +829,9 @@ export function UnifiedCameraHome() {
       pagePct: number;
       heroMosaicFade: number;
     } => {
+      const vw = window.innerWidth || 1280;
       const vh = window.innerHeight || 800;
-      const isMobile = window.innerWidth < 768;
+      const isMobile = vw < 768;
       const totalScrollable = Math.max(1, storyEl.offsetHeight - vh);
       const pagePct = clamp01(-storyEl.getBoundingClientRect().top / totalScrollable);
 
@@ -840,37 +841,43 @@ export function UnifiedCameraHome() {
       const wBio = sectionInfluence(bioSecRef.current, vh);
       const wContact = sectionInfluence(contactSecRef.current, vh);
 
-      // Act 03 (#craft): Crimson background + wireframe morph + exploded optical anatomy
-      const craftMorph = (() => {
+      // Act 03 (#craft): Crimson background blend
+      const targetRedBlend = (() => {
         const el = craftSecRef.current;
-        if (!el) return { red: 0, wire: 0, explode: 0 };
+        if (!el) return 0;
         const r = el.getBoundingClientRect();
         const redEnter = smoothstep(1 - (r.top - vh * 0.15) / (vh * 0.55));
         const redExit = smoothstep((r.bottom - vh * 0.08) / (vh * 0.42));
-        const red = clamp01(Math.min(redEnter, redExit));
-
-        const wireIn = smoothstep(1 - (r.top - vh * 0.22) / (vh * 0.5));
-        const wire = clamp01(Math.min(wireIn, redExit));
-
-        const center = r.top + r.height * 0.5;
-        const t = 1 - Math.abs(center - vh * 0.5) / (r.height * 0.55 + vh * 0.35);
-        const explode = smoothstep(clamp01(t * 1.15)) * redExit;
-
-        return { red, wire, explode };
+        return clamp01(Math.min(redEnter, redExit));
       })();
 
-      const targetRedBlend = craftMorph.red;
-      const targetWireAmount = craftMorph.wire;
-      const targetExplode = craftMorph.explode;
-      const targetSolidAlpha =
-        targetWireAmount > 0.01 ? lerp(1, 0.14, smoothstep(clamp01(targetWireAmount * 1.1))) : 1;
-
-      // Fade 3D stage cleanly out as Contact enters
-      const contactFade = (() => {
-        const el = contactSecRef.current;
-        if (!el) return 1;
-        const r = el.getBoundingClientRect();
-        return smoothstep((r.top - vh * 0.18) / (vh * 0.55));
+      // Footer dock influence: smoothly shrink & emerge from under #contact into #footer-camera-anchor
+      const footerDock = (() => {
+        const anchor = document.getElementById('footer-camera-anchor');
+        if (!anchor) return { w: 0, px: 0, py: -1.5, scale: 0.26, footerTop: vh };
+        const footerEl = anchor.closest('footer');
+        const footerTop = footerEl ? footerEl.getBoundingClientRect().top : anchor.getBoundingClientRect().top;
+        const r = anchor.getBoundingClientRect();
+        if (footerTop >= vh || r.bottom <= 0) {
+          return { w: 0, px: 0, py: -1.5, scale: 0.26, footerTop: vh };
+        }
+        const enter = smoothstep(clamp01((vh - footerTop) / (vh * 0.56)));
+        const camZ = 9.6;
+        const camX = 0;
+        const camY = 0;
+        const centerX = r.left + r.width * 0.5;
+        const centerY = r.top + r.height * 0.5;
+        const ndcX = (centerX / vw) * 2 - 1;
+        const ndcY = 1 - (centerY / vh) * 2;
+        const halfVisibleH =
+          (Math.tan((32 * Math.PI) / 360) * camZ) / Math.max(0.25, camera.zoom);
+        const halfVisibleW = halfVisibleH * (vw / vh);
+        const px = camX + ndcX * halfVisibleW;
+        const lookScale = 1 - 0.25 * (camZ / Math.max(1, camZ - 0.1));
+        const py =
+          (ndcY * halfVisibleH + camY * (0.1 / Math.max(1, camZ - 0.1))) / lookScale;
+        const targetScale = isMobile ? 0.19 : 0.22;
+        return { w: enter, px, py, scale: targetScale, footerTop };
       })();
 
       const localProgressOf = (el: HTMLElement | null) => {
@@ -878,10 +885,17 @@ export function UnifiedCameraHome() {
         const r = el.getBoundingClientRect();
         return clamp01((vh - r.top) / (r.height + vh));
       };
-      const pHero = localProgressOf(heroSecRef.current);
-      const pProjects = localProgressOf(projectsWrapRef.current);
-      const pCraft = localProgressOf(craftSecRef.current);
-      const pBio = localProgressOf(bioSecRef.current);
+      const pHero = smoothstep(localProgressOf(heroSecRef.current));
+      const pProjects = smoothstep(localProgressOf(projectsWrapRef.current));
+      const pCraftRaw = localProgressOf(craftSecRef.current);
+      const pCraft = smoothstep(pCraftRaw);
+      const pBio = smoothstep(localProgressOf(bioSecRef.current));
+
+      // Inside Act 03 (#craft): visible Solid -> Wireframe -> Solid morph on the crimson background
+      const craftWireIn = smoothstep(clamp01((pCraftRaw - 0.3) / 0.18));
+      const craftWireOut = smoothstep(clamp01((0.72 - pCraftRaw) / 0.16));
+      const craftWire = Math.min(craftWireIn, craftWireOut);
+      const craftSolidAlpha = lerp(1, 0.12, smoothstep(craftWire));
 
       // Subtle yaw nudge when hovering a specific kit card in Act 03
       const activeKey = activeLayerRef.current;
@@ -926,166 +940,185 @@ export function UnifiedCameraHome() {
         ? projectMobileStage(mobileHeroStageRef.current, 0.08, 8.8, -1.04, 0.76, false)
         : null;
       const mobCraftMetrics = isMobile
-        ? projectMobileStage(mobileCraftStageRef.current, 0.25, 10.6, 2.25, 0.52, true)
+        ? projectMobileStage(mobileCraftStageRef.current, 0.25, 10.2, 2.25, 0.62, false)
         : null;
 
       const poses: Array<{ w: number; p: Omit<CameraPose, 'redBlend' | 'canvasOpacity'> }> = [
         {
-          // ACT 01: HERO
+          // ACT 01: HERO (High 3/4 establishing shot tilting down into poised profile)
           w: wHero,
           p: isMobile
             ? {
                 px: 0,
                 py: mobHeroMetrics?.py ?? -1.04,
                 pz: 0,
-                rx: lerp(0.82, 0.24, pHero),
-                ry: lerp(-0.2, -0.52, pHero),
-                rz: lerp(0.06, -0.02, pHero),
+                rx: lerp(0.92, 0.16, pHero),
+                ry: lerp(-0.22, -0.68, pHero),
+                rz: lerp(0.08, -0.05, pHero),
                 scale: mobHeroMetrics?.scale ?? 0.76,
                 camX: 0,
-                camY: 0.08,
-                camZ: 8.8,
+                camY: lerp(0.08, 0.18, pHero),
+                camZ: lerp(8.4, 9.1, pHero),
                 wireAmount: 0,
                 solidAlpha: 1,
                 explode: 0,
               }
             : {
-                px: 1.85,
+                px: lerp(1.75, 1.35, pHero),
                 py: 0.04,
                 pz: 0,
-                rx: lerp(0.9, 0.18, pHero),
-                ry: lerp(-0.22, -0.58, pHero),
-                rz: lerp(0.06, -0.02, pHero),
+                rx: lerp(0.94, 0.14, pHero),
+                ry: lerp(-0.24, -0.72, pHero),
+                rz: lerp(0.08, -0.06, pHero),
                 scale: 1.5,
-                camX: 0,
-                camY: 0.1,
-                camZ: 8.4,
+                camX: lerp(0, 0.18, pHero),
+                camY: lerp(0.08, 0.22, pHero),
+                camZ: lerp(8.05, 8.85, pHero),
                 wireAmount: 0,
                 solidAlpha: 1,
                 explode: 0,
               },
         },
         {
-          // ACT 02: SELECTED WORK (Ambient drift behind translucent archive canvas)
+          // ACT 02: SELECTED WORK (Dismantled Dutch-tilt orbital fly-around safely framed inside viewport)
           w: wProjects,
           p: isMobile
             ? {
-                px: 0,
-                py: 0.8,
-                pz: -0.4,
-                rx: lerp(0.24, 0.38, pProjects),
-                ry: lerp(-0.52, 0.45, pProjects),
-                rz: 0,
-                scale: 0.82,
-                camX: 0,
-                camY: 0.1,
-                camZ: 9.4,
+                px: Math.sin(Math.PI * pProjects) * 0.25,
+                py: lerp(0.1, 0.35, pProjects),
+                pz: -0.45,
+                rx: lerp(-0.24, 0.68, pProjects),
+                ry: lerp(-0.68, 1.85, pProjects),
+                rz: lerp(-0.28, 0.32, pProjects),
+                scale: 0.66,
+                camX: lerp(-0.25, 0.25, pProjects),
+                camY: 0.08,
+                camZ: 10.2 + Math.sin(Math.PI * pProjects) * 0.8,
                 wireAmount: 0,
                 solidAlpha: 1,
-                explode: 0,
+                explode: 1.15,
               }
             : {
-                px: lerp(1.9, -1.9, smoothstep(pProjects)),
-                py: 0.15,
+                px: lerp(1.25, -1.75, pProjects),
+                py: lerp(-0.08, 0.12, pProjects),
                 pz: -0.35,
-                rx: lerp(0.18, 0.32, pProjects),
-                ry: lerp(-0.55, 0.65, pProjects),
-                rz: 0,
-                scale: 1.12,
-                camX: 0,
-                camY: 0.08,
-                camZ: 9.0,
+                rx: lerp(-0.28, 0.72, pProjects),
+                ry: lerp(-0.72, 1.95, pProjects),
+                rz: lerp(-0.32, 0.36, pProjects),
+                scale: 0.92,
+                camX: lerp(-0.35, 0.35, pProjects),
+                camY: lerp(-0.05, 0.18, pProjects),
+                camZ: 10.0 + Math.sin(Math.PI * pProjects) * 0.95,
                 wireAmount: 0,
                 solidAlpha: 1,
-                explode: 0,
+                explode: 1.15,
               },
         },
         {
-          // ACT 03: CRAFT & OPTICAL ANATOMY (Dedicated right half on desktop, top band on mobile)
+          // ACT 03: CRAFT & OPTICAL ANATOMY (Assembled ONE-piece camera, visible Solid -> Wireframe -> Solid on red canvas)
           w: wCraft,
           p: isMobile
             ? {
                 px: 0,
                 py: mobCraftMetrics?.py ?? lerp(2.25, 2.55, pCraft),
                 pz: 0,
-                rx: lerp(0.4, 0.2, pCraft),
-                ry: lerp(-0.55, 0.25, pCraft) + layerYawBoost,
-                rz: lerp(0.08, 0.02, pCraft),
-                scale: mobCraftMetrics?.scale ?? 0.52,
-                camX: 0,
-                camY: 0.25,
-                camZ: 10.6,
-                wireAmount: 1,
-                solidAlpha: 0.14,
-                explode: targetExplode,
+                rx: lerp(-0.22, 0.2, pCraft),
+                ry: lerp(-0.62, 0.48, pCraft) + layerYawBoost,
+                rz: lerp(-0.08, 0.06, pCraft),
+                scale: mobCraftMetrics?.scale ?? 0.62,
+                camX: lerp(-0.25, 0.25, pCraft),
+                camY: lerp(0.12, 0.38, pCraft),
+                camZ: lerp(10.5, 9.75, pCraft),
+                wireAmount: craftWire,
+                solidAlpha: craftSolidAlpha,
+                explode: 0,
               }
             : {
-                px: 2.55,
+                px: lerp(1.55, 2.1, pCraft),
                 py: 0.08,
                 pz: 0,
-                rx: lerp(0.36, 0.14, pCraft),
-                ry: lerp(-0.42, 0.28, pCraft) + layerYawBoost,
-                rz: lerp(0.08, 0.02, pCraft),
-                scale: 0.96,
-                camX: -0.15,
-                camY: 0.42,
-                camZ: 10.1,
-                wireAmount: 1,
-                solidAlpha: 0.14,
-                explode: targetExplode,
+                rx: lerp(-0.24, 0.22, pCraft),
+                ry: lerp(-0.58, 0.52, pCraft) + layerYawBoost,
+                rz: lerp(-0.1, 0.06, pCraft),
+                scale: 1.06,
+                camX: lerp(-0.55, 0.35, pCraft),
+                camY: lerp(0.08, 0.52, pCraft),
+                camZ: lerp(10.4, 9.45, pCraft),
+                wireAmount: craftWire,
+                solidAlpha: craftSolidAlpha,
+                explode: 0,
               },
         },
         {
-          // ACT 04: THE MAKER & PHILOSOPHY (Calm solid profile behind right frosted panel)
+          // ACT 04: THE MAKER & PHILOSOPHY (Dismantled steep side-profile & macro counter-spin cleanly inside viewport)
           w: wBio,
           p: isMobile
             ? {
-                px: 0,
-                py: 0.9,
-                pz: -0.3,
-                rx: lerp(0.12, -0.06, pBio),
-                ry: lerp(-0.35, 0.42, pBio),
-                rz: 0,
-                scale: 0.85,
-                camX: 0,
-                camY: 0.1,
-                camZ: 9.2,
+                px: -Math.sin(Math.PI * pBio) * 0.2,
+                py: lerp(0.05, 0.2, pBio),
+                pz: -0.35,
+                rx: lerp(0.55, -0.38, pBio),
+                ry: lerp(0.55, 2.75, pBio),
+                rz: lerp(0.36, -0.28, pBio),
+                scale: 0.66,
+                camX: lerp(0.15, -0.15, pBio),
+                camY: 0.08,
+                camZ: lerp(10.2, 9.6, pBio),
                 wireAmount: 0,
                 solidAlpha: 1,
-                explode: 0,
+                explode: 1.15,
               }
             : {
-                px: 2.05,
-                py: 0.06,
+                px: lerp(0.85, -0.35, pBio),
+                py: lerp(0.06, -0.12, pBio),
                 pz: 0.1,
-                rx: lerp(0.05, -0.1, pBio),
-                ry: lerp(-0.35, 0.48, pBio),
-                rz: lerp(-0.04, 0.04, pBio),
-                scale: 1.16,
-                camX: 0,
-                camY: 0.1,
-                camZ: 8.8,
+                rx: lerp(0.52, -0.42, pBio),
+                ry: lerp(0.52, 2.85, pBio),
+                rz: lerp(0.38, -0.32, pBio),
+                scale: 0.92,
+                camX: lerp(0.25, -0.25, pBio),
+                camY: lerp(0.18, -0.05, pBio),
+                camZ: lerp(10.2, 9.4, pBio),
                 wireAmount: 0,
                 solidAlpha: 1,
-                explode: 0,
+                explode: 1.15,
               },
         },
         {
-          // ACT 05: CONTACT (Fade out cleanly)
-          w: wContact * 0.8,
+          // ACT 05: CONTACT (Dismantled overhead bird's-eye drift transitioning toward footer)
+          w: wContact * 0.85,
           p: {
-            px: 0.0,
-            py: 0.65,
-            pz: -0.5,
-            rx: 0.25,
-            ry: -0.45,
-            rz: 0.04,
-            scale: 0.95,
-            camX: -0.4,
-            camY: 0.8,
-            camZ: 10.4,
+            px: -0.25,
+            py: 0.08,
+            pz: -0.4,
+            rx: 0.95,
+            ry: 3.35,
+            rz: -0.24,
+            scale: 0.82,
+            camX: -0.25,
+            camY: 0.28,
+            camZ: 10.8,
             wireAmount: 0,
-            solidAlpha: 0.8,
+            solidAlpha: 0.85,
+            explode: 1.1,
+          },
+        },
+        {
+          // ACT 06: FOOTER DOCK (Small assembled camera matching footer scale, grows back up on scroll)
+          w: footerDock.w * 1.65,
+          p: {
+            px: footerDock.px,
+            py: footerDock.py,
+            pz: 0,
+            rx: 0.28,
+            ry: -0.42,
+            rz: 0.04,
+            scale: footerDock.scale,
+            camX: 0,
+            camY: 0,
+            camZ: 9.6,
+            wireAmount: 0,
+            solidAlpha: 1,
             explode: 0,
           },
         },
@@ -1140,47 +1173,59 @@ export function UnifiedCameraHome() {
       }
 
       const heroMosaicFade = smoothstep(clamp01(wHero * 1.15));
-      // On mobile, hide the fixed 3D camera cleanly during Act 02 (#projects) and Act 04 (#about-intro) so it never ghosts behind cards
-      const mobileStageVisibility = isMobile ? smoothstep(clamp01(Math.max(wHero, wCraft) * 1.45)) : 1;
+      // On mobile, keep the dismantled camera subtly visible behind overlays during Act 02 and Act 04, and full opacity in Hero/Craft/Footer
+      const mobileStageVisibility = isMobile
+        ? lerp(0.55, 1, smoothstep(clamp01(Math.max(wHero, wCraft, footerDock.w) * 1.45)))
+        : 1;
+      if (footerDock.w > 0.01 && footerDock.footerTop < vh) {
+        host.style.zIndex = '30';
+        host.style.clipPath = `inset(${Math.max(0, Math.round(footerDock.footerTop))}px 0 0 0)`;
+      } else {
+        host.style.zIndex = '0';
+        host.style.clipPath = 'none';
+      }
       return {
         pagePct,
         heroMosaicFade,
         pose: {
           ...out,
           redBlend: targetRedBlend,
-          wireAmount: targetWireAmount,
-          solidAlpha: targetSolidAlpha,
-          explode: targetExplode,
-          canvasOpacity: Math.min(contactFade, mobileStageVisibility),
+          canvasOpacity: mobileStageVisibility,
         },
       };
     };
 
     let hasSnappedInitialPose = false;
+    let lastTimeMs = performance.now();
     let rafId = 0;
     const tick = (timeMs: number) => {
+      const dt = Math.min(0.05, Math.max(0.001, (timeMs - lastTimeMs) * 0.001));
+      lastTimeMs = timeMs;
       const { pose: tgt, pagePct, heroMosaicFade } = computeTargetPose();
-      const k = prefersReduced || !hasSnappedInitialPose ? 1 : 0.085;
+      const kPos = prefersReduced || !hasSnappedInitialPose ? 1 : 1 - Math.exp(-3.8 * dt);
+      const kRot = prefersReduced || !hasSnappedInitialPose ? 1 : 1 - Math.exp(-3.2 * dt);
+      const kMorph = prefersReduced || !hasSnappedInitialPose ? 1 : 1 - Math.exp(-3.0 * dt);
       hasSnappedInitialPose = true;
 
-      cur.px = lerp(cur.px, tgt.px, k);
-      cur.py = lerp(cur.py, tgt.py, k);
-      cur.pz = lerp(cur.pz, tgt.pz, k);
-      cur.rx = lerp(cur.rx, tgt.rx, k);
-      cur.ry = lerp(cur.ry, tgt.ry, k);
-      cur.rz = lerp(cur.rz, tgt.rz, k);
-      cur.scale = lerp(cur.scale, tgt.scale, k);
-      cur.camX = lerp(cur.camX, tgt.camX, k);
-      cur.camY = lerp(cur.camY, tgt.camY, k);
-      cur.camZ = lerp(cur.camZ, tgt.camZ, k);
-      cur.redBlend = lerp(cur.redBlend, tgt.redBlend, k);
-      cur.wireAmount = lerp(cur.wireAmount, tgt.wireAmount, k);
-      cur.solidAlpha = lerp(cur.solidAlpha, tgt.solidAlpha, k);
-      cur.explode = lerp(cur.explode, tgt.explode, k);
-      cur.canvasOpacity = lerp(cur.canvasOpacity, tgt.canvasOpacity, k);
+      cur.px = lerp(cur.px, tgt.px, kPos);
+      cur.py = lerp(cur.py, tgt.py, kPos);
+      cur.pz = lerp(cur.pz, tgt.pz, kPos);
+      cur.rx = lerp(cur.rx, tgt.rx, kRot);
+      cur.ry = lerp(cur.ry, tgt.ry, kRot);
+      cur.rz = lerp(cur.rz, tgt.rz, kRot);
+      cur.scale = lerp(cur.scale, tgt.scale, kPos);
+      cur.camX = lerp(cur.camX, tgt.camX, kPos);
+      cur.camY = lerp(cur.camY, tgt.camY, kPos);
+      cur.camZ = lerp(cur.camZ, tgt.camZ, kPos);
+      cur.redBlend = lerp(cur.redBlend, tgt.redBlend, kMorph);
+      cur.wireAmount = lerp(cur.wireAmount, tgt.wireAmount, kMorph);
+      cur.solidAlpha = lerp(cur.solidAlpha, tgt.solidAlpha, kMorph);
+      cur.explode = lerp(cur.explode, tgt.explode, kMorph);
+      cur.canvasOpacity = lerp(cur.canvasOpacity, tgt.canvasOpacity, kPos);
 
-      curMouseX = lerp(curMouseX, mouseX, 0.05);
-      curMouseY = lerp(curMouseY, mouseY, 0.05);
+      const kMouse = 1 - Math.exp(-4.2 * dt);
+      curMouseX = lerp(curMouseX, mouseX, kMouse);
+      curMouseY = lerp(curMouseY, mouseY, kMouse);
       const t = prefersReduced ? 0 : timeMs * 0.0007;
       driftGroup.position.set(curMouseX * 0.08, Math.sin(t) * 0.035 - curMouseY * 0.05, 0);
       driftGroup.rotation.set(
@@ -1423,7 +1468,7 @@ export function UnifiedCameraHome() {
               >
                 <div
                   ref={mobileMosaicGridRef}
-                  className="grid h-full w-full grid-cols-3 gap-1.5 opacity-[0.66] blur-[4px] saturate-[0.95] will-change-transform sm:grid-cols-5"
+                  className="grid h-full w-full grid-cols-3 gap-0 opacity-[0.66] blur-[4px] saturate-[0.95] will-change-transform sm:grid-cols-5"
                   style={{ transform: 'translate3d(0, 0, 0) scale(1.22)' }}
                 >
                   {heroMosaicItems.map((item, idx) => (
@@ -1456,7 +1501,7 @@ export function UnifiedCameraHome() {
             <div className="hidden h-full w-full lg:block">
               <div
                 ref={desktopMosaicGridRef}
-                className="grid h-full w-full grid-cols-8 gap-1 opacity-[0.24] blur-[9px] saturate-[0.65] will-change-transform"
+                className="grid h-full w-full grid-cols-8 gap-0 opacity-[0.24] blur-[9px] saturate-[0.65] will-change-transform"
                 style={{ transform: 'translate3d(0, 0, 0) scale(1.08)' }}
               >
                 {heroMosaicItems.map((item, idx) => (
@@ -1497,14 +1542,14 @@ export function UnifiedCameraHome() {
               >
                 <div
                   ref={lensInnerGridRef}
-                  className="grid grid-cols-4 gap-1 opacity-100 sm:grid-cols-6 lg:grid-cols-8"
+                  className="grid grid-cols-4 gap-0 opacity-100 sm:grid-cols-6 lg:grid-cols-8"
                 >
                   {heroMosaicItems.map((item, idx) => (
                     <div key={`lens-${item.id}-${idx}`} className="h-full w-full overflow-hidden">
                       <img
                         src={item.src}
                         alt=""
-                        loading="lazy"
+                        loading="eager"
                         decoding="async"
                         className="h-full w-full object-cover object-top"
                       />
@@ -1545,9 +1590,6 @@ export function UnifiedCameraHome() {
           }}
         />
         <DesignGridOverlay opacity={redBlend} />
-
-        {/* Live 3D WebGL Canvas */}
-        <div ref={canvasHostRef} className="relative z-10 h-full w-full" />
 
         {/* 3D Camera Autofocus Loader */}
         <div
@@ -1592,6 +1634,12 @@ export function UnifiedCameraHome() {
           />
         </div>
       </div>
+
+      {/* Live Transparent 3D WebGL Canvas (lifted to z-30 only when docked inside Footer) */}
+      <div
+        ref={canvasHostRef}
+        className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+      />
 
       {/* 5-ACT EDITORIAL PORTFOLIO FLOW */}
       <div className="relative z-10">
@@ -1960,10 +2008,10 @@ export function UnifiedCameraHome() {
 
             {/* Right: Theme-Aware Frosted Manifesto revealing 3D camera behind it */}
             <div
-              className="flex flex-col justify-between px-6 py-12 backdrop-blur-[12px] transition-colors duration-300 sm:px-10 sm:py-14 lg:col-span-7 lg:px-14 lg:py-14 xl:px-20"
+              className="flex flex-col justify-between px-6 py-12 backdrop-blur-[6px] transition-colors duration-300 sm:px-10 sm:py-14 lg:col-span-7 lg:px-14 lg:py-14 xl:px-20"
               style={{
                 backgroundColor:
-                  theme === 'dark' ? 'rgba(21, 21, 19, 0.88)' : 'rgba(239, 238, 235, 0.9)',
+                  theme === 'dark' ? 'rgba(21, 21, 19, 0.72)' : 'rgba(239, 238, 235, 0.76)',
               }}
             >
               <div>
