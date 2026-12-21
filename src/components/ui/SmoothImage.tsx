@@ -20,6 +20,7 @@ export function SmoothImage({
   wrapperClassName = 'relative h-full w-full overflow-hidden',
   shimmerClassName = 'bg-[#161614]',
   priority = false,
+  loadingMinHeightClass = '',
   loading = priority ? 'eager' : 'lazy',
   decoding = 'async',
   fetchPriority,
@@ -53,7 +54,7 @@ export function SmoothImage({
   };
 
   return (
-    <div className={wrapperClassName}>
+    <div className={`${wrapperClassName} ${!loaded && loadingMinHeightClass ? loadingMinHeightClass : ''}`}>
       {!loaded && (
         <div
           aria-hidden="true"

@@ -23,7 +23,13 @@ interface PhotoGalleryViewProps {
   };
 }
 
-const GRID_BATCH_SIZE = 24;
+const GRID_BATCH_SIZE = 12;
+
+function getDesktopColCount(width: number): number {
+  if (width >= 1280) return 4;
+  if (width >= 1024) return 3;
+  return 2;
+}
 
 export function PhotoGalleryView({
   division,
@@ -41,8 +47,20 @@ export function PhotoGalleryView({
   const [viewMode, setViewMode] = useState<'grid' | 'albums'>('grid');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [visibleCount, setVisibleCount] = useState(GRID_BATCH_SIZE);
+  const [desktopCols, setDesktopCols] = useState(() =>
+    typeof window === 'undefined' ? 3 : getDesktopColCount(window.innerWidth)
+  );
   const gridRef = useRef<HTMLDivElement | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const onResize = () => {
+      const next = getDesktopColCount(window.innerWidth);
+      setDesktopCols((prev) => (prev === next ? prev : next));
+    };
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   const divisionAlbums = useMemo(
     () => albums.filter((a) => a.division === division),
@@ -128,7 +146,7 @@ export function PhotoGalleryView({
           setVisibleCount((prev) => Math.min(filtered.length, prev + GRID_BATCH_SIZE));
         }
       },
-      { rootMargin: '900px 0px' }
+      { rootMargin: '1200px 0px' }
     );
 
     observer.observe(sentinel);
@@ -476,48 +494,90 @@ export function PhotoGalleryView({
           key={`${selectedCategory}-${selectedAlbumId ?? 'all'}-${viewMode}`}
           className="bg-[#0D0D0B] sm:bg-transparent"
         >
+          {/* Mobile (< sm): Instagram-style multi-column grid with 2px black bars */}
           <div
             ref={gridRef}
-            className="grid w-full gap-[2px] bg-[#0D0D0B] p-[2px] [grid-template-columns:repeat(auto-fill,minmax(115px,1fr))] sm:block sm:columns-2 sm:gap-0 sm:gap-x-0 sm:gap-y-0 sm:bg-transparent sm:p-0 lg:columns-3 xl:columns-4"
+            className="grid w-full gap-[2px] bg-[#0D0D0B] p-[2px] [grid-template-columns:repeat(auto-fill,minmax(115px,1fr))] sm:hidden"
           >
-          {filtered.slice(0, visibleCount).map((photo, realIdx) => (
-            <article
-              key={photo.id}
-              onClick={() => setLightboxIndex(realIdx)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  setLightboxIndex(realIdx);
-                }
-              }}
-              data-cursor="INSPECT"
-              style={{
-                contentVisibility: 'auto',
-                containIntrinsicSize: '260px 325px',
-              }}
-              className="gallery-plate group relative mb-0 block w-full break-inside-avoid cursor-pointer overflow-hidden bg-transparent active:scale-[0.98] sm:mb-0"
-            >
-              <SmoothImage
-                src={photo.thumbSrc || photo.src}
-                alt={photo.alt}
-                priority={realIdx < 9}
-                wrapperClassName="relative aspect-[4/5] w-full overflow-hidden sm:aspect-auto"
-                className="block h-full w-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-[1.03] sm:h-auto"
-              />
-              <div className="pointer-events-none absolute inset-0 hidden flex-col justify-end bg-gradient-to-t from-black/70 via-transparent to-transparent p-4 opacity-0 transition-opacity duration-300 group-hover:opacity-100 sm:flex sm:p-5">
-                <div className="flex items-end justify-between gap-3 text-white">
-                  <div className="min-w-0">
-                    <div className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#FF6B6B]">
-                      {photo.frameNumber} · {isSouthframe ? photo.clientOrSeries : photo.category}
-                    </div>
-                  </div>
-                  <Maximize2 className="h-4 w-4 shrink-0 text-white" />
-                </div>
+            {filtered.slice(0, visibleCount).map((photo, realIdx) => (
+              <article
+                key={photo.id}
+                onClick={() => setLightboxIndex(realIdx)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setLightboxIndex(realIdx);
+                  }
+                }}
+                data-cursor="INSPECT"
+                style={{
+                  contentVisibility: 'auto',
+                  containIntrinsicSize: '140px 175px',
+                }}
+                className="gallery-plate group relative block w-full cursor-pointer overflow-hidden bg-transparent active:scale-[0.98]"
+              >
+                <SmoothImage
+                  src={photo.thumbSrc || photo.src}
+                  alt={photo.alt}
+                  priority={realIdx < 9}
+                  wrapperClassName="relative aspect-[4/5] w-full overflow-hidden"
+                  className="block h-full w-full object-cover object-top"
+                />
+              </article>
+            ))}
+          </div>
+
+          {/* Desktop / Tablet (sm+): Stable explicit masonry columns (appending batches never reflows existing photos) */}
+          <div className="hidden w-full items-start sm:flex">
+            {Array.from({ length: desktopCols }).map((_, colIdx) => (
+              <div key={`col-${colIdx}`} className="flex min-w-0 flex-1 flex-col">
+                {filtered
+                  .slice(0, visibleCount)
+                  .map((photo, realIdx) => ({ photo, realIdx }))
+                  .filter(({ realIdx }) => realIdx % desktopCols === colIdx)
+                  .map(({ photo, realIdx }) => (
+                    <article
+                      key={photo.id}
+                      onClick={() => setLightboxIndex(realIdx)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setLightboxIndex(realIdx);
+                        }
+                      }}
+                      data-cursor="INSPECT"
+                      style={{
+                        contentVisibility: 'auto',
+                        containIntrinsicSize: '340px 380px',
+                      }}
+                      className="gallery-plate group relative block w-full cursor-pointer overflow-hidden bg-transparent"
+                    >
+                      <SmoothImage
+                        src={photo.thumbSrc || photo.src}
+                        alt={photo.alt}
+                        priority={realIdx < 8}
+                        loadingMinHeightClass="min-h-[220px]"
+                        wrapperClassName="relative w-full overflow-hidden"
+                        className="block h-auto w-full transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                      />
+                      <div className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/70 via-transparent to-transparent p-5 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                        <div className="flex items-end justify-between gap-3 text-white">
+                          <div className="min-w-0">
+                            <div className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#FF6B6B]">
+                              {photo.frameNumber} · {isSouthframe ? photo.clientOrSeries : photo.category}
+                            </div>
+                          </div>
+                          <Maximize2 className="h-4 w-4 shrink-0 text-white" />
+                        </div>
+                      </div>
+                    </article>
+                  ))}
               </div>
-            </article>
-          ))}
+            ))}
           </div>
           {visibleCount < filtered.length && (
             <div ref={sentinelRef} className="h-6 w-full" aria-hidden="true" />
