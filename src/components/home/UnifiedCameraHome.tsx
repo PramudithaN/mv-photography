@@ -12,6 +12,7 @@ import { SOUTHFRAME_PHOTOS } from '../../data/southframe';
 import { assetUrl } from '../../utils/assetPath';
 import { scrollToHomeSection } from '../../utils/scrollToSection';
 import { SelectedProjectsSection } from './SelectedProjectsSection';
+import { SmoothImage } from '../ui/SmoothImage';
 
 function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
@@ -1380,11 +1381,10 @@ export function UnifiedCameraHome() {
                 >
                   {heroMosaicItems.map((item, idx) => (
                     <div key={`bg-mob-${item.id}-${idx}`} className="h-full w-full overflow-hidden">
-                      <img
+                      <SmoothImage
                         src={item.src}
                         alt=""
-                        loading="lazy"
-                        decoding="async"
+                        loading="eager"
                         className="h-full w-full object-cover object-top"
                       />
                     </div>
@@ -1414,11 +1414,10 @@ export function UnifiedCameraHome() {
               >
                 {heroMosaicItems.map((item, idx) => (
                   <div key={`bg-${item.id}-${idx}`} className="h-full w-full overflow-hidden">
-                    <img
+                    <SmoothImage
                       src={item.src}
                       alt=""
-                      loading="lazy"
-                      decoding="async"
+                      loading="eager"
                       className="h-full w-full object-cover object-top"
                     />
                   </div>

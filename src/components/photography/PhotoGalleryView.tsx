@@ -4,6 +4,7 @@ import { animate, stagger } from 'animejs';
 import { ArrowLeft, ArrowUpRight, FolderOpen, Grid3X3, Maximize2 } from 'lucide-react';
 import type { PhotoItem, PhotographyDivision } from '../../types/portfolio';
 import { usePortfolio } from '../../context/PortfolioContext';
+import { SmoothImage } from '../ui/SmoothImage';
 import { ExifLightbox } from './ExifLightbox';
 
 interface PhotoGalleryViewProps {
@@ -383,11 +384,9 @@ export function PhotoGalleryView({
                   >
                     <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#0D0D0B]">
                       {coverPhoto ? (
-                        <img
+                        <SmoothImage
                           src={coverPhoto.thumbSrc || coverPhoto.src}
                           alt={album.name}
-                          loading="lazy"
-                          decoding="async"
                           className="h-full w-full object-cover object-top transition-transform duration-700 group-hover:scale-105"
                         />
                       ) : (
@@ -458,11 +457,10 @@ export function PhotoGalleryView({
               data-cursor="INSPECT"
               className="gallery-plate group relative mb-0 block w-full break-inside-avoid cursor-pointer overflow-hidden bg-[#0D0D0B] active:scale-[0.99]"
             >
-              <img
+              <SmoothImage
                 src={photo.thumbSrc || photo.src}
                 alt={photo.alt}
-                loading="lazy"
-                decoding="async"
+                wrapperClassName="relative min-h-[220px] w-full overflow-hidden"
                 className="block h-auto w-full transition-transform duration-700 ease-out group-hover:scale-[1.03]"
               />
               <div className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/75 via-transparent to-transparent p-4 opacity-100 transition-opacity duration-300 sm:p-5 sm:opacity-0 sm:group-hover:opacity-100">

@@ -7,6 +7,7 @@ import {
   type MoodboardItem,
 } from '../data/designMoodboards';
 import { usePortfolio } from '../context/PortfolioContext';
+import { SmoothImage } from '../components/ui/SmoothImage';
 import {
   extractPaletteFromUrl,
   isDefaultFallbackSwatches,
@@ -279,11 +280,9 @@ export function DesignWorksPage() {
                     }`}
                   >
                     <div className={`${aspectClass} w-full overflow-hidden`}>
-                      <img
+                      <SmoothImage
                         src={item.thumbSrc || item.src}
                         alt={item.alt}
-                        loading="lazy"
-                        decoding="async"
                         className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
                       />
                     </div>

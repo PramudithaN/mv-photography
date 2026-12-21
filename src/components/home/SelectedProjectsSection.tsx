@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
 import { usePortfolio } from '../../context/PortfolioContext';
+import { SmoothImage } from '../ui/SmoothImage';
 import type { PhotoItem } from '../../types/portfolio';
 
 function DraggableAutoScrollRow({
@@ -410,11 +411,9 @@ export function SelectedProjectsSection() {
               }`}
             >
               <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#0D0D0B] md:aspect-[4/5]">
-                <img
+                <SmoothImage
                   src={portal.image}
                   alt={portal.imageAlt}
-                  loading="lazy"
-                  decoding="async"
                   className="h-full w-full object-cover object-top transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05]"
                 />
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent opacity-80 transition-opacity duration-300 group-hover:opacity-65" />
@@ -505,11 +504,9 @@ export function SelectedProjectsSection() {
                       className="group relative block h-[180px] w-auto shrink-0 overflow-hidden bg-[#0D0D0B] sm:h-[220px] lg:h-[250px]"
                     >
                       <div className={`${tile.aspectClass} h-full`}>
-                        <img
+                        <SmoothImage
                           src={tile.src}
                           alt={tile.alt}
-                          loading="lazy"
-                          decoding="async"
                           draggable={false}
                           className="h-full w-full object-cover object-top transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/row:grayscale group-hover/row:brightness-[0.82] group-hover:!grayscale-0 group-hover:!brightness-100 group-hover:scale-[1.05]"
                         />
@@ -540,11 +537,9 @@ export function SelectedProjectsSection() {
                       className="group relative block h-[165px] w-auto shrink-0 overflow-hidden bg-[#1A1A18] sm:h-[205px] lg:h-[235px]"
                     >
                       <div className={`${tile.aspectClass} h-full`}>
-                        <img
+                        <SmoothImage
                           src={tile.src}
                           alt={tile.alt}
-                          loading="lazy"
-                          decoding="async"
                           draggable={false}
                           className="h-full w-full object-cover transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/row:grayscale group-hover/row:brightness-[0.82] group-hover:!grayscale-0 group-hover:!brightness-100 group-hover:scale-[1.05]"
                         />
