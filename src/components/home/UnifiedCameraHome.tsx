@@ -876,7 +876,9 @@ export function UnifiedCameraHome() {
         const lookScale = 1 - 0.25 * (camZ / Math.max(1, camZ - 0.1));
         const py =
           (ndcY * halfVisibleH + camY * (0.1 / Math.max(1, camZ - 0.1))) / lookScale;
-        const targetScale = isMobile ? 0.19 : 0.22;
+        const targetScale = isMobile
+          ? Math.min(0.28, Math.max(0.2, (r.height / 72) * 0.24))
+          : Math.min(0.3, Math.max(0.22, (r.height / 112) * 0.25));
         return { w: enter, px, py, scale: targetScale, footerTop };
       })();
 
@@ -1648,7 +1650,7 @@ export function UnifiedCameraHome() {
           ref={heroSecRef}
           onMouseMove={handleHeroMouseMove}
           onMouseLeave={handleHeroMouseLeave}
-          className="relative flex min-h-[100svh] flex-col justify-between overflow-hidden border-b-[1.5px] border-[var(--border-rule)] px-6 pt-20 pb-[64px] sm:px-10 sm:pt-24 sm:pb-16 lg:px-16 lg:pt-28 lg:pb-8"
+          className="relative flex min-h-[100svh] flex-col justify-between overflow-hidden border-b-[1.5px] border-[var(--border-rule)] px-6 pt-16 pb-[64px] min-[360px]:pt-20 sm:px-10 sm:pt-24 sm:pb-16 lg:px-16 lg:pt-28 lg:pb-8"
         >
           {/* Subtle Architectural Watermark & Studio Corner Crop Marks */}
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -1692,7 +1694,7 @@ export function UnifiedCameraHome() {
               </div>
 
               <h1
-                className="hero-rise mt-3 w-fit text-[clamp(2.85rem,8vw,7.25rem)] font-medium leading-[0.86] tracking-[-0.04em] text-[var(--text-primary)] sm:mt-4"
+                className="hero-rise mt-3 w-fit text-[clamp(2.35rem,8vw,7.25rem)] font-medium leading-[0.86] tracking-[-0.04em] text-[var(--text-primary)] sm:mt-4"
                 style={{ animationDelay: '150ms' }}
               >
                 Minindu
@@ -1701,7 +1703,7 @@ export function UnifiedCameraHome() {
               </h1>
 
               <p
-                className="hero-rise mt-3 max-w-md text-[15px] leading-[1.5] tracking-[-0.01em] text-[var(--text-secondary)] sm:mt-5 sm:text-lg sm:leading-[1.55]"
+                className="hero-rise mt-3 max-w-md text-[13.5px] leading-[1.5] tracking-[-0.01em] text-[var(--text-secondary)] min-[360px]:text-[15px] sm:mt-5 sm:text-lg sm:leading-[1.55]"
                 style={{ animationDelay: '250ms' }}
               >
                 Crafting bold brand identities, surreal photo manipulations, and commercial photography across Sri Lanka and worldwide.
@@ -1736,7 +1738,7 @@ export function UnifiedCameraHome() {
               <div
                 ref={mobileHeroStageRef}
                 aria-hidden="true"
-                className="pointer-events-none relative my-2.5 flex min-h-[132px] max-h-[420px] w-full flex-1 flex-col justify-between p-2.5 sm:my-3 lg:hidden"
+                className="pointer-events-none relative my-1.5 flex min-h-[96px] max-h-[420px] w-full flex-1 flex-col justify-between p-2.5 min-[360px]:my-2.5 min-[360px]:min-h-[132px] sm:my-3 lg:hidden"
               >
                 {/* Corner Crop Brackets */}
                 <span className="absolute left-0 top-0 h-3.5 w-3.5 border-l border-t border-[var(--text-primary)]/45" />
@@ -2188,12 +2190,12 @@ export function UnifiedCameraHome() {
           ref={contactSecRef}
           className="relative z-20 border-t-[3px] border-[#D12424] bg-[var(--bg-primary)] px-6 py-20 sm:px-10 lg:px-16 lg:py-28"
         >
-          <div className="mx-auto mb-8 flex max-w-[1440px] items-center justify-between border-b border-[var(--border-rule)] pb-4">
-            <span className="inline-flex items-center gap-2 border border-[var(--border-rule)] bg-[var(--bg-card)] px-2.5 py-1 font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-[var(--text-primary)]">
+          <div className="mx-auto mb-8 flex max-w-[1440px] flex-wrap items-center justify-between gap-2 border-b border-[var(--border-rule)] pb-4">
+            <span className="inline-flex items-center gap-2 whitespace-nowrap border border-[var(--border-rule)] bg-[var(--bg-card)] px-2.5 py-1 font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-[var(--text-primary)]">
               <span className="h-1.5 w-1.5 bg-[#D12424]" />
               05 · Contact &amp; Commissions
             </span>
-            <span className="font-archivo text-[10px] tracking-[0.1em] uppercase text-[var(--text-secondary)]">
+            <span className="whitespace-nowrap font-archivo text-[10px] tracking-[0.1em] uppercase text-[var(--text-secondary)]">
               Direct Inquiry
             </span>
           </div>
@@ -2289,7 +2291,7 @@ export function UnifiedCameraHome() {
                   Connect &amp; Channels
                 </div>
 
-                <div className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-3">
+                <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
                   {site.socials.map((soc, idx) => {
                     const isWhatsapp = `${soc.id} ${soc.label}`.toLowerCase().includes('whatsapp');
                     const displayHandle = isWhatsapp ? formatDisplayPhone(soc.handle) : soc.handle;

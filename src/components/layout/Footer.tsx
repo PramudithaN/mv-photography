@@ -23,7 +23,7 @@ export function Footer() {
         <div className="pr-2">
           <Link
             to="/"
-            className="inline-flex items-start select-none whitespace-nowrap text-[clamp(1.85rem,8.4vw,8rem)] font-medium leading-[0.88] tracking-[-0.04em] uppercase text-white transition-colors duration-300 hover:text-[var(--accent-primary)]"
+            className="inline-flex items-start select-none whitespace-nowrap text-[clamp(1.2rem,7.2vw,8rem)] font-medium leading-[0.88] tracking-[-0.04em] uppercase text-white transition-colors duration-300 hover:text-[var(--accent-primary)]"
             data-cursor="HOME"
           >
             <span>{site.brandWordmark}</span>
@@ -57,26 +57,28 @@ export function Footer() {
           </div>
 
           <div className="flex flex-col items-start gap-4 lg:items-end">
-            {/* Reserved optical dock where the 3D camera lands at the bottom of the page */}
-            <div
-              id="footer-camera-anchor"
-              aria-hidden="true"
-              className="pointer-events-none h-24 w-36 sm:h-28 sm:w-44"
-            />
-            <div className="flex flex-wrap items-center gap-3">
-              {site.socials.map((social, idx) => (
-                <a
-                  key={`${social.id}-${social.handle || idx}`}
-                  href={social.href}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  aria-label={`${social.label} (${social.handle})`}
-                  title={`${social.label}: ${social.handle}`}
-                  className="inline-flex h-9 w-9 items-center justify-center border border-white/15 text-white/85 transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
-                >
-                  <SocialIcon id={social.id} className="h-4 w-4" />
-                </a>
-              ))}
+            <div className="flex w-full flex-wrap items-center justify-between gap-3 lg:w-auto lg:flex-col lg:items-end lg:gap-4">
+              {/* Reserved optical dock where the 3D camera lands at the bottom of the page */}
+              <div
+                id="footer-camera-anchor"
+                aria-hidden="true"
+                className="pointer-events-none order-2 h-14 w-20 shrink-0 lg:order-1 lg:h-28 lg:w-48"
+              />
+              <div className="order-1 flex flex-wrap items-center gap-3 lg:order-2">
+                {site.socials.map((social, idx) => (
+                  <a
+                    key={`${social.id}-${social.handle || idx}`}
+                    href={social.href}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    aria-label={`${social.label} (${social.handle})`}
+                    title={`${social.label}: ${social.handle}`}
+                    className="inline-flex h-9 w-9 items-center justify-center border border-white/15 text-white/85 transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
+                  >
+                    <SocialIcon id={social.id} className="h-4 w-4" />
+                  </a>
+                ))}
+              </div>
             </div>
 
             <button
