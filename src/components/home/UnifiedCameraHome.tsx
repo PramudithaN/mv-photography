@@ -259,6 +259,8 @@ export function UnifiedCameraHome() {
   const lensContainerRef = useRef<HTMLDivElement | null>(null);
   const mobileMosaicGridRef = useRef<HTMLDivElement | null>(null);
   const mobileMosaicDriftRef = useRef(0);
+  const desktopMosaicGridRef = useRef<HTMLDivElement | null>(null);
+  const desktopMosaicDriftRef = useRef(0);
   const lensSmoothedRef = useRef<{ x: number; y: number; initialized: boolean; opacity: number }>({
     x: 0,
     y: 0,
@@ -377,6 +379,16 @@ export function UnifiedCameraHome() {
       mobGrid.style.transform = `translate3d(0, ${mobileMosaicDriftRef.current.toFixed(1)}px, 0) scale(1.22)`;
     }
 
+    // Smooth, slow scroll-driven parallax on desktop background grid (synced with liquid-glass lens)
+    const deskGrid = desktopMosaicGridRef.current;
+    if (isDesktop && deskGrid && heroBottom > 0) {
+      const targetDriftY = Math.max(-180, Math.min(0, -window.scrollY * 0.22));
+      desktopMosaicDriftRef.current = smoothStep
+        ? lerp(desktopMosaicDriftRef.current, targetDriftY, 0.08)
+        : targetDriftY;
+      deskGrid.style.transform = `translate3d(0, ${desktopMosaicDriftRef.current.toFixed(1)}px, 0) scale(1.08)`;
+    }
+
     if (!dome) return;
 
     // Skip GPU work entirely when hero is scrolled out of view
@@ -413,7 +425,7 @@ export function UnifiedCameraHome() {
     if (inner) {
       const zoom = 1.28;
       const offsetX = x - x * zoom - (x - LENS_HALF);
-      const offsetY = y - y * zoom - (y - LENS_HALF);
+      const offsetY = y - y * zoom - (y - LENS_HALF) + desktopMosaicDriftRef.current * zoom;
       inner.style.width = `${vw}px`;
       inner.style.height = `${vh}px`;
       inner.style.transformOrigin = '0 0';
@@ -1395,7 +1407,11 @@ export function UnifiedCameraHome() {
 
             {/* Desktop: Full-bleed blurred mosaic behind interactive liquid-glass lens */}
             <div className="hidden h-full w-full lg:block">
-              <div className="grid h-full w-full scale-[1.04] grid-cols-8 gap-1 opacity-[0.24] blur-[9px] saturate-[0.65]">
+              <div
+                ref={desktopMosaicGridRef}
+                className="grid h-full w-full grid-cols-8 gap-1 opacity-[0.24] blur-[9px] saturate-[0.65] will-change-transform"
+                style={{ transform: 'translate3d(0, 0, 0) scale(1.08)' }}
+              >
                 {heroMosaicItems.map((item, idx) => (
                   <div key={`bg-${item.id}-${idx}`} className="h-full w-full overflow-hidden">
                     <img
