@@ -45,8 +45,302 @@ function formatDisplayPhone(raw: string): string {
   return trimmed.replace(/^\+94\s*0(\d)/, '+94 $1');
 }
 
-// Module-level session flag so the wireframe-first loading reveal only runs once per visit
+// Module-level session flag & persistent Three.js engine so the 3D camera loads once and appears instantaneously on return
 let hasCompletedCameraIntro = false;
+
+interface PersistentCameraEngine {
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  renderer: THREE.WebGLRenderer;
+  driftGroup: THREE.Group;
+  pivotRoot: THREE.Group;
+  bodyGroup: THREE.Group;
+  lensGroup: THREE.Group;
+  parts: Record<string, THREE.Object3D | undefined>;
+  originPos: Record<string, THREE.Vector3>;
+  partBoost: Record<string, number>;
+  edgeMat: THREE.LineBasicMaterial;
+  wireframeMat: THREE.LineBasicMaterial;
+  wireGeometries: Array<{ geo: THREE.BufferGeometry; maxCount: number }>;
+  trackedMaterials: Array<{
+    mat: THREE.Material;
+    origOpacity: number;
+    origTransparent: boolean;
+    origDepthWrite: boolean;
+    origVisible: boolean;
+  }>;
+  isModelReady: boolean;
+  modelLoadStarted: boolean;
+  onReadyCallbacks: Set<() => void>;
+  startModelLoad: () => void;
+}
+
+let persistentEngine: PersistentCameraEngine | null = null;
+
+function getOrCreatePersistentEngine(width: number, height: number): PersistentCameraEngine {
+  if (persistentEngine) return persistentEngine;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(32, width / height, 0.05, 100);
+  camera.position.set(0, 0.1, 8.8);
+  camera.lookAt(0, 0, 0.15);
+
+  const hemiLight = new THREE.HemisphereLight(0xffffff, 0xc8c6c2, 1.55);
+  scene.add(hemiLight);
+  const keyLight = new THREE.DirectionalLight(0xffffff, 2.15);
+  keyLight.position.set(-4.5, 6.5, 7.5);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.width = 1024;
+  keyLight.shadow.mapSize.height = 1024;
+  keyLight.shadow.camera.near = 1;
+  keyLight.shadow.camera.far = 24;
+  keyLight.shadow.camera.left = -3.5;
+  keyLight.shadow.camera.right = 3.5;
+  keyLight.shadow.camera.top = 3.5;
+  keyLight.shadow.camera.bottom = -3.5;
+  keyLight.shadow.bias = -0.0005;
+  keyLight.shadow.normalBias = 0.025;
+  scene.add(keyLight);
+
+  const fillLight = new THREE.DirectionalLight(0xf5f3ef, 1.15);
+  fillLight.position.set(5, -3, 5);
+  scene.add(fillLight);
+
+  const rimLight = new THREE.DirectionalLight(0xffffff, 0.95);
+  rimLight.position.set(0.5, 5, -6);
+  scene.add(rimLight);
+
+  const renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    alpha: true,
+    powerPreference: 'high-performance',
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(width, height);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+
+  const envCanvas = document.createElement('canvas');
+  envCanvas.width = 512;
+  envCanvas.height = 256;
+  const ectx = envCanvas.getContext('2d');
+  if (ectx) {
+    const bgGrad = ectx.createLinearGradient(0, 0, 0, 256);
+    bgGrad.addColorStop(0, '#181816');
+    bgGrad.addColorStop(0.5, '#0d0d0b');
+    bgGrad.addColorStop(1, '#141412');
+    ectx.fillStyle = bgGrad;
+    ectx.fillRect(0, 0, 512, 256);
+
+    const softLeft = ectx.createLinearGradient(40, 20, 190, 95);
+    softLeft.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+    softLeft.addColorStop(1, 'rgba(239, 238, 235, 0.15)');
+    ectx.fillStyle = softLeft;
+    ectx.fillRect(40, 22, 145, 54);
+
+    ectx.fillStyle = 'rgba(239, 238, 235, 0.65)';
+    ectx.fillRect(320, 32, 120, 28);
+
+    ectx.fillStyle = 'rgba(209, 36, 36, 0.55)';
+    ectx.fillRect(90, 145, 130, 18);
+    ectx.fillStyle = 'rgba(239, 238, 235, 0.35)';
+    ectx.fillRect(250, 148, 165, 12);
+  }
+  const envTex = new THREE.CanvasTexture(envCanvas);
+  envTex.mapping = THREE.EquirectangularReflectionMapping;
+  envTex.colorSpace = THREE.SRGBColorSpace;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envRT = pmrem.fromEquirectangular(envTex);
+  const lensEnvTex = envRT.texture;
+  envTex.dispose();
+  pmrem.dispose();
+
+  const driftGroup = new THREE.Group();
+  const pivotRoot = new THREE.Group();
+  const bodyGroup = new THREE.Group();
+  const lensGroup = new THREE.Group();
+  pivotRoot.add(bodyGroup);
+  pivotRoot.add(lensGroup);
+  driftGroup.add(pivotRoot);
+  scene.add(driftGroup);
+
+  const parts: Record<string, THREE.Object3D | undefined> = {};
+  const originPos: Record<string, THREE.Vector3> = {};
+  const partBoost: Record<string, number> = {};
+
+  const edgeMat = new THREE.LineBasicMaterial({
+    color: 0xefeeeb,
+    transparent: true,
+    opacity: 0.18,
+    depthWrite: false,
+  });
+  const wireframeMat = new THREE.LineBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0,
+    visible: false,
+    depthTest: false,
+    depthWrite: false,
+  });
+  const wireGeometries: Array<{ geo: THREE.BufferGeometry; maxCount: number }> = [];
+  const trackedMaterials: PersistentCameraEngine['trackedMaterials'] = [];
+  const seenMaterials = new Set<THREE.Material>();
+  const onReadyCallbacks = new Set<() => void>();
+
+  const engine: PersistentCameraEngine = {
+    scene,
+    camera,
+    renderer,
+    driftGroup,
+    pivotRoot,
+    bodyGroup,
+    lensGroup,
+    parts,
+    originPos,
+    partBoost,
+    edgeMat,
+    wireframeMat,
+    wireGeometries,
+    trackedMaterials,
+    isModelReady: false,
+    modelLoadStarted: false,
+    onReadyCallbacks,
+    startModelLoad: () => {
+      if (engine.modelLoadStarted) return;
+      engine.modelLoadStarted = true;
+
+      const dracoLoader = new DRACOLoader();
+      dracoLoader.setDecoderPath(assetUrl('draco/'));
+      const loader = new GLTFLoader();
+      loader.setDRACOLoader(dracoLoader);
+
+      loader.load(
+        assetUrl('models/poliphemus-mkii.glb'),
+        (gltf) => {
+          const model = gltf.scene;
+          model.scale.setScalar(1.72);
+          const pendingMeshes: THREE.Mesh[] = [];
+
+          model.traverse((obj) => {
+            if (obj instanceof THREE.Mesh) {
+              obj.castShadow = true;
+              obj.receiveShadow = true;
+              const isFrontGlass =
+                obj.name === 'frontGlass' || obj.parent?.name === 'frontGlass';
+              const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+              const updatedMats = mats.map((m) => {
+                if (!m) return m;
+                if (
+                  isFrontGlass &&
+                  (m instanceof THREE.MeshStandardMaterial ||
+                    m instanceof THREE.MeshPhysicalMaterial)
+                ) {
+                  const lum = m.color.r * 0.299 + m.color.g * 0.587 + m.color.b * 0.114;
+                  if (lum < 0.25) {
+                    const glassMat = m.clone();
+                    glassMat.color.setHex(0x0b0d10);
+                    glassMat.roughness = 0.04;
+                    glassMat.metalness = 0.22;
+                    glassMat.envMap = lensEnvTex;
+                    glassMat.envMapIntensity = 2.6;
+                    if (glassMat instanceof THREE.MeshPhysicalMaterial) {
+                      glassMat.clearcoat = 1;
+                      glassMat.clearcoatRoughness = 0.03;
+                      glassMat.reflectivity = 1;
+                    }
+                    glassMat.needsUpdate = true;
+                    return glassMat;
+                  }
+                }
+                return m;
+              });
+              obj.material = Array.isArray(obj.material) ? updatedMats : updatedMats[0];
+
+              updatedMats.forEach((m) => {
+                if (m && !seenMaterials.has(m)) {
+                  seenMaterials.add(m);
+                  trackedMaterials.push({
+                    mat: m,
+                    origOpacity: m.opacity,
+                    origTransparent: m.transparent,
+                    origDepthWrite: m.depthWrite,
+                    origVisible: m.visible,
+                  });
+                }
+              });
+
+              const fullWire = new THREE.WireframeGeometry(obj.geometry);
+              const maxCount = fullWire.attributes.position?.count ?? 0;
+              fullWire.setDrawRange(0, 0);
+              wireGeometries.push({ geo: fullWire, maxCount });
+              const wireLines = new THREE.LineSegments(fullWire, wireframeMat);
+              wireLines.renderOrder = 2;
+              obj.add(wireLines);
+
+              pendingMeshes.push(obj);
+            }
+          });
+
+          const byName = (name: string) => model.getObjectByName(name);
+          const bodyNames = ['chassis', 'leftModule', 'rightModule', 'frontGrip', 'topControls', 'evfModule'] as const;
+          const lensNames = ['throatCollar', 'rearLensRing', 'apertureBarrel', 'focusBarrel', 'frontGlass'] as const;
+
+          bodyNames.forEach((name) => {
+            const obj = byName(name);
+            if (obj) {
+              parts[name] = obj;
+              originPos[name] = obj.position.clone();
+              partBoost[name] = 0;
+              bodyGroup.add(obj);
+            }
+          });
+          lensNames.forEach((name) => {
+            const obj = byName(name);
+            if (obj) {
+              parts[name] = obj;
+              originPos[name] = obj.position.clone();
+              partBoost[name] = 0;
+              lensGroup.add(obj);
+            }
+          });
+
+          renderer.compile(scene, camera);
+
+          let meshCursor = 0;
+          const processEdgeBatch = () => {
+            const batchEnd = Math.min(pendingMeshes.length, meshCursor + 4);
+            for (; meshCursor < batchEnd; meshCursor++) {
+              const meshObj = pendingMeshes[meshCursor];
+              const edges = new THREE.EdgesGeometry(meshObj.geometry, 28);
+              const lines = new THREE.LineSegments(edges, edgeMat);
+              lines.renderOrder = 1;
+              meshObj.add(lines);
+            }
+            if (meshCursor < pendingMeshes.length) {
+              requestAnimationFrame(processEdgeBatch);
+            } else {
+              engine.isModelReady = true;
+              dracoLoader.dispose();
+              onReadyCallbacks.forEach((cb) => cb());
+              onReadyCallbacks.clear();
+            }
+          };
+          requestAnimationFrame(processEdgeBatch);
+        },
+        undefined,
+        (err) => {
+          engine.modelLoadStarted = false;
+          console.error('Failed to load poliphemus-mkii.glb:', err);
+        }
+      );
+    },
+  };
+
+  persistentEngine = engine;
+  return engine;
+}
 
 function DesignGridOverlay({ opacity }: { opacity: number }) {
   if (opacity <= 0.01) return null;
@@ -542,283 +836,67 @@ export function UnifiedCameraHome() {
     if (!storyEl || !host) return;
 
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const scene = new THREE.Scene();
     const width = host.clientWidth || window.innerWidth;
     const height = host.clientHeight || window.innerHeight;
 
-    const camera = new THREE.PerspectiveCamera(32, width / height, 0.05, 100);
-    camera.position.set(0, 0.1, 8.8);
-    camera.lookAt(0, 0, 0.15);
+    const engine = getOrCreatePersistentEngine(width, height);
+    const {
+      scene,
+      camera,
+      renderer,
+      driftGroup,
+      pivotRoot,
+      parts,
+      originPos,
+      partBoost,
+      edgeMat,
+      wireframeMat,
+      wireGeometries,
+      trackedMaterials,
+    } = engine;
 
-    const hemiLight = new THREE.HemisphereLight(0xffffff, 0xc8c6c2, 1.55);
-    scene.add(hemiLight);
-    const keyLight = new THREE.DirectionalLight(0xffffff, 2.15);
-    keyLight.position.set(-4.5, 6.5, 7.5);
-    keyLight.castShadow = true;
-    keyLight.shadow.mapSize.width = 1024;
-    keyLight.shadow.mapSize.height = 1024;
-    keyLight.shadow.camera.near = 1;
-    keyLight.shadow.camera.far = 24;
-    keyLight.shadow.camera.left = -3.5;
-    keyLight.shadow.camera.right = 3.5;
-    keyLight.shadow.camera.top = 3.5;
-    keyLight.shadow.camera.bottom = -3.5;
-    keyLight.shadow.bias = -0.0005;
-    keyLight.shadow.normalBias = 0.025;
-    scene.add(keyLight);
-
-    const fillLight = new THREE.DirectionalLight(0xf5f3ef, 1.15);
-    fillLight.position.set(5, -3, 5);
-    scene.add(fillLight);
-
-    const rimLight = new THREE.DirectionalLight(0xffffff, 0.95);
-    rimLight.position.set(0.5, 5, -6);
-    scene.add(rimLight);
-
-    const renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      alpha: true,
-      powerPreference: 'high-performance',
-    });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(width, height);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
     host.appendChild(renderer.domElement);
 
-    const envCanvas = document.createElement('canvas');
-    envCanvas.width = 512;
-    envCanvas.height = 256;
-    const ectx = envCanvas.getContext('2d');
-    if (ectx) {
-      const bgGrad = ectx.createLinearGradient(0, 0, 0, 256);
-      bgGrad.addColorStop(0, '#181816');
-      bgGrad.addColorStop(0.5, '#0d0d0b');
-      bgGrad.addColorStop(1, '#141412');
-      ectx.fillStyle = bgGrad;
-      ectx.fillRect(0, 0, 512, 256);
-
-      const softLeft = ectx.createLinearGradient(40, 20, 190, 95);
-      softLeft.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
-      softLeft.addColorStop(1, 'rgba(239, 238, 235, 0.15)');
-      ectx.fillStyle = softLeft;
-      ectx.fillRect(40, 22, 145, 54);
-
-      ectx.fillStyle = 'rgba(239, 238, 235, 0.65)';
-      ectx.fillRect(320, 32, 120, 28);
-
-      ectx.fillStyle = 'rgba(209, 36, 36, 0.55)';
-      ectx.fillRect(90, 145, 130, 18);
-      ectx.fillStyle = 'rgba(239, 238, 235, 0.35)';
-      ectx.fillRect(250, 148, 165, 12);
-    }
-    const envTex = new THREE.CanvasTexture(envCanvas);
-    envTex.mapping = THREE.EquirectangularReflectionMapping;
-    envTex.colorSpace = THREE.SRGBColorSpace;
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const envRT = pmrem.fromEquirectangular(envTex);
-    const lensEnvTex = envRT.texture;
-    envTex.dispose();
-    pmrem.dispose();
-
-    const driftGroup = new THREE.Group();
-    const pivotRoot = new THREE.Group();
-    const bodyGroup = new THREE.Group();
-    const lensGroup = new THREE.Group();
-    pivotRoot.add(bodyGroup);
-    pivotRoot.add(lensGroup);
-    driftGroup.add(pivotRoot);
-    scene.add(driftGroup);
-
     let disposed = false;
-    const parts: Record<string, THREE.Object3D | undefined> = {};
-    const originPos: Record<string, THREE.Vector3> = {};
-    const partBoost: Record<string, number> = {};
-
-    const edgeMat = new THREE.LineBasicMaterial({
-      color: 0xefeeeb,
-      transparent: true,
-      opacity: 0.18,
-      depthWrite: false,
-    });
-    const wireframeMat = new THREE.LineBasicMaterial({
-      color: 0xffffff,
-      transparent: true,
-      opacity: 0,
-      visible: false,
-      depthTest: false,
-      depthWrite: false,
-    });
     const solidBodyEdgeColor = new THREE.Color(0x242320);
     const darkWireEdgeColor = new THREE.Color(0xe6e3dc);
     const lightThemeEdgeColor = new THREE.Color(0x141412);
     const whiteEdgeColor = new THREE.Color(0xffffff);
-    const wireGeometries: Array<{ geo: THREE.BufferGeometry; maxCount: number }> = [];
-    const trackedMaterials: Array<{
-      mat: THREE.Material;
-      origOpacity: number;
-      origTransparent: boolean;
-      origDepthWrite: boolean;
-      origVisible: boolean;
-    }> = [];
-    const seenMaterials = new Set<THREE.Material>();
 
     const mountTimeMs = performance.now();
-    let introReadyAtMs: number | null = null;
+    let introReadyAtMs: number | null = engine.isModelReady ? mountTimeMs : null;
     const INTRO_WIRE_DRAW_MS = 600;
     const INTRO_WIRE_HOLD_MS = 320;
     const INTRO_SOLID_FADE_MS = 1050;
 
-    const dracoLoader = new DRACOLoader();
-    dracoLoader.setDecoderPath(assetUrl('draco/'));
-    const loader = new GLTFLoader();
-    loader.setDRACOLoader(dracoLoader);
-
-    const startModelLoad = () => {
+    const onModelReady = () => {
       if (disposed) return;
-      loader.load(
-        assetUrl('models/poliphemus-mkii.glb'),
-        (gltf) => {
-          if (disposed) return;
-
-          const model = gltf.scene;
-          model.scale.setScalar(1.72);
-          const pendingMeshes: THREE.Mesh[] = [];
-
-          model.traverse((obj) => {
-            if (obj instanceof THREE.Mesh) {
-              obj.castShadow = true;
-              obj.receiveShadow = true;
-              const isFrontGlass =
-                obj.name === 'frontGlass' || obj.parent?.name === 'frontGlass';
-              const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-              const updatedMats = mats.map((m) => {
-                if (!m) return m;
-                if (
-                  isFrontGlass &&
-                  (m instanceof THREE.MeshStandardMaterial ||
-                    m instanceof THREE.MeshPhysicalMaterial)
-                ) {
-                  const lum = m.color.r * 0.299 + m.color.g * 0.587 + m.color.b * 0.114;
-                  if (lum < 0.25) {
-                    const glassMat = m.clone();
-                    glassMat.color.setHex(0x0b0d10);
-                    glassMat.roughness = 0.04;
-                    glassMat.metalness = 0.22;
-                    glassMat.envMap = lensEnvTex;
-                    glassMat.envMapIntensity = 2.6;
-                    if (glassMat instanceof THREE.MeshPhysicalMaterial) {
-                      glassMat.clearcoat = 1;
-                      glassMat.clearcoatRoughness = 0.03;
-                      glassMat.reflectivity = 1;
-                    }
-                    glassMat.needsUpdate = true;
-                    return glassMat;
-                  }
-                }
-                return m;
-              });
-              obj.material = Array.isArray(obj.material) ? updatedMats : updatedMats[0];
-
-              updatedMats.forEach((m) => {
-                if (m && !seenMaterials.has(m)) {
-                  seenMaterials.add(m);
-                  trackedMaterials.push({
-                    mat: m,
-                    origOpacity: m.opacity,
-                    origTransparent: m.transparent,
-                    origDepthWrite: m.depthWrite,
-                    origVisible: m.visible,
-                  });
-                }
-              });
-
-              const fullWire = new THREE.WireframeGeometry(obj.geometry);
-              const maxCount = fullWire.attributes.position?.count ?? 0;
-              fullWire.setDrawRange(0, 0);
-              wireGeometries.push({ geo: fullWire, maxCount });
-              const wireLines = new THREE.LineSegments(fullWire, wireframeMat);
-              wireLines.renderOrder = 2;
-              obj.add(wireLines);
-
-              pendingMeshes.push(obj);
-            }
-          });
-
-          const byName = (name: string) => model.getObjectByName(name);
-          const bodyNames = ['chassis', 'leftModule', 'rightModule', 'frontGrip', 'topControls', 'evfModule'] as const;
-          const lensNames = ['throatCollar', 'rearLensRing', 'apertureBarrel', 'focusBarrel', 'frontGlass'] as const;
-
-          bodyNames.forEach((name) => {
-            const obj = byName(name);
-            if (obj) {
-              parts[name] = obj;
-              originPos[name] = obj.position.clone();
-              partBoost[name] = 0;
-              bodyGroup.add(obj);
-            }
-          });
-          lensNames.forEach((name) => {
-            const obj = byName(name);
-            if (obj) {
-              parts[name] = obj;
-              originPos[name] = obj.position.clone();
-              partBoost[name] = 0;
-              lensGroup.add(obj);
-            }
-          });
-
-          // Pre-compile original opaque & glass materials first, then batch EdgesGeometry
-          renderer.compile(scene, camera);
-
-          let meshCursor = 0;
-          const processEdgeBatch = () => {
-            if (disposed) return;
-            const batchEnd = Math.min(pendingMeshes.length, meshCursor + 4);
-            for (; meshCursor < batchEnd; meshCursor++) {
-              const meshObj = pendingMeshes[meshCursor];
-              const edges = new THREE.EdgesGeometry(meshObj.geometry, 28);
-              const lines = new THREE.LineSegments(edges, edgeMat);
-              lines.renderOrder = 1;
-              meshObj.add(lines);
-            }
-            if (meshCursor < pendingMeshes.length) {
-              requestAnimationFrame(processEdgeBatch);
-            } else {
-              introReadyAtMs = hasCompletedCameraIntro
-                ? performance.now()
-                : Math.max(performance.now(), mountTimeMs + 320);
-            }
-          };
-          requestAnimationFrame(processEdgeBatch);
-        },
-        undefined,
-        (err) => {
-          console.error('Failed to load poliphemus-mkii.glb:', err);
-        }
-      );
+      introReadyAtMs = hasCompletedCameraIntro
+        ? performance.now()
+        : Math.max(performance.now(), mountTimeMs + 320);
     };
 
-    // Defer GLB mesh download on first paint; load immediately on subsequent visits
     let idleHandle = 0;
     let delayTimer = 0;
-    const rafLoad = requestAnimationFrame(() => {
-      if (disposed) return;
-      if (hasCompletedCameraIntro) {
-        startModelLoad();
-        return;
-      }
-      const win = window as Window & {
-        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      };
-      if (typeof win.requestIdleCallback === 'function') {
-        idleHandle = win.requestIdleCallback(() => startModelLoad(), { timeout: 220 });
+    let rafLoad = 0;
+    if (!engine.isModelReady) {
+      engine.onReadyCallbacks.add(onModelReady);
+      if (engine.modelLoadStarted || hasCompletedCameraIntro) {
+        engine.startModelLoad();
       } else {
-        delayTimer = window.setTimeout(startModelLoad, 60);
+        rafLoad = requestAnimationFrame(() => {
+          if (disposed) return;
+          const win = window as Window & {
+            requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+          };
+          if (typeof win.requestIdleCallback === 'function') {
+            idleHandle = win.requestIdleCallback(() => engine.startModelLoad(), { timeout: 220 });
+          } else {
+            delayTimer = window.setTimeout(() => engine.startModelLoad(), 60);
+          }
+        });
       }
-    });
+    }
 
     let lastResizeW = window.innerWidth;
     const handleResize = (force = false) => {
@@ -1389,7 +1467,8 @@ export function UnifiedCameraHome() {
 
     return () => {
       disposed = true;
-      cancelAnimationFrame(rafLoad);
+      engine.onReadyCallbacks.delete(onModelReady);
+      if (rafLoad) cancelAnimationFrame(rafLoad);
       if (idleHandle) {
         const win = window as Window & { cancelIdleCallback?: (id: number) => void };
         win.cancelIdleCallback?.(idleHandle);
@@ -1400,11 +1479,6 @@ export function UnifiedCameraHome() {
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerEnd);
       window.removeEventListener('pointercancel', onPointerEnd);
-      dracoLoader.dispose();
-      envRT.dispose();
-      edgeMat.dispose();
-      wireframeMat.dispose();
-      renderer.dispose();
       if (renderer.domElement.parentNode === host) {
         host.removeChild(renderer.domElement);
       }

@@ -1533,7 +1533,7 @@ export function AdminPage() {
                 {/* Scrollable Album Cards so photo grid stays immediately reachable */}
                 <div
                   data-lenis-prevent
-                  className="max-h-[268px] space-y-2 overflow-y-auto overscroll-contain pr-1"
+                  className="max-h-[268px] space-y-2 overflow-y-auto pr-1"
                 >
                   {displayedAlbums
                     .filter((alb) =>
@@ -1917,7 +1917,7 @@ export function AdminPage() {
                       </div>
                       <div
                         data-lenis-prevent
-                        className="max-h-36 space-y-1 overflow-y-auto overscroll-contain pr-1 text-[11px]"
+                        className="max-h-36 space-y-1 overflow-y-auto pr-1 text-[11px]"
                       >
                         {uploadQueue.map((item) => (
                           <div key={item.id} className="flex items-center justify-between gap-2">
