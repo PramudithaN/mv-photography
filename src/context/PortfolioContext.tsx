@@ -121,6 +121,19 @@ const DEFAULT_DATA: PortfolioStoreData = {
   designProjects: DESIGN_PROJECTS,
 };
 
+const REMOTE_LOADING_DATA: PortfolioStoreData = {
+  site: {
+    ...DEFAULT_DATA.site,
+    authorImage: '',
+    clients: [],
+  },
+  albums: [],
+  southframePhotos: [],
+  mininduPhotos: [],
+  designMoodboards: [],
+  designProjects: [],
+};
+
 function loadLocalData(): PortfolioStoreData {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -369,7 +382,7 @@ const PortfolioContext = createContext<PortfolioContextValue | null>(null);
 
 export function PortfolioProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<PortfolioStoreData>(() =>
-    isSupabaseConfigured ? DEFAULT_DATA : loadLocalData()
+    isSupabaseConfigured ? REMOTE_LOADING_DATA : loadLocalData()
   );
   const [isLoading, setIsLoading] = useState<boolean>(isSupabaseConfigured);
   const [syncError, setSyncError] = useState<string>('');
@@ -441,6 +454,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       } catch (err) {
         if (!cancelled) {
           setSyncError(err instanceof Error ? err.message : 'Failed to load data from Supabase.');
+          setData(DEFAULT_DATA);
         }
       } finally {
         if (!cancelled) setIsLoading(false);

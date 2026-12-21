@@ -213,7 +213,7 @@ const INQUIRY_INTENTS = [
 ] as const;
 
 export function UnifiedCameraHome() {
-  const { site, designMoodboards, southframePhotos, mininduPhotos } = usePortfolio();
+  const { site, designMoodboards, southframePhotos, mininduPhotos, isLoading } = usePortfolio();
   const { theme } = useTheme();
   const themeRef = useRef(theme);
   themeRef.current = theme;
@@ -1276,7 +1276,7 @@ export function UnifiedCameraHome() {
 
   const clients = site.clients ?? [];
   const gearList = site.gear ?? [];
-  const portraitSrc = site.authorImage || MININDU_PHOTOS[3]?.src || '';
+  const portraitSrc = site.authorImage || (!isLoading ? MININDU_PHOTOS[3]?.src || '' : '');
 
   return (
     <div id="camera-blueprint" ref={storyRef} className="relative w-full">
@@ -2099,13 +2099,23 @@ export function UnifiedCameraHome() {
           </div>
 
           <div className="relative mx-auto flex min-h-[640px] max-w-[1440px] items-center justify-center overflow-hidden bg-[#181816] px-4 py-14 sm:px-8 lg:py-20">
-            <img
-              src={SOUTHFRAME_PHOTOS[2]?.src || SOUTHFRAME_PHOTOS[0]?.src || ''}
-              alt=""
-              aria-hidden="true"
-              loading="lazy"
-              className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35 grayscale"
-            />
+            {(southframePhotos[2]?.src ||
+              southframePhotos[0]?.src ||
+              (!isLoading ? SOUTHFRAME_PHOTOS[2]?.src || SOUTHFRAME_PHOTOS[0]?.src : '')) && (
+              <img
+                src={
+                  southframePhotos[2]?.src ||
+                  southframePhotos[0]?.src ||
+                  SOUTHFRAME_PHOTOS[2]?.src ||
+                  SOUTHFRAME_PHOTOS[0]?.src ||
+                  ''
+                }
+                alt=""
+                aria-hidden="true"
+                loading="lazy"
+                className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35 grayscale"
+              />
+            )}
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0D0D0B]/75 via-[#0D0D0B]/35 to-[#0D0D0B]/55"

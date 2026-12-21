@@ -24,7 +24,7 @@ const FILTER_TABS: Array<{ id: FilterTab; label: string }> = [
 ];
 
 export function DesignWorksPage() {
-  const { designMoodboards } = usePortfolio();
+  const { designMoodboards, isLoading } = usePortfolio();
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [extractedPalettes, setExtractedPalettes] = useState<Record<string, string[]>>({});
@@ -197,6 +197,18 @@ export function DesignWorksPage() {
       </div>
 
       {/* Organized Full-Width Moodboard Sections (No crooked Polaroids, zero clutter) */}
+      {isLoading && designMoodboards.length === 0 ? (
+        <div className="mx-auto max-w-[1440px] px-6 sm:px-10 lg:px-16">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div
+                key={`dw-skel-${i}`}
+                className="aspect-[4/3] w-full animate-pulse bg-[#181816]"
+              />
+            ))}
+          </div>
+        </div>
+      ) : (
       <div className="space-y-20">
         {visibleGroups.map((group, visibleIdx) => {
           const items = designMoodboards.filter((i) => i.category === group.id);
@@ -309,6 +321,7 @@ export function DesignWorksPage() {
           );
         })}
       </div>
+      )}
 
       {/* Sharp Night Full-Screen Inspector Lightbox */}
       {selectedItem && (

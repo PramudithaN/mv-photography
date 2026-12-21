@@ -30,7 +30,7 @@ export function PhotoGalleryView({
   photos,
   siblingLink,
 }: PhotoGalleryViewProps) {
-  const { albums } = usePortfolio();
+  const { albums, isLoading } = usePortfolio();
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedAlbumId, setSelectedAlbumId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'grid' | 'albums'>('grid');
@@ -421,6 +421,17 @@ export function PhotoGalleryView({
               })}
             </div>
             )}
+          </div>
+        ) : isLoading && photos.length === 0 ? (
+          <div className="mx-auto max-w-[1440px] px-6 sm:px-10 lg:px-16">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div
+                  key={`skel-${i}`}
+                  className="aspect-[4/3] w-full animate-pulse bg-[#181816]"
+                />
+              ))}
+            </div>
           </div>
         ) : filtered.length === 0 ? (
           <div className="mx-auto max-w-[1440px] px-6 sm:px-10 lg:px-16">
