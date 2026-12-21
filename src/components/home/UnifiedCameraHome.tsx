@@ -260,6 +260,7 @@ export function UnifiedCameraHome() {
   const lensContainerRef = useRef<HTMLDivElement | null>(null);
   const mobileMosaicGridRef = useRef<HTMLDivElement | null>(null);
   const mobileMosaicDriftRef = useRef(0);
+  const mobileFisheyeMaskRef = useRef<HTMLDivElement | null>(null);
   const desktopMosaicGridRef = useRef<HTMLDivElement | null>(null);
   const desktopMosaicDriftRef = useRef(0);
   const lensSmoothedRef = useRef<{ x: number; y: number; initialized: boolean; opacity: number }>({
@@ -378,6 +379,14 @@ export function UnifiedCameraHome() {
         ? lerp(mobileMosaicDriftRef.current, targetDriftY, 0.08)
         : targetDriftY;
       mobGrid.style.transform = `translate3d(0, ${mobileMosaicDriftRef.current.toFixed(1)}px, 0) scale(1.22)`;
+
+      const mobMask = mobileFisheyeMaskRef.current;
+      const stageEl = mobileHeroStageRef.current;
+      if (mobMask && stageEl) {
+        const sr = stageEl.getBoundingClientRect();
+        const cy = Math.round(sr.top + sr.height * 0.5);
+        mobMask.style.setProperty('--mob-stage-y', `${cy}px`);
+      }
     }
 
     // Smooth, slow scroll-driven parallax on desktop background grid (synced with liquid-glass lens)
@@ -473,6 +482,8 @@ export function UnifiedCameraHome() {
 
   // 5-Act DOM refs
   const heroSecRef = useRef<HTMLElement | null>(null);
+  const mobileHeroStageRef = useRef<HTMLDivElement | null>(null);
+  const mobileCraftStageRef = useRef<HTMLDivElement | null>(null);
   const projectsWrapRef = useRef<HTMLDivElement | null>(null);
   const craftSecRef = useRef<HTMLElement | null>(null);
   const bioSecRef = useRef<HTMLElement | null>(null);
@@ -885,6 +896,39 @@ export function UnifiedCameraHome() {
                 ? 0.3
                 : 0;
 
+      const projectMobileStage = (
+        el: HTMLElement | null,
+        camY: number,
+        camZ: number,
+        fallbackPy: number,
+        fallbackScale: number,
+        isExploded = false
+      ) => {
+        if (!el) return { py: fallbackPy, scale: fallbackScale };
+        const r = el.getBoundingClientRect();
+        if (r.height < 40) return { py: fallbackPy, scale: fallbackScale };
+        const centerY = r.top + r.height * (isExploded ? 0.48 : 0.5);
+        const ndcY = 1 - (centerY / vh) * 2;
+        const halfVisibleH =
+          (Math.tan((32 * Math.PI) / 360) * camZ) / Math.max(0.25, camera.zoom);
+        // Compensate for tick()'s camera.lookAt(0, cur.py * 0.25, 0.1) pitch
+        const lookScale = 1 - 0.25 * (camZ / Math.max(1, camZ - 0.1));
+        const py =
+          (ndcY * halfVisibleH + camY * (0.1 / Math.max(1, camZ - 0.1))) / lookScale;
+        const availPx = Math.max(110, r.height - (isExploded ? 56 : 34));
+        const baseScale = isExploded
+          ? Math.min(0.54, Math.max(0.38, (availPx / 250) * 0.48))
+          : Math.min(0.86, Math.max(0.56, (availPx / 220) * 0.78));
+        return { py, scale: baseScale };
+      };
+
+      const mobHeroMetrics = isMobile
+        ? projectMobileStage(mobileHeroStageRef.current, 0.08, 8.8, -1.04, 0.76, false)
+        : null;
+      const mobCraftMetrics = isMobile
+        ? projectMobileStage(mobileCraftStageRef.current, 0.25, 10.6, 2.25, 0.52, true)
+        : null;
+
       const poses: Array<{ w: number; p: Omit<CameraPose, 'redBlend' | 'canvasOpacity'> }> = [
         {
           // ACT 01: HERO
@@ -892,12 +936,12 @@ export function UnifiedCameraHome() {
           p: isMobile
             ? {
                 px: 0,
-                py: -1.04,
+                py: mobHeroMetrics?.py ?? -1.04,
                 pz: 0,
                 rx: lerp(0.82, 0.24, pHero),
                 ry: lerp(-0.2, -0.52, pHero),
                 rz: lerp(0.06, -0.02, pHero),
-                scale: 0.78,
+                scale: mobHeroMetrics?.scale ?? 0.76,
                 camX: 0,
                 camY: 0.08,
                 camZ: 8.8,
@@ -962,12 +1006,12 @@ export function UnifiedCameraHome() {
           p: isMobile
             ? {
                 px: 0,
-                py: lerp(2.25, 2.55, pCraft),
+                py: mobCraftMetrics?.py ?? lerp(2.25, 2.55, pCraft),
                 pz: 0,
                 rx: lerp(0.4, 0.2, pCraft),
                 ry: lerp(-0.55, 0.25, pCraft) + layerYawBoost,
                 rz: lerp(0.08, 0.02, pCraft),
-                scale: 0.52,
+                scale: mobCraftMetrics?.scale ?? 0.52,
                 camX: 0,
                 camY: 0.25,
                 camZ: 10.6,
@@ -1112,10 +1156,12 @@ export function UnifiedCameraHome() {
       };
     };
 
+    let hasSnappedInitialPose = false;
     let rafId = 0;
     const tick = (timeMs: number) => {
       const { pose: tgt, pagePct, heroMosaicFade } = computeTargetPose();
-      const k = prefersReduced ? 1 : 0.085;
+      const k = prefersReduced || !hasSnappedInitialPose ? 1 : 0.085;
+      hasSnappedInitialPose = true;
 
       cur.px = lerp(cur.px, tgt.px, k);
       cur.py = lerp(cur.py, tgt.py, k);
@@ -1361,12 +1407,13 @@ export function UnifiedCameraHome() {
           >
             {/* Mobile: Subtle fisheye-curved frosted glass backdrop dissolving seamlessly into black */}
             <div
+              ref={mobileFisheyeMaskRef}
               className="relative h-full w-full lg:hidden"
               style={{
                 maskImage:
-                  'radial-gradient(ellipse 88% 38% at 50% 62%, rgba(0,0,0,1) 0%, rgba(0,0,0,0.72) 45%, rgba(0,0,0,0.18) 74%, transparent 96%)',
+                  'radial-gradient(ellipse 88% 38% at 50% var(--mob-stage-y, 62%), rgba(0,0,0,1) 0%, rgba(0,0,0,0.72) 45%, rgba(0,0,0,0.18) 74%, transparent 96%)',
                 WebkitMaskImage:
-                  'radial-gradient(ellipse 88% 38% at 50% 62%, rgba(0,0,0,1) 0%, rgba(0,0,0,0.72) 45%, rgba(0,0,0,0.18) 74%, transparent 96%)',
+                  'radial-gradient(ellipse 88% 38% at 50% var(--mob-stage-y, 62%), rgba(0,0,0,1) 0%, rgba(0,0,0,0.72) 45%, rgba(0,0,0,0.18) 74%, transparent 96%)',
               }}
             >
               <div
@@ -1399,8 +1446,8 @@ export function UnifiedCameraHome() {
                 style={{
                   background:
                     theme === 'dark'
-                      ? 'radial-gradient(ellipse 85% 40% at 50% 62%, rgba(13,13,11,0.12) 0%, rgba(13,13,11,0.48) 58%, rgba(13,13,11,0.9) 100%)'
-                      : 'radial-gradient(ellipse 85% 40% at 50% 62%, rgba(239,238,235,0.14) 0%, rgba(239,238,235,0.5) 58%, rgba(239,238,235,0.9) 100%)',
+                      ? 'radial-gradient(ellipse 85% 40% at 50% var(--mob-stage-y, 62%), rgba(13,13,11,0.12) 0%, rgba(13,13,11,0.48) 58%, rgba(13,13,11,0.9) 100%)'
+                      : 'radial-gradient(ellipse 85% 40% at 50% var(--mob-stage-y, 62%), rgba(239,238,235,0.14) 0%, rgba(239,238,235,0.5) 58%, rgba(239,238,235,0.9) 100%)',
                 }}
               />
             </div>
@@ -1548,12 +1595,12 @@ export function UnifiedCameraHome() {
 
       {/* 5-ACT EDITORIAL PORTFOLIO FLOW */}
       <div className="relative z-10">
-        {/* ACT 01: HERO (Arrival & Positioning, Zero Clutter) */}
+        {/* ACT 01: HERO (Arrival & Positioning, Dynamic Flex Stage on Every Screen) */}
         <section
           ref={heroSecRef}
           onMouseMove={handleHeroMouseMove}
           onMouseLeave={handleHeroMouseLeave}
-          className="relative flex min-h-[100svh] flex-col justify-between overflow-hidden border-b-[1.5px] border-[var(--border-rule)] px-6 pt-24 pb-16 sm:px-10 sm:pb-14 lg:px-16 lg:pt-28 lg:pb-8"
+          className="relative flex min-h-[100svh] flex-col justify-between overflow-hidden border-b-[1.5px] border-[var(--border-rule)] px-6 pt-20 pb-[64px] sm:px-10 sm:pt-24 sm:pb-16 lg:px-16 lg:pt-28 lg:pb-8"
         >
           {/* Subtle Architectural Watermark & Studio Corner Crop Marks */}
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -1564,12 +1611,12 @@ export function UnifiedCameraHome() {
             <span className="absolute right-6 top-24 hidden h-5 w-5 border-r border-t border-[var(--border-medium)] lg:right-16 lg:block" />
           </div>
 
-          <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col items-start pt-2 lg:my-auto lg:pt-0">
-            <div className="w-fit max-w-full">
+          <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-1 flex-col items-start pt-2 lg:my-auto lg:flex-none lg:pt-0">
+            <div className="flex w-full flex-1 flex-col lg:w-fit lg:max-w-full lg:flex-none">
               {/* Eyebrow with compact human studio avatar chip */}
               <div
                 data-lens-hide="true"
-                className="hero-rise flex w-fit flex-wrap items-center gap-x-3 gap-y-2 font-archivo text-[11px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)]"
+                className="hero-rise flex w-fit flex-wrap items-center gap-x-2 gap-y-1.5 font-archivo text-[11px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)] sm:gap-x-3 sm:gap-y-2"
                 style={{ animationDelay: '60ms' }}
               >
                 {portraitSrc && (
@@ -1577,7 +1624,7 @@ export function UnifiedCameraHome() {
                     type="button"
                     onClick={() => scrollToHomeSection('about-intro', 'smooth')}
                     aria-label={`About ${site.name}`}
-                    className="h-8 w-8 shrink-0 overflow-hidden border border-[var(--border-medium)] bg-[var(--bg-card)] transition-colors hover:border-[var(--accent-primary)]"
+                    className="h-7 w-7 shrink-0 overflow-hidden border border-[var(--border-medium)] bg-[var(--bg-card)] transition-colors hover:border-[var(--accent-primary)] sm:h-8 sm:w-8"
                     data-cursor="ABOUT"
                   >
                     <img
@@ -1587,7 +1634,7 @@ export function UnifiedCameraHome() {
                     />
                   </button>
                 )}
-                <span className="whitespace-nowrap border border-[var(--border-rule)] bg-[var(--bg-card)] px-2.5 py-1 text-[10px] tracking-[0.12em] text-[var(--text-primary)]">
+                <span className="whitespace-nowrap border border-[var(--border-rule)] bg-[var(--bg-card)] px-2 py-1 text-[9px] tracking-[0.08em] text-[var(--text-primary)] sm:px-2.5 sm:text-[10px] sm:tracking-[0.12em]">
                   01 · Visual Designer &amp; Photographer
                 </span>
                 <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
@@ -1597,7 +1644,7 @@ export function UnifiedCameraHome() {
               </div>
 
               <h1
-                className="hero-rise mt-4 w-fit text-[clamp(2.85rem,8vw,7.25rem)] font-medium leading-[0.86] tracking-[-0.04em] text-[var(--text-primary)]"
+                className="hero-rise mt-3 w-fit text-[clamp(2.85rem,8vw,7.25rem)] font-medium leading-[0.86] tracking-[-0.04em] text-[var(--text-primary)] sm:mt-4"
                 style={{ animationDelay: '150ms' }}
               >
                 Minindu
@@ -1606,7 +1653,7 @@ export function UnifiedCameraHome() {
               </h1>
 
               <p
-                className="hero-rise mt-4 max-w-md text-[15px] leading-[1.55] tracking-[-0.01em] text-[var(--text-secondary)] sm:mt-5 sm:text-lg"
+                className="hero-rise mt-3 max-w-md text-[15px] leading-[1.5] tracking-[-0.01em] text-[var(--text-secondary)] sm:mt-5 sm:text-lg sm:leading-[1.55]"
                 style={{ animationDelay: '250ms' }}
               >
                 Crafting bold brand identities, surreal photo manipulations, and commercial photography across Sri Lanka and worldwide.
@@ -1614,7 +1661,7 @@ export function UnifiedCameraHome() {
 
               {/* Streamlined 2-CTA Hierarchy (Balanced full-width 2-col on mobile) */}
               <div
-                className="hero-rise mt-6 grid w-full grid-cols-2 gap-2.5 sm:mt-8 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-3"
+                className="hero-rise mt-4 grid w-full grid-cols-2 gap-2.5 sm:mt-8 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-3"
                 style={{ animationDelay: '340ms' }}
               >
                 <button
@@ -1637,10 +1684,11 @@ export function UnifiedCameraHome() {
                 </button>
               </div>
 
-              {/* Minimal Mobile Camera Viewfinder HUD framing the 3D Poliphemus camera */}
+              {/* Minimal Mobile Camera Viewfinder HUD (flex-1 dynamically fills available height on any phone) */}
               <div
+                ref={mobileHeroStageRef}
                 aria-hidden="true"
-                className="pointer-events-none relative mt-4 flex h-[236px] w-full flex-col justify-between p-2.5 sm:h-[255px] lg:hidden"
+                className="pointer-events-none relative my-2.5 flex min-h-[132px] max-h-[420px] w-full flex-1 flex-col justify-between p-2.5 sm:my-3 lg:hidden"
               >
                 {/* Corner Crop Brackets */}
                 <span className="absolute left-0 top-0 h-3.5 w-3.5 border-l border-t border-[var(--text-primary)]/45" />
@@ -1655,18 +1703,16 @@ export function UnifiedCameraHome() {
                   </span>
                   <span>f/1.4 · 1/250</span>
                 </div>
-              </div>
-              <div
-                aria-hidden="true"
-                className="mt-2 w-full text-center font-archivo text-[9px] tracking-[0.16em] uppercase text-[var(--text-secondary)]/80 lg:hidden"
-              >
-                Drag to tilt camera
+
+                <div className="text-center font-archivo text-[9px] tracking-[0.16em] uppercase text-[var(--text-secondary)]/80">
+                  Drag to tilt camera
+                </div>
               </div>
             </div>
           </div>
 
           {/* Centered Scroll Cue */}
-          <div className="relative z-10 mx-auto flex w-full max-w-[1440px] items-center justify-center pt-3">
+          <div className="relative z-10 mx-auto flex w-full max-w-[1440px] items-center justify-center pt-1 sm:pt-3">
             <button
               type="button"
               onClick={() => scrollToHomeSection('projects', 'smooth')}
@@ -1692,7 +1738,11 @@ export function UnifiedCameraHome() {
         >
           <div className="relative z-10 mx-auto max-w-[1440px]">
             {/* Mobile dedicated top 3D optical stage so exploded camera never overlaps heading or cards */}
-            <div aria-hidden="true" className="h-[250px] w-full sm:h-[270px] lg:hidden" />
+            <div
+              ref={mobileCraftStageRef}
+              aria-hidden="true"
+              className="h-[220px] w-full sm:h-[260px] lg:hidden"
+            />
 
             <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-start">
               {/* Left 6 Cols on Desktop: Editorial Craft Statement + Tools + Interactive Kit Cards */}
@@ -1884,12 +1934,14 @@ export function UnifiedCameraHome() {
           <div className="grid w-full grid-cols-1 lg:min-h-[620px] lg:grid-cols-12">
             {/* Left: Editorial Portrait with clean headroom */}
             <div className="group relative aspect-[4/5] w-full overflow-hidden bg-[#141414] sm:aspect-[16/10] lg:col-span-5 lg:aspect-auto lg:h-full">
-              <img
-                src={portraitSrc}
-                alt={site.name}
-                loading="lazy"
-                className="h-full w-full object-cover object-[50%_20%] grayscale-[20%] transition-all duration-700 ease-out group-hover:scale-[1.03] group-hover:grayscale-0 lg:absolute lg:inset-0"
-              />
+              {portraitSrc && (
+                <img
+                  src={portraitSrc}
+                  alt={site.name}
+                  loading="lazy"
+                  className="h-full w-full object-cover object-[50%_20%] grayscale-[20%] transition-all duration-700 ease-out group-hover:scale-[1.03] group-hover:grayscale-0 lg:absolute lg:inset-0"
+                />
+              )}
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
               <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between gap-4 sm:bottom-7 sm:left-7 sm:right-7">
                 <div>
