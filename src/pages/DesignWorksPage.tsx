@@ -16,19 +16,34 @@ import {
 
 type FilterTab = 'all' | DesignMoodboardCategory;
 
-const FILTER_TABS: Array<{ id: FilterTab; label: string }> = [
-  { id: 'all', label: 'All Works' },
-  { id: 'manipulations', label: 'Photo Manipulations' },
-  { id: 'flyers', label: 'Flyers & Posters' },
-  { id: 'logos', label: 'Logos & Identities' },
-];
+function shuffleItems<T>(items: T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
 
 export function DesignWorksPage() {
-  const { designMoodboards, isLoading } = usePortfolio();
+  const { site, designMoodboards, isLoading } = usePortfolio();
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
+  const [boardSubFilters, setBoardSubFilters] = useState<Record<string, string>>({});
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [extractedPalettes, setExtractedPalettes] = useState<Record<string, string[]>>({});
   const touchStartXRef = useRef<number | null>(null);
+
+  const randomizeOrder = Boolean(site.designSettings?.randomizeOrder);
+
+  const orderedMoodboards = useMemo(() => {
+    if (!randomizeOrder) return designMoodboards;
+    return shuffleItems(designMoodboards);
+  }, [designMoodboards, randomizeOrder]);
+
+  const allGroups = useMemo(
+    () => [...MOODBOARD_GROUPS, ...(site.designSettings?.customCategories ?? [])],
+    [site.designSettings?.customCategories]
+  );
 
   // Extract dominant palettes dynamically for any existing items that still have default placeholder swatches
   useEffect(() => {
@@ -61,17 +76,17 @@ export function DesignWorksPage() {
 
   const nonEmptyGroups = useMemo(
     () =>
-      MOODBOARD_GROUPS.filter((group) =>
-        designMoodboards.some((item) => item.category === group.id)
+      allGroups.filter((group) =>
+        orderedMoodboards.some((item) => item.category === group.id)
       ),
-    [designMoodboards]
+    [allGroups, orderedMoodboards]
   );
 
   const visibleTabs = useMemo(
-    () =>
-      FILTER_TABS.filter(
-        (tab) => tab.id === 'all' || nonEmptyGroups.some((group) => group.id === tab.id)
-      ),
+    () => [
+      { id: 'all' as FilterTab, label: 'All Works' },
+      ...nonEmptyGroups.map((group) => ({ id: group.id as FilterTab, label: group.title })),
+    ],
     [nonEmptyGroups]
   );
 
@@ -91,10 +106,17 @@ export function DesignWorksPage() {
     return item.swatches;
   };
 
-  const visibleItems =
-    activeTab === 'all'
-      ? designMoodboards
-      : designMoodboards.filter((item) => item.category === activeTab);
+  const visibleItems = useMemo(() => {
+    const base =
+      activeTab === 'all'
+        ? orderedMoodboards
+        : orderedMoodboards.filter((item) => item.category === activeTab);
+    return base.filter((item) => {
+      const subFilter = boardSubFilters[item.category] ?? 'all';
+      if (subFilter === 'all') return true;
+      return (item.subCategory || '').trim().toLowerCase() === subFilter.toLowerCase();
+    });
+  }, [activeTab, orderedMoodboards, boardSubFilters]);
 
   useEffect(() => {
     setSelectedId(null);
@@ -131,8 +153,9 @@ export function DesignWorksPage() {
   }, [selectedItem, selectedIndex, visibleItems]);
 
   const aspectClassFor = (category: DesignMoodboardCategory) => {
-    if (category === 'flyers') return 'aspect-[4/5]';
-    if (category === 'logos') return 'aspect-square';
+    const custom = allGroups.find((g) => g.id === category);
+    if (custom?.aspect === 'portrait' || category === 'flyers') return 'aspect-[4/5]';
+    if (custom?.aspect === 'square' || category === 'logos') return 'aspect-square';
     return 'aspect-[4/3]';
   };
 
@@ -211,11 +234,25 @@ export function DesignWorksPage() {
       ) : (
       <div className="space-y-20">
         {visibleGroups.map((group, visibleIdx) => {
-          const items = designMoodboards.filter((i) => i.category === group.id);
-          if (items.length === 0) return null;
+          const allBoardItems = orderedMoodboards.filter((i) => i.category === group.id);
+          if (allBoardItems.length === 0) return null;
+          const boardSubCategories = Array.from(
+            new Set(
+              allBoardItems
+                .map((i) => i.subCategory?.trim())
+                .filter((s): s is string => Boolean(s))
+            )
+          );
+          const activeSubFilter = boardSubFilters[group.id] ?? 'all';
+          const items =
+            activeSubFilter === 'all'
+              ? allBoardItems
+              : allBoardItems.filter(
+                  (i) => (i.subCategory || '').trim().toLowerCase() === activeSubFilter.toLowerCase()
+                );
           const aspectClass = aspectClassFor(group.id);
           const dynamicBoardPalette = mergeDistinctSwatches(
-            items.map((item) => getItemSwatches(item)),
+            allBoardItems.map((item) => getItemSwatches(item)),
             4
           );
           const displayPalette =
@@ -260,6 +297,46 @@ export function DesignWorksPage() {
                     ))}
                   </div>
                 </div>
+
+                {boardSubCategories.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2 pb-5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setBoardSubFilters((prev) => ({ ...prev, [group.id]: 'all' }))
+                      }
+                      className={`border px-3 py-1.5 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase transition-colors ${
+                        activeSubFilter === 'all'
+                          ? 'border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-primary)]'
+                          : 'border-[var(--border-medium)] bg-transparent text-[var(--text-secondary)] hover:border-[var(--text-primary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      All ({allBoardItems.length})
+                    </button>
+                    {boardSubCategories.map((sub) => {
+                      const subCount = allBoardItems.filter(
+                        (i) => (i.subCategory || '').trim().toLowerCase() === sub.toLowerCase()
+                      ).length;
+                      const isSubActive = activeSubFilter.toLowerCase() === sub.toLowerCase();
+                      return (
+                        <button
+                          key={sub}
+                          type="button"
+                          onClick={() =>
+                            setBoardSubFilters((prev) => ({ ...prev, [group.id]: sub }))
+                          }
+                          className={`border px-3 py-1.5 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase transition-colors ${
+                            isSubActive
+                              ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
+                              : 'border-[var(--border-medium)] bg-transparent text-[var(--text-secondary)] hover:border-[var(--text-primary)] hover:text-[var(--text-primary)]'
+                          }`}
+                        >
+                          {sub} ({subCount})
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               {/* Adaptive Seamless Edge-to-Edge Rectilinear Contact Sheet (2px black bars on mobile, seamless on desktop) */}

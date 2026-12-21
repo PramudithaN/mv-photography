@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { SITE_INFO } from '../data/site';
 import { SOUTHFRAME_PHOTOS } from '../data/southframe';
 import { MININDU_PHOTOS } from '../data/minindu';
-import { DESIGN_MOODBOARD_ITEMS, type MoodboardItem } from '../data/designMoodboards';
+import { DESIGN_MOODBOARD_ITEMS, type MoodboardGroup, type MoodboardItem } from '../data/designMoodboards';
 import { DESIGN_PROJECTS } from '../data/design';
 import { CLIENTS, type ClientItem } from '../data/clients';
 import { DEFAULT_GEAR, type GearItem } from '../data/gear';
@@ -17,6 +17,24 @@ export interface SocialLinkItem {
 }
 
 export type { ClientItem, GearItem };
+
+export interface DivisionCovers {
+  design?: string;
+  southframe?: string;
+  minindu?: string;
+}
+
+export interface ContactSheetSelection {
+  photoIds?: string[];
+  designIds?: string[];
+}
+
+export interface DesignSettings {
+  randomizeOrder?: boolean;
+  customCategories?: MoodboardGroup[];
+  itemSubCategories?: Record<string, string>;
+  itemCustomCategories?: Record<string, string>;
+}
 
 export interface SiteSettings {
   brandWordmark: string;
@@ -35,6 +53,9 @@ export interface SiteSettings {
   socials: SocialLinkItem[];
   clients: ClientItem[];
   gear: GearItem[];
+  divisionCovers?: DivisionCovers;
+  contactSheetIds?: ContactSheetSelection;
+  designSettings?: DesignSettings;
 }
 
 export interface PhotoAlbum {
@@ -72,6 +93,7 @@ interface PortfolioContextValue extends PortfolioStoreData {
   deletePhoto: (division: PhotographyDivision, id: string) => void;
   addMoodboardItems: (items: MoodboardItem[]) => void;
   updateMoodboardItem: (id: string, patch: Partial<Omit<MoodboardItem, 'id'>>) => void;
+  bulkUpdateMoodboardItems: (ids: string[], patch: Partial<Omit<MoodboardItem, 'id'>>) => void;
   deleteMoodboardItem: (id: string) => void;
   upsertDesignProject: (project: DesignProject) => void;
   deleteDesignProject: (slug: string) => void;
@@ -183,6 +205,9 @@ function mapSiteToDb(site: SiteSettings) {
     socials: site.socials,
     clients: site.clients,
     gear: site.gear,
+    division_covers: site.divisionCovers ?? {},
+    contact_sheet_ids: site.contactSheetIds ?? {},
+    design_settings: site.designSettings ?? {},
     updated_at: new Date().toISOString(),
   };
 }
@@ -208,7 +233,111 @@ function normalizeSocials(items: SocialLinkItem[]): SocialLinkItem[] {
   });
 }
 
+const DIVISION_COVERS_STORAGE_KEY = 'mv-division-covers';
+
+function readStoredDivisionCovers(): DivisionCovers {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(DIVISION_COVERS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as DivisionCovers;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeStoredDivisionCovers(covers: DivisionCovers | undefined) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(DIVISION_COVERS_STORAGE_KEY, JSON.stringify(covers ?? {}));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+const CONTACT_SHEET_IDS_STORAGE_KEY = 'mv-contact-sheet-ids';
+
+function readStoredContactSheetIds(): ContactSheetSelection {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(CONTACT_SHEET_IDS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as ContactSheetSelection;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeStoredContactSheetIds(selection: ContactSheetSelection | undefined) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(CONTACT_SHEET_IDS_STORAGE_KEY, JSON.stringify(selection ?? {}));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+const DESIGN_SETTINGS_STORAGE_KEY = 'mv-design-settings';
+
+function readStoredDesignSettings(): DesignSettings {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(DESIGN_SETTINGS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as DesignSettings;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeStoredDesignSettings(settings: DesignSettings | undefined) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(DESIGN_SETTINGS_STORAGE_KEY, JSON.stringify(settings ?? {}));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 function mapSiteFromDb(row: Record<string, unknown>, fallback: SiteSettings): SiteSettings {
+  const dbCovers =
+    row.division_covers && typeof row.division_covers === 'object'
+      ? (row.division_covers as DivisionCovers)
+      : undefined;
+  const localCovers = readStoredDivisionCovers();
+  const mergedCovers: DivisionCovers = {
+    ...localCovers,
+    ...(dbCovers ?? {}),
+  };
+  const dbContactSheet =
+    row.contact_sheet_ids && typeof row.contact_sheet_ids === 'object'
+      ? (row.contact_sheet_ids as ContactSheetSelection)
+      : undefined;
+  const localContactSheet = readStoredContactSheetIds();
+  const mergedContactSheet: ContactSheetSelection = {
+    ...localContactSheet,
+    ...(dbContactSheet ?? {}),
+  };
+  const dbDesignSettings =
+    row.design_settings && typeof row.design_settings === 'object'
+      ? (row.design_settings as DesignSettings)
+      : undefined;
+  const localDesignSettings = readStoredDesignSettings();
+  const mergedDesignSettings: DesignSettings = {
+    ...localDesignSettings,
+    ...(dbDesignSettings ?? {}),
+    itemSubCategories: {
+      ...(localDesignSettings.itemSubCategories ?? {}),
+      ...(dbDesignSettings?.itemSubCategories ?? {}),
+    },
+    itemCustomCategories: {
+      ...(localDesignSettings.itemCustomCategories ?? {}),
+      ...(dbDesignSettings?.itemCustomCategories ?? {}),
+    },
+  };
   return {
     brandWordmark: (row.brand_wordmark as string) ?? fallback.brandWordmark,
     name: (row.name as string) ?? fallback.name,
@@ -242,6 +371,9 @@ function mapSiteFromDb(row: Record<string, unknown>, fallback: SiteSettings): Si
       Array.isArray(row.gear) && row.gear.length > 0
         ? (row.gear as GearItem[])
         : fallback.gear,
+    divisionCovers: mergedCovers,
+    contactSheetIds: mergedContactSheet,
+    designSettings: mergedDesignSettings,
   };
 }
 
@@ -307,6 +439,7 @@ function mapMoodboardToDb(item: MoodboardItem) {
     title: item.title,
     category: item.category,
     category_label: item.categoryLabel,
+    sub_category: item.subCategory ?? '',
     tools: item.tools,
     year: item.year,
     src: item.src,
@@ -319,12 +452,20 @@ function mapMoodboardToDb(item: MoodboardItem) {
   };
 }
 
-function mapMoodboardFromDb(row: Record<string, unknown>): MoodboardItem {
+function mapMoodboardFromDb(
+  row: Record<string, unknown>,
+  designSettings?: DesignSettings
+): MoodboardItem {
+  const id = String(row.id);
+  const overrideCat = designSettings?.itemCustomCategories?.[id];
+  const overrideSub = designSettings?.itemSubCategories?.[id];
+  const rawSub = row.sub_category ? String(row.sub_category).trim() : '';
   return {
-    id: String(row.id),
+    id,
     title: String(row.title ?? ''),
-    category: row.category as MoodboardItem['category'],
+    category: overrideCat || (row.category as MoodboardItem['category']),
     categoryLabel: String(row.category_label ?? ''),
+    subCategory: overrideSub || rawSub || undefined,
     tools: String(row.tools ?? 'Photoshop'),
     year: String(row.year ?? '2026'),
     src: String(row.src ?? ''),
@@ -446,17 +587,21 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
         const remoteMinindu = remotePhotos
           .filter((r) => r.division === 'minindu')
           .map((r) => mapPhotoFromDb(r as Record<string, unknown>));
+        const resolvedSite = siteRes.data
+          ? mapSiteFromDb(siteRes.data as Record<string, unknown>, DEFAULT_DATA.site)
+          : {
+              ...DEFAULT_DATA.site,
+              designSettings: readStoredDesignSettings(),
+            };
         const remoteMoodboards = (moodboardsRes.data ?? []).map((r) =>
-          mapMoodboardFromDb(r as Record<string, unknown>)
+          mapMoodboardFromDb(r as Record<string, unknown>, resolvedSite.designSettings)
         );
         const remoteProjects = (projectsRes.data ?? []).map((r) =>
           mapProjectFromDb(r as Record<string, unknown>)
         );
 
         setData({
-          site: siteRes.data
-            ? mapSiteFromDb(siteRes.data as Record<string, unknown>, DEFAULT_DATA.site)
-            : DEFAULT_DATA.site,
+          site: resolvedSite,
           albums: remoteAlbums,
           southframePhotos: remoteSouthframe,
           mininduPhotos: remoteMinindu,
@@ -492,12 +637,42 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     updateSite: (patch) => {
       setData((prev) => {
         const nextSite = { ...prev.site, ...patch };
+        if (patch.divisionCovers !== undefined) {
+          writeStoredDivisionCovers(nextSite.divisionCovers);
+        }
+        if (patch.contactSheetIds !== undefined) {
+          writeStoredContactSheetIds(nextSite.contactSheetIds);
+        }
+        if (patch.designSettings !== undefined) {
+          writeStoredDesignSettings(nextSite.designSettings);
+        }
         if (supabase) {
+          const payload = mapSiteToDb(nextSite);
           void supabase
             .from('site_settings')
-            .upsert(mapSiteToDb(nextSite))
+            .upsert(payload)
             .then(({ error }) => {
-              if (error) reportError('Save site settings', error.message);
+              if (!error) return;
+              const msg = error.message.toLowerCase();
+              if (
+                (msg.includes('division_covers') ||
+                  msg.includes('contact_sheet_ids') ||
+                  msg.includes('design_settings')) &&
+                supabase
+              ) {
+                const fallbackPayload = { ...payload } as Record<string, unknown>;
+                if (msg.includes('division_covers')) delete fallbackPayload.division_covers;
+                if (msg.includes('contact_sheet_ids')) delete fallbackPayload.contact_sheet_ids;
+                if (msg.includes('design_settings')) delete fallbackPayload.design_settings;
+                void supabase
+                  .from('site_settings')
+                  .upsert(fallbackPayload)
+                  .then(({ error: retryErr }) => {
+                    if (retryErr) reportError('Save site settings', retryErr.message);
+                  });
+                return;
+              }
+              reportError('Save site settings', error.message);
             });
         }
         return { ...prev, site: nextSite };
@@ -727,29 +902,102 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       const normalized = items.map((item) =>
         isSupabaseConfigured && !isUuid(item.id) ? { ...item, id: createUuid() } : item
       );
-      setData((prev) => ({
-        ...prev,
-        designMoodboards: [...normalized, ...prev.designMoodboards],
-      }));
+      const nextSubOverrides: Record<string, string> = {};
+      const nextCatOverrides: Record<string, string> = {};
+      normalized.forEach((item) => {
+        if (item.subCategory) nextSubOverrides[item.id] = item.subCategory;
+        if (!['manipulations', 'flyers', 'logos'].includes(item.category)) {
+          nextCatOverrides[item.id] = item.category;
+        }
+      });
+
+      setData((prev) => {
+        const mergedSettings: DesignSettings = {
+          ...(prev.site.designSettings ?? {}),
+          itemSubCategories: {
+            ...(prev.site.designSettings?.itemSubCategories ?? {}),
+            ...nextSubOverrides,
+          },
+          itemCustomCategories: {
+            ...(prev.site.designSettings?.itemCustomCategories ?? {}),
+            ...nextCatOverrides,
+          },
+        };
+        if (Object.keys(nextSubOverrides).length > 0 || Object.keys(nextCatOverrides).length > 0) {
+          writeStoredDesignSettings(mergedSettings);
+        }
+        return {
+          ...prev,
+          site: { ...prev.site, designSettings: mergedSettings },
+          designMoodboards: [...normalized, ...prev.designMoodboards],
+        };
+      });
+
       if (supabase && normalized.length > 0) {
+        const rows = normalized.map(mapMoodboardToDb);
         void supabase
           .from('design_moodboards')
-          .insert(normalized.map(mapMoodboardToDb))
+          .insert(rows)
           .then(({ error }) => {
-            if (error) reportError('Add design works', error.message);
+            if (!error) return;
+            const msg = error.message.toLowerCase();
+            if ((msg.includes('sub_category') || msg.includes('check constraint') || msg.includes('category')) && supabase) {
+              const fallbackRows = rows.map(({ sub_category: _s, ...rest }) => ({
+                ...rest,
+                category: ['manipulations', 'flyers', 'logos'].includes(rest.category)
+                  ? rest.category
+                  : 'manipulations',
+              }));
+              void supabase
+                .from('design_moodboards')
+                .insert(fallbackRows)
+                .then(({ error: retryErr }) => {
+                  if (retryErr) reportError('Add design works', retryErr.message);
+                });
+              return;
+            }
+            reportError('Add design works', error.message);
           });
       }
     },
     updateMoodboardItem: (id, patch) => {
-      setData((prev) => ({
-        ...prev,
-        designMoodboards: prev.designMoodboards.map((m) => (m.id === id ? { ...m, ...patch } : m)),
-      }));
+      setData((prev) => {
+        const nextSub = { ...(prev.site.designSettings?.itemSubCategories ?? {}) };
+        const nextCat = { ...(prev.site.designSettings?.itemCustomCategories ?? {}) };
+        let settingsChanged = false;
+        if (patch.subCategory !== undefined) {
+          settingsChanged = true;
+          if (patch.subCategory) nextSub[id] = patch.subCategory;
+          else delete nextSub[id];
+        }
+        if (patch.category !== undefined) {
+          settingsChanged = true;
+          if (!['manipulations', 'flyers', 'logos'].includes(patch.category)) {
+            nextCat[id] = patch.category;
+          } else {
+            delete nextCat[id];
+          }
+        }
+        const mergedSettings: DesignSettings = settingsChanged
+          ? {
+              ...(prev.site.designSettings ?? {}),
+              itemSubCategories: nextSub,
+              itemCustomCategories: nextCat,
+            }
+          : (prev.site.designSettings ?? {});
+        if (settingsChanged) writeStoredDesignSettings(mergedSettings);
+        return {
+          ...prev,
+          site: settingsChanged ? { ...prev.site, designSettings: mergedSettings } : prev.site,
+          designMoodboards: prev.designMoodboards.map((m) => (m.id === id ? { ...m, ...patch } : m)),
+        };
+      });
       if (supabase && isUuid(id)) {
         const dbPatch: Record<string, unknown> = {};
         if (patch.title !== undefined) dbPatch.title = patch.title;
         if (patch.category !== undefined) dbPatch.category = patch.category;
         if (patch.categoryLabel !== undefined) dbPatch.category_label = patch.categoryLabel;
+        if (patch.subCategory !== undefined) dbPatch.sub_category = patch.subCategory;
         if (patch.tools !== undefined) dbPatch.tools = patch.tools;
         if (patch.year !== undefined) dbPatch.year = patch.year;
         if (patch.notes !== undefined) dbPatch.notes = patch.notes;
@@ -761,7 +1009,111 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
             .update(dbPatch)
             .eq('id', id)
             .then(({ error }) => {
-              if (error) reportError('Update design work', error.message);
+              if (!error) return;
+              const msg = error.message.toLowerCase();
+              if ((msg.includes('sub_category') || msg.includes('check constraint') || msg.includes('category')) && supabase) {
+                const { sub_category: _s, ...fallbackPatch } = dbPatch;
+                if (
+                  typeof fallbackPatch.category === 'string' &&
+                  !['manipulations', 'flyers', 'logos'].includes(fallbackPatch.category)
+                ) {
+                  fallbackPatch.category = 'manipulations';
+                }
+                if (Object.keys(fallbackPatch).length > 0) {
+                  void supabase
+                    .from('design_moodboards')
+                    .update(fallbackPatch)
+                    .eq('id', id)
+                    .then(({ error: retryErr }) => {
+                      if (retryErr) reportError('Update design work', retryErr.message);
+                    });
+                }
+                return;
+              }
+              reportError('Update design work', error.message);
+            });
+        }
+      }
+    },
+    bulkUpdateMoodboardItems: (ids, patch) => {
+      if (ids.length === 0) return;
+      const idSet = new Set(ids);
+      setData((prev) => {
+        const nextSub = { ...(prev.site.designSettings?.itemSubCategories ?? {}) };
+        const nextCat = { ...(prev.site.designSettings?.itemCustomCategories ?? {}) };
+        let settingsChanged = false;
+        ids.forEach((id) => {
+          if (patch.subCategory !== undefined) {
+            settingsChanged = true;
+            if (patch.subCategory) nextSub[id] = patch.subCategory;
+            else delete nextSub[id];
+          }
+          if (patch.category !== undefined) {
+            settingsChanged = true;
+            if (!['manipulations', 'flyers', 'logos'].includes(patch.category)) {
+              nextCat[id] = patch.category;
+            } else {
+              delete nextCat[id];
+            }
+          }
+        });
+        const mergedSettings: DesignSettings = settingsChanged
+          ? {
+              ...(prev.site.designSettings ?? {}),
+              itemSubCategories: nextSub,
+              itemCustomCategories: nextCat,
+            }
+          : (prev.site.designSettings ?? {});
+        if (settingsChanged) writeStoredDesignSettings(mergedSettings);
+        return {
+          ...prev,
+          site: settingsChanged ? { ...prev.site, designSettings: mergedSettings } : prev.site,
+          designMoodboards: prev.designMoodboards.map((m) =>
+            idSet.has(m.id) ? { ...m, ...patch } : m
+          ),
+        };
+      });
+
+      const uuidIds = ids.filter((id) => isUuid(id));
+      if (supabase && uuidIds.length > 0) {
+        const dbPatch: Record<string, unknown> = {};
+        if (patch.title !== undefined) dbPatch.title = patch.title;
+        if (patch.category !== undefined) dbPatch.category = patch.category;
+        if (patch.categoryLabel !== undefined) dbPatch.category_label = patch.categoryLabel;
+        if (patch.subCategory !== undefined) dbPatch.sub_category = patch.subCategory;
+        if (patch.tools !== undefined) dbPatch.tools = patch.tools;
+        if (patch.year !== undefined) dbPatch.year = patch.year;
+        if (patch.notes !== undefined) dbPatch.notes = patch.notes;
+        if (patch.alt !== undefined) dbPatch.alt = patch.alt;
+        if (patch.aspect !== undefined) dbPatch.aspect = patch.aspect;
+        if (Object.keys(dbPatch).length > 0) {
+          void supabase
+            .from('design_moodboards')
+            .update(dbPatch)
+            .in('id', uuidIds)
+            .then(({ error }) => {
+              if (!error) return;
+              const msg = error.message.toLowerCase();
+              if ((msg.includes('sub_category') || msg.includes('check constraint') || msg.includes('category')) && supabase) {
+                const { sub_category: _s, ...fallbackPatch } = dbPatch;
+                if (
+                  typeof fallbackPatch.category === 'string' &&
+                  !['manipulations', 'flyers', 'logos'].includes(fallbackPatch.category)
+                ) {
+                  fallbackPatch.category = 'manipulations';
+                }
+                if (Object.keys(fallbackPatch).length > 0) {
+                  void supabase
+                    .from('design_moodboards')
+                    .update(fallbackPatch)
+                    .in('id', uuidIds)
+                    .then(({ error: retryErr }) => {
+                      if (retryErr) reportError('Bulk update design works', retryErr.message);
+                    });
+                }
+                return;
+              }
+              reportError('Bulk update design works', error.message);
             });
         }
       }

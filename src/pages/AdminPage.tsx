@@ -17,6 +17,7 @@ import {
   Pencil,
   Plus,
   RotateCcw,
+  Shuffle,
   Settings,
   Star,
   Sun,
@@ -53,7 +54,9 @@ import type { DesignMoodboardCategory, MoodboardItem } from '../data/designMoodb
 import type { PhotoItem, PhotographyDivision } from '../types/portfolio';
 
 type AdminTab = 'photography' | 'design' | 'settings';
-type SettingsSubTab = 'profile' | 'socials' | 'clients' | 'kit';
+type SettingsSubTab = 'profile' | 'covers' | 'socials' | 'clients' | 'kit';
+type DivisionCoverKey = 'design' | 'southframe' | 'minindu';
+type ContactSheetPickerRow = 'photos' | 'designs';
 
 type UploadItemStatus = 'pending' | 'optimizing' | 'done' | 'error' | 'cancelled';
 
@@ -97,31 +100,159 @@ const DESIGN_CATEGORIES: Array<{
   label: string;
   short: string;
   hint: string;
+  aspect: 'portrait' | 'landscape' | 'square';
+  isCustom?: boolean;
 }> = [
   {
     id: 'manipulations',
     label: 'Photo Manipulations',
     short: 'Manipulations',
     hint: 'Composites, surreal edits & retouching',
+    aspect: 'landscape',
   },
   {
     id: 'flyers',
     label: 'Flyers & Posters',
     short: 'Flyers & Posters',
     hint: 'Event posters, social visuals & print',
+    aspect: 'portrait',
   },
   {
     id: 'logos',
     label: 'Logos & Identities',
     short: 'Logos',
     hint: 'Brand marks, emblems & visual identity',
+    aspect: 'square',
   },
 ];
 
-function categoryLabelFor(cat: DesignMoodboardCategory): string {
+function categoryLabelFor(
+  cat: DesignMoodboardCategory,
+  customCategories?: Array<{ id: string; title: string }>
+): string {
   if (cat === 'flyers') return 'Flyer & Poster';
   if (cat === 'logos') return 'Logo & Identity';
-  return 'Photo Manipulation';
+  if (cat === 'manipulations') return 'Photo Manipulation';
+  const custom = customCategories?.find((c) => c.id === cat);
+  return custom ? custom.title : cat;
+}
+
+/**
+ * Visual chip picker for Design Sub-Categories / Series within a Design Category.
+ */
+function DesignSubCategoryPicker({
+  value,
+  onChange,
+  existingSubCategories,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  existingSubCategories: string[];
+}) {
+  const [addingCustom, setAddingCustom] = useState(false);
+  const [customInput, setCustomInput] = useState('');
+
+  const options = Array.from(
+    new Set(
+      [...existingSubCategories, value]
+        .map((s) => s.trim())
+        .filter(Boolean)
+    )
+  );
+
+  const commitCustom = () => {
+    const trimmed = customInput.trim();
+    if (trimmed) {
+      onChange(trimmed);
+      setCustomInput('');
+    }
+    setAddingCustom(false);
+  };
+
+  return (
+    <div className="space-y-2.5">
+      <div className="flex flex-wrap gap-1.5">
+        <button
+          type="button"
+          onClick={() => onChange('')}
+          className={`border px-3 py-1.5 font-archivo text-[10px] font-medium tracking-[0.06em] uppercase transition-colors ${
+            !value.trim()
+              ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
+              : 'border-[var(--border-rule)] bg-[var(--bg-admin-card)] text-[var(--text-primary)] hover:border-[var(--text-primary)]'
+          }`}
+        >
+          General (None)
+        </button>
+        {options.map((opt) => {
+          const active = value.trim().toLowerCase() === opt.toLowerCase();
+          return (
+            <button
+              key={opt}
+              type="button"
+              onClick={() => onChange(opt)}
+              className={`border px-3 py-1.5 font-archivo text-[10px] font-medium tracking-[0.06em] uppercase transition-colors ${
+                active
+                  ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
+                  : 'border-[var(--border-rule)] bg-[var(--bg-admin-card)] text-[var(--text-primary)] hover:border-[var(--text-primary)]'
+              }`}
+            >
+              {opt}
+            </button>
+          );
+        })}
+        {!addingCustom && (
+          <button
+            type="button"
+            onClick={() => setAddingCustom(true)}
+            className="inline-flex items-center gap-1 border border-dashed border-[var(--border-medium)] bg-transparent px-3 py-1.5 font-archivo text-[10px] font-medium tracking-[0.06em] uppercase text-[var(--text-secondary)] transition-colors hover:border-[var(--text-primary)] hover:text-[var(--text-primary)]"
+          >
+            <Plus className="h-3 w-3" />
+            New Sub-Category
+          </button>
+        )}
+      </div>
+
+      {addingCustom && (
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="text"
+            value={customInput}
+            autoFocus
+            onChange={(e) => setCustomInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                commitCustom();
+              }
+              if (e.key === 'Escape') {
+                setAddingCustom(false);
+                setCustomInput('');
+              }
+            }}
+            placeholder="e.g. Jewellery, Cricket, Minimalist"
+            className="min-w-[200px] flex-1 border border-[var(--text-primary)] bg-[var(--bg-admin-card)] px-3 py-1.5 text-sm text-[var(--text-primary)] focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={commitCustom}
+            className="border border-[var(--text-primary)] bg-[var(--text-primary)] px-3 py-1.5 font-archivo text-[10px] font-medium uppercase text-[var(--bg-primary)]"
+          >
+            Add
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setAddingCustom(false);
+              setCustomInput('');
+            }}
+            className="border border-[var(--border-rule)] px-3 py-1.5 font-archivo text-[10px] font-medium uppercase text-[var(--text-secondary)]"
+          >
+            Cancel
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function todayIsoDate(): string {
@@ -348,6 +479,9 @@ export function AdminPage() {
   // Open Photography first by default
   const [tab, setTab] = useState<AdminTab>('photography');
   const [settingsSubTab, setSettingsSubTab] = useState<SettingsSubTab>('profile');
+  const [coverPickerDivision, setCoverPickerDivision] = useState<DivisionCoverKey | null>(null);
+  const [uploadingDivisionCover, setUploadingDivisionCover] = useState<DivisionCoverKey | null>(null);
+  const [contactSheetPicker, setContactSheetPicker] = useState<ContactSheetPickerRow | null>(null);
 
   const [toast, setToast] = useState('');
   const [pendingConfirm, setPendingConfirm] = useState<ConfirmAction | null>(null);
@@ -442,8 +576,14 @@ export function AdminPage() {
 
   // Design works upload & edit state
   const [designCat, setDesignCat] = useState<DesignMoodboardCategory>('manipulations');
+  const [designSubCat, setDesignSubCat] = useState('');
   const [designFilter, setDesignFilter] = useState<'all' | DesignMoodboardCategory>('all');
+  const [designSubFilter, setDesignSubFilter] = useState<string>('all');
   const [showDesignUploader, setShowDesignUploader] = useState(false);
+  const [showCreateDesignCat, setShowCreateDesignCat] = useState(false);
+  const [newDesignCatTitle, setNewDesignCatTitle] = useState('');
+  const [newDesignCatDesc, setNewDesignCatDesc] = useState('');
+  const [newDesignCatAspect, setNewDesignCatAspect] = useState<'portrait' | 'landscape' | 'square'>('landscape');
   const [designTools, setDesignTools] = useState('Photoshop · Illustrator');
   const [designYear, setDesignYear] = useState(todayIsoDate);
   const [isDraggingDesign, setIsDraggingDesign] = useState(false);
@@ -452,9 +592,16 @@ export function AdminPage() {
   const [editingDesign, setEditingDesign] = useState<MoodboardItem | null>(null);
   const [editDesignTitle, setEditDesignTitle] = useState('');
   const [editDesignCat, setEditDesignCat] = useState<DesignMoodboardCategory>('manipulations');
+  const [editDesignSubCat, setEditDesignSubCat] = useState('');
   const [editDesignTools, setEditDesignTools] = useState('');
   const [editDesignYear, setEditDesignYear] = useState('');
   const [editDesignNotes, setEditDesignNotes] = useState('');
+
+  // Bulk categorize already-uploaded design works
+  const [designSelectMode, setDesignSelectMode] = useState(false);
+  const [selectedDesignIds, setSelectedDesignIds] = useState<string[]>([]);
+  const [bulkDesignCat, setBulkDesignCat] = useState<DesignMoodboardCategory>('manipulations');
+  const [bulkDesignSubCat, setBulkDesignSubCat] = useState('');
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -978,7 +1125,12 @@ export function AdminPage() {
     if (list.length === 0) return;
     setUploading(true);
     try {
-      const catLabel = categoryLabelFor(designCat);
+      const customCats = cms.site.designSettings?.customCategories ?? [];
+      const catLabel = categoryLabelFor(designCat, customCats);
+      const customCatObj = customCats.find((c) => c.id === designCat);
+      const resolvedAspect: 'portrait' | 'landscape' | 'square' =
+        customCatObj?.aspect ??
+        (designCat === 'flyers' ? 'portrait' : designCat === 'logos' ? 'square' : 'landscape');
       const uploaded: MoodboardItem[] = [];
 
       const controller = new AbortController();
@@ -1006,12 +1158,13 @@ export function AdminPage() {
           title: cleanTitle.charAt(0).toUpperCase() + cleanTitle.slice(1),
           category: designCat,
           categoryLabel: catLabel,
+          subCategory: designSubCat.trim() || undefined,
           tools: designTools || 'Photoshop',
           year: extractYear(designYear),
           src: displayUrl,
           thumbSrc: thumbUrl,
           alt: cleanTitle,
-          aspect: designCat === 'flyers' ? 'portrait' : designCat === 'logos' ? 'square' : 'landscape',
+          aspect: resolvedAspect,
           notes: `${catLabel} piece.`,
           swatches: extractedSwatches.length > 0 ? extractedSwatches : ['#0A0A0A', '#D12424', '#EFEEEB'],
         });
@@ -1103,6 +1256,7 @@ export function AdminPage() {
     setEditingDesign(item);
     setEditDesignTitle(item.title);
     setEditDesignCat(item.category);
+    setEditDesignSubCat(item.subCategory || '');
     setEditDesignTools(item.tools || '');
     setEditDesignYear(item.year || String(new Date().getFullYear()));
     setEditDesignNotes(item.notes || '');
@@ -1111,12 +1265,18 @@ export function AdminPage() {
   const handleSaveEditDesign = (e: FormEvent) => {
     e.preventDefault();
     if (!editingDesign || !editDesignTitle.trim()) return;
+    const customCats = cms.site.designSettings?.customCategories ?? [];
+    const customCatObj = customCats.find((c) => c.id === editDesignCat);
+    const resolvedAspect: 'portrait' | 'landscape' | 'square' =
+      customCatObj?.aspect ??
+      (editDesignCat === 'flyers' ? 'portrait' : editDesignCat === 'logos' ? 'square' : 'landscape');
     cms.updateMoodboardItem(editingDesign.id, {
       title: editDesignTitle.trim(),
       alt: editDesignTitle.trim(),
       category: editDesignCat,
-      categoryLabel: categoryLabelFor(editDesignCat),
-      aspect: editDesignCat === 'flyers' ? 'portrait' : editDesignCat === 'logos' ? 'square' : 'landscape',
+      categoryLabel: categoryLabelFor(editDesignCat, customCats),
+      subCategory: editDesignSubCat.trim() || undefined,
+      aspect: resolvedAspect,
       tools: editDesignTools.trim() || 'Photoshop',
       year: editDesignYear.trim() || editingDesign.year,
       notes: editDesignNotes.trim(),
@@ -1324,12 +1484,16 @@ export function AdminPage() {
             [
               {
                 id: 'photography',
-                label: `Photography (${cms.southframePhotos.length + cms.mininduPhotos.length})`,
+                label: cms.isLoading
+                  ? 'Photography (...)'
+                  : `Photography (${cms.southframePhotos.length + cms.mininduPhotos.length})`,
                 icon: Camera,
               },
               {
                 id: 'design',
-                label: `Design Works (${cms.designMoodboards.length})`,
+                label: cms.isLoading
+                  ? 'Design Works (...)'
+                  : `Design Works (${cms.designMoodboards.length})`,
                 icon: Palette,
               },
               {
@@ -1358,25 +1522,37 @@ export function AdminPage() {
           })}
         </nav>
 
-        {/* Live Sync Status Bar */}
-        {cms.isLoading && (
-          <div className="mt-5 flex items-center gap-3 border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-4 py-3 font-archivo text-[11px] font-medium tracking-[0.06em] text-[var(--text-primary)]">
-            <Loader2 className="h-4 w-4 animate-spin text-[var(--accent-primary)]" />
-            <span>Loading your latest studio content...</span>
-          </div>
-        )}
+        {/* Full Admin Content Loader while syncing */}
+        {cms.isLoading ? (
+          <div className="mt-8 space-y-6" role="status" aria-live="polite" aria-label="Loading studio content">
+            <div className="flex flex-col items-center justify-center border-[1.5px] border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-6 py-14 text-center">
+              <Loader2 className="h-8 w-8 animate-spin text-[var(--accent-primary)]" />
+              <h2 className="mt-4 text-lg font-medium tracking-[-0.01em] text-[var(--text-primary)]">
+                Loading Studio Content
+              </h2>
+              <p className="mt-1.5 max-w-md text-xs text-[var(--text-secondary)]">
+                Syncing your albums, photos, design works, and website settings from the archive...
+              </p>
+            </div>
 
-        {/* Toast Notification */}
-        {toast && (
-          <div className="fixed right-5 bottom-6 z-50 flex items-center gap-2 border border-[var(--text-primary)] bg-[var(--text-primary)] px-4 py-3 font-archivo text-xs font-medium tracking-[0.04em] text-[var(--bg-primary)] shadow-xl">
-            <Check className="h-4 w-4 text-[var(--accent-primary)]" />
-            <span>{toast}</span>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {Array.from({ length: 4 }).map((_, idx) => (
+                <div
+                  key={`admin-skel-${idx}`}
+                  className="border border-[var(--border-rule)] bg-[var(--bg-admin-card)] p-3"
+                >
+                  <div className="aspect-[4/3] w-full animate-pulse bg-[var(--bg-admin-subtle)]" />
+                  <div className="mt-3 h-3 w-2/3 animate-pulse bg-[var(--bg-admin-subtle)]" />
+                  <div className="mt-2 h-2.5 w-1/2 animate-pulse bg-[var(--bg-admin-subtle)]" />
+                </div>
+              ))}
+            </div>
           </div>
-        )}
-
-        {/* ================================================================
-            TAB 1: PHOTOGRAPHY ALBUMS & BULK UPLOAD (DEFAULT TAB)
-           ================================================================ */}
+        ) : (
+          <>
+            {/* ================================================================
+                TAB 1: PHOTOGRAPHY ALBUMS & BULK UPLOAD (DEFAULT TAB)
+               ================================================================ */}
         {tab === 'photography' && (
           <div className="mt-8 space-y-10">
             {/* Gallery Switcher */}
@@ -2166,16 +2342,104 @@ export function AdminPage() {
             TAB 2: DESIGN WORKS
            ================================================================ */}
         {tab === 'design' && (() => {
-          const categoryMeta = DESIGN_CATEGORIES.map((c) => ({
+          const customCategories = cms.site.designSettings?.customCategories ?? [];
+          const allCategories = [
+            ...DESIGN_CATEGORIES,
+            ...customCategories.map((c) => ({
+              id: c.id,
+              label: c.title,
+              short: c.title,
+              hint: c.subtitle || 'Custom design section',
+              aspect: c.aspect ?? 'landscape',
+              isCustom: true,
+            })),
+          ];
+          const categoryMeta = allCategories.map((c) => ({
             ...c,
             count: cms.designMoodboards.filter((i) => i.category === c.id).length,
           }));
           const activeTargetLabel =
             categoryMeta.find((c) => c.id === designCat)?.label ?? 'Design Works';
-          const visibleDesignItems =
+          const randomizeOrder = Boolean(cms.site.designSettings?.randomizeOrder);
+
+          const subCategoriesForUploadCat = Array.from(
+            new Set(
+              cms.designMoodboards
+                .filter((i) => i.category === designCat && i.subCategory)
+                .map((i) => i.subCategory!.trim())
+            )
+          );
+
+          const categoryFilteredItems =
             designFilter === 'all'
               ? cms.designMoodboards
               : cms.designMoodboards.filter((i) => i.category === designFilter);
+
+          const subCategoriesForFilter = Array.from(
+            new Set(
+              categoryFilteredItems
+                .map((i) => i.subCategory?.trim())
+                .filter((s): s is string => Boolean(s))
+            )
+          );
+
+          const visibleDesignItems =
+            designSubFilter === 'all'
+              ? categoryFilteredItems
+              : categoryFilteredItems.filter(
+                  (i) => (i.subCategory || '').trim().toLowerCase() === designSubFilter.toLowerCase()
+                );
+
+          const handleCreateDesignCategory = (e: FormEvent) => {
+            e.preventDefault();
+            const title = newDesignCatTitle.trim();
+            if (!title) return;
+            const slug = title
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, '-')
+              .replace(/^-|-$/g, '');
+            const id = allCategories.some((c) => c.id === slug)
+              ? `${slug}-${Date.now().toString().slice(-4)}`
+              : slug || `cat-${Date.now().toString().slice(-4)}`;
+            const nextCustom = [
+              ...customCategories,
+              {
+                id,
+                index: `BOARD ${String(allCategories.length + 1).padStart(2, '0')}`,
+                title,
+                subtitle: newDesignCatDesc.trim() || `${title} visual works and explorations.`,
+                palette: ['#141417', '#D12424', '#4c4a46', '#e4e4e2'],
+                aspect: newDesignCatAspect,
+                isCustom: true,
+              },
+            ];
+            cms.updateSite({
+              designSettings: {
+                ...(cms.site.designSettings ?? {}),
+                customCategories: nextCustom,
+              },
+            });
+            setDesignCat(id);
+            setDesignFilter(id);
+            setDesignSubFilter('all');
+            setNewDesignCatTitle('');
+            setNewDesignCatDesc('');
+            setShowCreateDesignCat(false);
+            showToast(`Created category "${title}".`);
+          };
+
+          const handleDeleteCustomCategory = (catId: string, catLabel: string) => {
+            const nextCustom = customCategories.filter((c) => c.id !== catId);
+            cms.updateSite({
+              designSettings: {
+                ...(cms.site.designSettings ?? {}),
+                customCategories: nextCustom,
+              },
+            });
+            if (designCat === catId) setDesignCat('manipulations');
+            if (designFilter === catId) setDesignFilter('all');
+            showToast(`Removed category "${catLabel}".`);
+          };
 
           return (
             <div className="mt-8 space-y-8">
@@ -2188,23 +2452,133 @@ export function AdminPage() {
                     </span>
                     <h2 className="mt-0.5 text-lg font-medium sm:text-xl">Add Design Works</h2>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowDesignUploader((v) => !v)}
-                    className={`inline-flex items-center gap-1.5 border px-4 py-2 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase transition-colors ${
-                      showDesignUploader
-                        ? 'border-[var(--border-medium)] bg-[var(--bg-admin-subtle)] text-[var(--text-primary)]'
-                        : 'border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-primary)] hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white'
-                    }`}
-                  >
-                    {showDesignUploader ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
-                    <span>{showDesignUploader ? 'Hide Uploader' : 'Upload Design Works'}</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextVal = !randomizeOrder;
+                        cms.updateSite({
+                          designSettings: {
+                            ...(cms.site.designSettings ?? {}),
+                            randomizeOrder: nextVal,
+                          },
+                        });
+                        showToast(
+                          nextVal
+                            ? 'Design Works order set to Randomize on page load.'
+                            : 'Design Works order set to Latest First.'
+                        );
+                      }}
+                      title="Randomize the display order of uploaded images on the Design page"
+                      className={`inline-flex items-center gap-1.5 border px-3.5 py-2 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase transition-colors ${
+                        randomizeOrder
+                          ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
+                          : 'border-[var(--border-medium)] bg-[var(--bg-admin-subtle)] text-[var(--text-primary)] hover:border-[var(--text-primary)]'
+                      }`}
+                    >
+                      <Shuffle className="h-3.5 w-3.5" />
+                      <span>Randomize Order: {randomizeOrder ? 'ON' : 'OFF'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowCreateDesignCat((v) => !v)}
+                      className="inline-flex items-center gap-1.5 border border-[var(--border-medium)] bg-[var(--bg-admin-subtle)] px-3.5 py-2 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-primary)] transition-colors hover:border-[var(--text-primary)]"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>New Category</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowDesignUploader((v) => !v)}
+                      className={`inline-flex items-center gap-1.5 border px-4 py-2 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase transition-colors ${
+                        showDesignUploader
+                          ? 'border-[var(--border-medium)] bg-[var(--bg-admin-subtle)] text-[var(--text-primary)]'
+                          : 'border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-primary)] hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white'
+                      }`}
+                    >
+                      {showDesignUploader ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                      <span>{showDesignUploader ? 'Hide Uploader' : 'Upload Design Works'}</span>
+                    </button>
+                  </div>
                 </div>
+
+                {showCreateDesignCat && (
+                  <form
+                    onSubmit={handleCreateDesignCategory}
+                    className="mt-5 border-t border-[var(--border-rule)] pt-5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--accent-primary)]">
+                        Create New Design Category
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowCreateDesignCat(false)}
+                        className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                    <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-12">
+                      <div className="sm:col-span-4">
+                        <label className="block font-archivo text-[10px] font-medium uppercase text-[var(--text-secondary)]">
+                          Category Name
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={newDesignCatTitle}
+                          onChange={(e) => setNewDesignCatTitle(e.target.value)}
+                          placeholder="e.g. Social Media, Packaging"
+                          className="mt-1 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-subtle)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                        />
+                      </div>
+                      <div className="sm:col-span-5">
+                        <label className="block font-archivo text-[10px] font-medium uppercase text-[var(--text-secondary)]">
+                          Short Description (optional)
+                        </label>
+                        <input
+                          type="text"
+                          value={newDesignCatDesc}
+                          onChange={(e) => setNewDesignCatDesc(e.target.value)}
+                          placeholder="Shown under the section title on Design page"
+                          className="mt-1 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-subtle)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                        />
+                      </div>
+                      <div className="sm:col-span-3">
+                        <label className="block font-archivo text-[10px] font-medium uppercase text-[var(--text-secondary)]">
+                          Card Shape
+                        </label>
+                        <select
+                          value={newDesignCatAspect}
+                          onChange={(e) =>
+                            setNewDesignCatAspect(e.target.value as 'portrait' | 'landscape' | 'square')
+                          }
+                          className="mt-1 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-subtle)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                        >
+                          <option value="landscape">Landscape (4:3)</option>
+                          <option value="portrait">Portrait (4:5)</option>
+                          <option value="square">Square (1:1)</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div className="mt-3 flex justify-end">
+                      <button
+                        type="submit"
+                        className="inline-flex items-center gap-1.5 border border-[var(--text-primary)] bg-[var(--text-primary)] px-4 py-2 font-archivo text-[10px] font-medium uppercase text-[var(--bg-primary)] hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white"
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                        Create Category
+                      </button>
+                    </div>
+                  </form>
+                )}
 
                 {showDesignUploader && (
                   <div className="mt-5 border-t border-[var(--border-rule)] pt-5">
-                    {/* Step 1: Visual 3-Card Category Picker */}
+                    {/* Step 1: Visual Category Picker */}
                     <div>
                       <label className="block font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)]">
                         1. Choose Section on Design Page
@@ -2213,11 +2587,18 @@ export function AdminPage() {
                         {categoryMeta.map((cat) => {
                           const active = designCat === cat.id;
                           return (
-                            <button
+                            <div
                               key={cat.id}
-                              type="button"
                               onClick={() => setDesignCat(cat.id)}
-                              className={`border p-3 text-left transition-colors ${
+                              role="button"
+                              tabIndex={0}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  setDesignCat(cat.id);
+                                }
+                              }}
+                              className={`cursor-pointer border p-3 text-left transition-colors ${
                                 active
                                   ? 'border-[var(--accent-primary)] bg-[var(--accent-tint)]'
                                   : 'border-[var(--border-rule)] bg-[var(--bg-admin-subtle)] hover:border-[var(--text-primary)]'
@@ -2227,22 +2608,54 @@ export function AdminPage() {
                                 <span className="text-sm font-medium text-[var(--text-primary)]">
                                   {cat.label}
                                 </span>
-                                <span className="font-archivo text-[10px] text-[var(--text-secondary)]">
-                                  {cat.count}
-                                </span>
+                                <div className="flex items-center gap-1.5">
+                                  <span className="font-archivo text-[10px] text-[var(--text-secondary)]">
+                                    {cat.count}
+                                  </span>
+                                  {cat.isCustom && cat.count === 0 && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleDeleteCustomCategory(cat.id, cat.label);
+                                      }}
+                                      title={`Delete empty category "${cat.label}"`}
+                                      className="p-0.5 text-[var(--text-secondary)] hover:text-[var(--accent-primary)]"
+                                    >
+                                      <X className="h-3 w-3" />
+                                    </button>
+                                  )}
+                                </div>
                               </div>
                               <p className="mt-1 text-xs text-[var(--text-secondary)]">{cat.hint}</p>
-                            </button>
+                            </div>
                           );
                         })}
                       </div>
                     </div>
 
-                    {/* Step 2: Clickable Software Chips + Date */}
+                    {/* Step 2: Sub-Category / Series inside selected category */}
+                    <div className="mt-4">
+                      <label className="block font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)]">
+                        2. Sub-Category inside {activeTargetLabel} (optional)
+                      </label>
+                      <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                        Group works into separate sub-categories inside this section (just like Photography sections).
+                      </p>
+                      <div className="mt-2">
+                        <DesignSubCategoryPicker
+                          value={designSubCat}
+                          onChange={setDesignSubCat}
+                          existingSubCategories={subCategoriesForUploadCat}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Step 3: Clickable Software Chips + Date */}
                     <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
                       <div className="lg:col-span-8">
                         <label className="block font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)]">
-                          2. Software Used
+                          3. Software Used
                         </label>
                         <div className="mt-2">
                           <ToolChipPicker value={designTools} onChange={setDesignTools} />
@@ -2250,7 +2663,7 @@ export function AdminPage() {
                       </div>
                       <div className="lg:col-span-4">
                         <label className="block font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)]">
-                          3. Project Date
+                          4. Project Date
                         </label>
                         <input
                           type="date"
@@ -2291,10 +2704,10 @@ export function AdminPage() {
                       <p className="mt-3 text-sm font-medium text-[var(--text-primary)]">
                         {uploading
                           ? 'Uploading & preparing your design works...'
-                          : `Drop images here to add to ${activeTargetLabel}`}
+                          : `Drop images here to add to ${activeTargetLabel}${designSubCat ? ` · ${designSubCat}` : ''}`}
                       </p>
                       <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                        Or click to choose multiple images · You can rename any item below after uploading
+                        Or click to choose multiple images · You can rename or recategorize any item below
                       </p>
                       <input
                         ref={designInputRef}
@@ -2315,40 +2728,212 @@ export function AdminPage() {
 
               {/* Filterable Gallery Bar */}
               <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-rule)] pb-4">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setDesignFilter('all')}
-                      className={`border px-3.5 py-2 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase transition-colors ${
-                        designFilter === 'all'
-                          ? 'border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-primary)]'
-                          : 'border-[var(--border-medium)] bg-[var(--bg-admin-card)] text-[var(--text-primary)] hover:border-[var(--text-primary)]'
-                      }`}
-                    >
-                      All ({cms.designMoodboards.length})
-                    </button>
-                    {categoryMeta.map((cat) => (
+                <div className="space-y-3 border-b border-[var(--border-rule)] pb-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
-                        key={cat.id}
                         type="button"
                         onClick={() => {
-                          setDesignFilter(cat.id);
-                          setDesignCat(cat.id);
+                          setDesignFilter('all');
+                          setDesignSubFilter('all');
                         }}
                         className={`border px-3.5 py-2 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase transition-colors ${
-                          designFilter === cat.id
-                            ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
+                          designFilter === 'all'
+                            ? 'border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-primary)]'
                             : 'border-[var(--border-medium)] bg-[var(--bg-admin-card)] text-[var(--text-primary)] hover:border-[var(--text-primary)]'
                         }`}
                       >
-                        {cat.short} ({cat.count})
+                        All ({cms.designMoodboards.length})
                       </button>
-                    ))}
+                      {categoryMeta.map((cat) => (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => {
+                            setDesignFilter(cat.id);
+                            setDesignCat(cat.id);
+                            setDesignSubFilter('all');
+                          }}
+                          className={`border px-3.5 py-2 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase transition-colors ${
+                            designFilter === cat.id
+                              ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
+                              : 'border-[var(--border-medium)] bg-[var(--bg-admin-card)] text-[var(--text-primary)] hover:border-[var(--text-primary)]'
+                          }`}
+                        >
+                          {cat.short} ({cat.count})
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDesignSelectMode((prev) => {
+                            const next = !prev;
+                            if (!next) setSelectedDesignIds([]);
+                            else setBulkDesignCat(designFilter === 'all' ? designCat : designFilter);
+                            return next;
+                          });
+                        }}
+                        className={`inline-flex items-center gap-1.5 border px-3.5 py-2 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase transition-colors ${
+                          designSelectMode
+                            ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
+                            : 'border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-primary)] hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white'
+                        }`}
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                        <span>{designSelectMode ? 'Done Organizing' : 'Select & Categorize'}</span>
+                      </button>
+                      <span className="text-xs text-[var(--text-secondary)]">
+                        {designSelectMode
+                          ? 'Click images below to select multiple and move them to any category.'
+                          : 'Click the pencil on any work to rename, move, or assign a sub-category.'}
+                      </span>
+                    </div>
                   </div>
-                  <span className="text-xs text-[var(--text-secondary)]">
-                    Click the pencil on any work to rename or edit it.
-                  </span>
+
+                  {designSelectMode && (
+                    <div className="mt-3 space-y-4 border border-[var(--accent-primary)] bg-[var(--bg-admin-card)] p-4 sm:p-5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-rule)] pb-3">
+                        <div className="flex items-center gap-2">
+                          <span className="bg-[var(--accent-primary)] px-2 py-0.5 font-archivo text-[10px] font-medium uppercase text-white">
+                            {selectedDesignIds.length} Selected
+                          </span>
+                          <span className="text-xs text-[var(--text-secondary)]">
+                            Choose a category and optional sub-category below, then click Apply.
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedDesignIds(visibleDesignItems.map((i) => i.id))}
+                            className="border border-[var(--border-medium)] px-2.5 py-1 font-archivo text-[10px] font-medium uppercase text-[var(--text-primary)] hover:border-[var(--text-primary)]"
+                          >
+                            Select All Shown ({visibleDesignItems.length})
+                          </button>
+                          {selectedDesignIds.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setSelectedDesignIds([])}
+                              className="border border-[var(--border-rule)] px-2.5 py-1 font-archivo text-[10px] font-medium uppercase text-[var(--text-secondary)] hover:border-[var(--text-primary)] hover:text-[var(--text-primary)]"
+                            >
+                              Clear
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                        <div className="lg:col-span-6">
+                          <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                            Move to Category
+                          </label>
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            {categoryMeta.map((cat) => (
+                              <button
+                                key={cat.id}
+                                type="button"
+                                onClick={() => setBulkDesignCat(cat.id)}
+                                className={`border px-3 py-1.5 font-archivo text-[10px] font-medium uppercase transition-colors ${
+                                  bulkDesignCat === cat.id
+                                    ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
+                                    : 'border-[var(--border-rule)] bg-[var(--bg-admin-subtle)] text-[var(--text-primary)] hover:border-[var(--text-primary)]'
+                                }`}
+                              >
+                                {cat.short}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="lg:col-span-6">
+                          <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                            Sub-Category inside {categoryMeta.find((c) => c.id === bulkDesignCat)?.label ?? bulkDesignCat} (optional)
+                          </label>
+                          <div className="mt-1.5">
+                            <DesignSubCategoryPicker
+                              value={bulkDesignSubCat}
+                              onChange={setBulkDesignSubCat}
+                              existingSubCategories={Array.from(
+                                new Set(
+                                  cms.designMoodboards
+                                    .filter((m) => m.category === bulkDesignCat && m.subCategory)
+                                    .map((m) => m.subCategory!.trim())
+                                )
+                              )}
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          disabled={selectedDesignIds.length === 0}
+                          onClick={() => {
+                            const customCatObj = customCategories.find((c) => c.id === bulkDesignCat);
+                            const resolvedAspect: 'portrait' | 'landscape' | 'square' =
+                              customCatObj?.aspect ??
+                              (bulkDesignCat === 'flyers'
+                                ? 'portrait'
+                                : bulkDesignCat === 'logos'
+                                  ? 'square'
+                                  : 'landscape');
+                            const targetLabel = categoryLabelFor(bulkDesignCat, customCategories);
+                            cms.bulkUpdateMoodboardItems(selectedDesignIds, {
+                              category: bulkDesignCat,
+                              categoryLabel: targetLabel,
+                              subCategory: bulkDesignSubCat.trim() || undefined,
+                              aspect: resolvedAspect,
+                            });
+                            showToast(
+                              `Moved ${selectedDesignIds.length} design work${selectedDesignIds.length > 1 ? 's' : ''} to ${targetLabel}${bulkDesignSubCat.trim() ? ` · ${bulkDesignSubCat.trim()}` : ''}.`
+                            );
+                            setSelectedDesignIds([]);
+                          }}
+                          className="inline-flex items-center gap-1.5 border border-[var(--text-primary)] bg-[var(--text-primary)] px-4 py-2 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--bg-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                          <span>
+                            Apply to {selectedDesignIds.length} Selected
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {subCategoriesForFilter.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      <span className="mr-1 font-archivo text-[9px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                        Sub-Categories:
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setDesignSubFilter('all')}
+                        className={`border px-2.5 py-1 font-archivo text-[9px] font-medium tracking-[0.06em] uppercase transition-colors ${
+                          designSubFilter === 'all'
+                            ? 'border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-primary)]'
+                            : 'border-[var(--border-rule)] bg-[var(--bg-admin-card)] text-[var(--text-secondary)] hover:border-[var(--text-primary)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        All
+                      </button>
+                      {subCategoriesForFilter.map((sub) => (
+                        <button
+                          key={sub}
+                          type="button"
+                          onClick={() => setDesignSubFilter(sub)}
+                          className={`border px-2.5 py-1 font-archivo text-[9px] font-medium tracking-[0.06em] uppercase transition-colors ${
+                            designSubFilter === sub
+                              ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
+                              : 'border-[var(--border-rule)] bg-[var(--bg-admin-card)] text-[var(--text-secondary)] hover:border-[var(--text-primary)] hover:text-[var(--text-primary)]'
+                          }`}
+                        >
+                          {sub}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {visibleDesignItems.length === 0 ? (
@@ -2363,9 +2948,28 @@ export function AdminPage() {
                   </div>
                 ) : (
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                    {visibleDesignItems.map((item) => (
-                      <div key={item.id} className="group border border-[var(--border-rule)] bg-[var(--bg-admin-card)]">
-                        <div className="aspect-[4/3] overflow-hidden bg-[#0D0D0B]">
+                    {visibleDesignItems.map((item) => {
+                      const isSelected = selectedDesignIds.includes(item.id);
+                      const toggleItemSelect = () => {
+                        setSelectedDesignIds((prev) =>
+                          prev.includes(item.id)
+                            ? prev.filter((id) => id !== item.id)
+                            : [...prev, item.id]
+                        );
+                      };
+                      return (
+                      <div
+                        key={item.id}
+                        onClick={designSelectMode ? toggleItemSelect : undefined}
+                        className={`group relative border bg-[var(--bg-admin-card)] transition-colors ${
+                          designSelectMode ? 'cursor-pointer' : ''
+                        } ${
+                          isSelected
+                            ? 'border-2 border-[var(--accent-primary)]'
+                            : 'border-[var(--border-rule)]'
+                        }`}
+                      >
+                        <div className="relative aspect-[4/3] overflow-hidden bg-[#0D0D0B]">
                           <img
                             src={item.thumbSrc || item.src}
                             alt={item.alt}
@@ -2373,6 +2977,17 @@ export function AdminPage() {
                             decoding="async"
                             className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                           />
+                          {designSelectMode && (
+                            <span
+                              className={`absolute left-2 top-2 inline-flex h-6 w-6 items-center justify-center border text-white transition-colors ${
+                                isSelected
+                                  ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]'
+                                  : 'border-white/60 bg-black/60'
+                              }`}
+                            >
+                              {isSelected && <Check className="h-3.5 w-3.5" />}
+                            </span>
+                          )}
                         </div>
                         <div className="space-y-2 p-3">
                           <div className="flex items-start justify-between gap-2">
@@ -2381,13 +2996,17 @@ export function AdminPage() {
                                 {item.title}
                               </div>
                               <div className="mt-0.5 truncate font-archivo text-[10px] uppercase text-[var(--text-secondary)]">
-                                {item.categoryLabel} · {item.year}
+                                {item.categoryLabel}
+                                {item.subCategory ? ` · ${item.subCategory}` : ''} · {item.year}
                               </div>
                             </div>
                             <div className="flex shrink-0 items-center gap-0.5">
                               <button
                                 type="button"
-                                onClick={() => openEditDesignModal(item)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openEditDesignModal(item);
+                                }}
                                 title="Edit design work"
                                 aria-label={`Edit ${item.title}`}
                                 className="p-1 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
@@ -2396,7 +3015,8 @@ export function AdminPage() {
                               </button>
                               <button
                                 type="button"
-                                onClick={() =>
+                                onClick={(e) => {
+                                  e.stopPropagation();
                                   requestConfirm({
                                     title: `Delete "${item.title}"?`,
                                     message: `Remove this piece from your Design Works page?`,
@@ -2405,8 +3025,8 @@ export function AdminPage() {
                                       cms.deleteMoodboardItem(item.id);
                                       showToast('Design item removed.');
                                     },
-                                  })
-                                }
+                                  });
+                                }}
                                 aria-label={`Delete ${item.title}`}
                                 className="p-1 text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)]"
                               >
@@ -2428,7 +3048,8 @@ export function AdminPage() {
                           )}
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -2446,6 +3067,7 @@ export function AdminPage() {
               {(
                 [
                   { id: 'profile', label: 'Profile & Bio' },
+                  { id: 'covers', label: 'Homepage Media' },
                   { id: 'socials', label: `Social Links (${siteDraft.socials.length})` },
                   { id: 'clients', label: `Clients (${(siteDraft.clients ?? []).length})` },
                   { id: 'kit', label: `My Kit & Tools (${(siteDraft.gear ?? []).length})` },
@@ -3261,6 +3883,366 @@ export function AdminPage() {
                 </div>
               </div>
             )}
+
+            {/* SUB-TAB 2: HOMEPAGE DIVISION COVERS (3 SHOWCASE CARDS) */}
+            {settingsSubTab === 'covers' && (
+              <div className="space-y-6 border-[1.5px] border-[var(--border-rule)] bg-[var(--bg-admin-card)] p-5 sm:p-8">
+                <div>
+                  <h2 className="text-xl font-medium tracking-[-0.015em]">
+                    Homepage Showcase Covers
+                  </h2>
+                  <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                    Choose which cover photo appears on the 3 main cards on your homepage (Design Archive, Southframes Studio, and Personal Photography). Leave as Auto to use the newest item automatically.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+                  {(
+                    [
+                      {
+                        key: 'design',
+                        index: '01',
+                        title: 'Design Archive',
+                        fallbackSrc:
+                          cms.designMoodboards[0]?.thumbSrc ||
+                          cms.designMoodboards[0]?.src ||
+                          cms.designProjects[0]?.coverImage ||
+                          '',
+                      },
+                      {
+                        key: 'southframe',
+                        index: '02',
+                        title: `${cms.site.studioName || 'Southframes'} Studio`,
+                        fallbackSrc:
+                          cms.southframePhotos[0]?.thumbSrc || cms.southframePhotos[0]?.src || '',
+                      },
+                      {
+                        key: 'minindu',
+                        index: '03',
+                        title: cms.site.personalPhotoName || 'Minindu Photography',
+                        fallbackSrc:
+                          cms.mininduPhotos[0]?.thumbSrc || cms.mininduPhotos[0]?.src || '',
+                      },
+                    ] as Array<{
+                      key: DivisionCoverKey;
+                      index: string;
+                      title: string;
+                      fallbackSrc: string;
+                    }>
+                  ).map((card) => {
+                    const customUrl = cms.site.divisionCovers?.[card.key];
+                    const activePreview = customUrl || card.fallbackSrc;
+                    const isUploadingThis = uploadingDivisionCover === card.key;
+                    return (
+                      <div
+                        key={card.key}
+                        className="flex flex-col border border-[var(--border-rule)] bg-[var(--bg-primary)]/40"
+                      >
+                        <div className="relative aspect-[4/5] w-full overflow-hidden bg-[#0D0D0B]">
+                          {activePreview ? (
+                            <img
+                              src={activePreview}
+                              alt={card.title}
+                              className="h-full w-full object-cover object-top"
+                            />
+                          ) : null}
+                          <span className="absolute left-3 top-3 border border-white/25 bg-black/75 px-2 py-0.5 font-mono text-[10px] text-white">
+                            {card.index}
+                          </span>
+                          <span
+                            className={`absolute right-3 top-3 px-2 py-0.5 font-archivo text-[9px] font-medium tracking-[0.08em] uppercase text-white ${
+                              customUrl ? 'bg-[#D12424]' : 'bg-black/75'
+                            }`}
+                          >
+                            {customUrl ? 'Custom Cover' : 'Auto'}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-1 flex-col justify-between gap-3 p-4">
+                          <div className="text-sm font-medium text-[var(--text-primary)]">
+                            {card.title}
+                          </div>
+
+                          <div className="flex flex-col gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setCoverPickerDivision(card.key)}
+                              className="inline-flex w-full items-center justify-center gap-2 border border-[var(--text-primary)] bg-[var(--text-primary)] px-3 py-2 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--bg-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white"
+                            >
+                              <ImagePlus className="h-3.5 w-3.5" />
+                              Choose from Archive
+                            </button>
+
+                            <div className="flex gap-2">
+                              <label className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-2.5 py-2 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-primary)] transition-colors hover:border-[var(--text-primary)]">
+                                <Upload className="h-3.5 w-3.5" />
+                                <span>{isUploadingThis ? 'Uploading...' : 'Upload'}</span>
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  className="hidden"
+                                  disabled={isUploadingThis}
+                                  onChange={async (e) => {
+                                    const file = e.target.files?.[0];
+                                    e.target.value = '';
+                                    if (!file) return;
+                                    setUploadingDivisionCover(card.key);
+                                    try {
+                                      const { display } = await optimizeImagePair(file);
+                                      const url = isSupabaseConfigured
+                                        ? await uploadMediaBlob(
+                                            `covers/${card.key}-${Date.now()}.webp`,
+                                            display.blob
+                                          )
+                                        : await blobToDataUrl(display.blob);
+                                      const nextCovers = {
+                                        ...(cms.site.divisionCovers ?? {}),
+                                        [card.key]: url,
+                                      };
+                                      cms.updateSite({ divisionCovers: nextCovers });
+                                      showToast(`${card.title} cover updated.`);
+                                    } catch (err) {
+                                      showToast(
+                                        err instanceof Error
+                                          ? err.message
+                                          : 'Could not upload cover image.'
+                                      );
+                                    } finally {
+                                      setUploadingDivisionCover(null);
+                                    }
+                                  }}
+                                />
+                              </label>
+
+                              {customUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const nextCovers = { ...(cms.site.divisionCovers ?? {}) };
+                                    delete nextCovers[card.key];
+                                    cms.updateSite({ divisionCovers: nextCovers });
+                                    showToast(`${card.title} reset to auto cover.`);
+                                  }}
+                                  className="border border-[var(--border-rule)] px-2.5 py-2 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
+                                >
+                                  Reset
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Live Contact Sheet Frames (Marquee Rows 1 & 2) */}
+                <div className="border-t border-[var(--border-rule)] pt-6">
+                  <div>
+                    <h3 className="text-lg font-medium tracking-[-0.015em]">
+                      Live Contact Sheet Frames
+                    </h3>
+                    <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                      Pick the exact photos and design visuals that scroll in the Live Contact Sheet strip below the 3 showcase cards. Leave as Auto to show your newest uploads automatically.
+                    </p>
+                  </div>
+
+                  <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+                    {(() => {
+                      const selectedPhotoIds = cms.site.contactSheetIds?.photoIds ?? [];
+                      const photoLookup = new Map<string, { id: string; title: string; src: string }>();
+                      cms.southframePhotos.forEach((p) =>
+                        photoLookup.set(`sf-${p.id}`, {
+                          id: `sf-${p.id}`,
+                          title: p.title,
+                          src: p.thumbSrc || p.src,
+                        })
+                      );
+                      cms.mininduPhotos.forEach((p) =>
+                        photoLookup.set(`mv-${p.id}`, {
+                          id: `mv-${p.id}`,
+                          title: p.title,
+                          src: p.thumbSrc || p.src,
+                        })
+                      );
+                      const activePhotoPreviews =
+                        selectedPhotoIds.length > 0
+                          ? selectedPhotoIds
+                              .map((id) => photoLookup.get(id))
+                              .filter((x): x is { id: string; title: string; src: string } => Boolean(x))
+                          : [
+                              ...cms.southframePhotos.slice(0, 3).map((p) => ({
+                                id: `sf-${p.id}`,
+                                title: p.title,
+                                src: p.thumbSrc || p.src,
+                              })),
+                              ...cms.mininduPhotos.slice(0, 3).map((p) => ({
+                                id: `mv-${p.id}`,
+                                title: p.title,
+                                src: p.thumbSrc || p.src,
+                              })),
+                            ];
+
+                      const selectedDesignIds = cms.site.contactSheetIds?.designIds ?? [];
+                      const designById = new Map(cms.designMoodboards.map((d) => [d.id, d]));
+                      const activeDesignPreviews =
+                        selectedDesignIds.length > 0
+                          ? selectedDesignIds
+                              .map((id) => designById.get(id))
+                              .filter((x): x is (typeof cms.designMoodboards)[number] => Boolean(x))
+                              .map((d) => ({
+                                id: d.id,
+                                title: d.title,
+                                src: d.thumbSrc || d.src,
+                              }))
+                          : cms.designMoodboards.slice(0, 6).map((d) => ({
+                              id: d.id,
+                              title: d.title,
+                              src: d.thumbSrc || d.src,
+                            }));
+
+                      return (
+                        <>
+                          {/* Row 1: Photography Frames */}
+                          <div className="flex flex-col justify-between gap-4 border border-[var(--border-rule)] bg-[var(--bg-primary)]/40 p-4">
+                            <div>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-sm font-medium text-[var(--text-primary)]">
+                                  Row 1 · Photography Frames
+                                </span>
+                                <span
+                                  className={`px-2 py-0.5 font-archivo text-[9px] font-medium tracking-[0.08em] uppercase text-white ${
+                                    selectedPhotoIds.length > 0 ? 'bg-[#D12424]' : 'bg-black/75'
+                                  }`}
+                                >
+                                  {selectedPhotoIds.length > 0
+                                    ? `${selectedPhotoIds.length} Selected`
+                                    : 'Auto'}
+                                </span>
+                              </div>
+                              <div className="mt-3 grid grid-cols-6 gap-1.5">
+                                {activePhotoPreviews.slice(0, 6).map((item) => (
+                                  <div
+                                    key={item.id}
+                                    className="aspect-square overflow-hidden border border-[var(--border-rule)] bg-[#0D0D0B]"
+                                  >
+                                    <img
+                                      src={item.src}
+                                      alt={item.title}
+                                      className="h-full w-full object-cover"
+                                    />
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setContactSheetPicker('photos')}
+                                className="inline-flex flex-1 items-center justify-center gap-2 border border-[var(--text-primary)] bg-[var(--text-primary)] px-3 py-2 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--bg-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white"
+                              >
+                                <ImagePlus className="h-3.5 w-3.5" />
+                                Select Photos
+                              </button>
+                              {selectedPhotoIds.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    cms.updateSite({
+                                      contactSheetIds: {
+                                        ...(cms.site.contactSheetIds ?? {}),
+                                        photoIds: [],
+                                      },
+                                    });
+                                    showToast('Photography contact sheet reset to Auto.');
+                                  }}
+                                  className="border border-[var(--border-rule)] px-3 py-2 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
+                                >
+                                  Use Auto
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Row 2: Design Visuals */}
+                          <div className="flex flex-col justify-between gap-4 border border-[var(--border-rule)] bg-[var(--bg-primary)]/40 p-4">
+                            <div>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-sm font-medium text-[var(--text-primary)]">
+                                  Row 2 · Design Visuals
+                                </span>
+                                <span
+                                  className={`px-2 py-0.5 font-archivo text-[9px] font-medium tracking-[0.08em] uppercase text-white ${
+                                    selectedDesignIds.length > 0 ? 'bg-[#D12424]' : 'bg-black/75'
+                                  }`}
+                                >
+                                  {selectedDesignIds.length > 0
+                                    ? `${selectedDesignIds.length} Selected`
+                                    : 'Auto'}
+                                </span>
+                              </div>
+                              <div className="mt-3 grid grid-cols-6 gap-1.5">
+                                {activeDesignPreviews.slice(0, 6).map((item) => (
+                                  <div
+                                    key={item.id}
+                                    className="aspect-square overflow-hidden border border-[var(--border-rule)] bg-[#0D0D0B]"
+                                  >
+                                    <img
+                                      src={item.src}
+                                      alt={item.title}
+                                      className="h-full w-full object-cover"
+                                    />
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setContactSheetPicker('designs')}
+                                className="inline-flex flex-1 items-center justify-center gap-2 border border-[var(--text-primary)] bg-[var(--text-primary)] px-3 py-2 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--bg-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white"
+                              >
+                                <ImagePlus className="h-3.5 w-3.5" />
+                                Select Designs
+                              </button>
+                              {selectedDesignIds.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    cms.updateSite({
+                                      contactSheetIds: {
+                                        ...(cms.site.contactSheetIds ?? {}),
+                                        designIds: [],
+                                      },
+                                    });
+                                    showToast('Design contact sheet reset to Auto.');
+                                  }}
+                                  className="border border-[var(--border-rule)] px-3 py-2 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
+                                >
+                                  Use Auto
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </>
+                      );
+                    })()}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+          </>
+        )}
+
+        {/* Toast Notification */}
+        {toast && (
+          <div className="fixed right-5 bottom-6 z-50 flex items-center gap-2 border border-[var(--text-primary)] bg-[var(--text-primary)] px-4 py-3 font-archivo text-xs font-medium tracking-[0.04em] text-[var(--bg-primary)] shadow-xl">
+            <Check className="h-4 w-4 text-[var(--accent-primary)]" />
+            <span>{toast}</span>
           </div>
         )}
       </div>
@@ -3599,8 +4581,14 @@ export function AdminPage() {
                 <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
                   Design Section
                 </label>
-                <div className="mt-1.5 grid grid-cols-3 gap-2">
-                  {DESIGN_CATEGORIES.map((cat) => (
+                <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {[
+                    ...DESIGN_CATEGORIES,
+                    ...(cms.site.designSettings?.customCategories ?? []).map((c) => ({
+                      id: c.id,
+                      short: c.title,
+                    })),
+                  ].map((cat) => (
                     <button
                       key={cat.id}
                       type="button"
@@ -3614,6 +4602,25 @@ export function AdminPage() {
                       {cat.short}
                     </button>
                   ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                  Sub-Category (optional)
+                </label>
+                <div className="mt-1.5">
+                  <DesignSubCategoryPicker
+                    value={editDesignSubCat}
+                    onChange={setEditDesignSubCat}
+                    existingSubCategories={Array.from(
+                      new Set(
+                        cms.designMoodboards
+                          .filter((m) => m.category === editDesignCat && m.subCategory)
+                          .map((m) => m.subCategory!.trim())
+                      )
+                    )}
+                  />
                 </div>
               </div>
 
@@ -3762,6 +4769,250 @@ export function AdminPage() {
                 >
                   {pendingConfirm.confirmLabel}
                 </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ================================================================
+          MODAL: PICK HOMEPAGE COVER FROM ARCHIVE
+         ================================================================ */}
+      {coverPickerDivision && (() => {
+        const pickerTitle =
+          coverPickerDivision === 'design'
+            ? 'Design Archive Cover'
+            : coverPickerDivision === 'southframe'
+              ? `${cms.site.studioName || 'Southframes'} Studio Cover`
+              : `${cms.site.personalPhotoName || 'Minindu Photography'} Cover`;
+        const candidates: Array<{ id: string; label: string; src: string }> =
+          coverPickerDivision === 'design'
+            ? [
+                ...cms.designMoodboards.map((d) => ({
+                  id: d.id,
+                  label: d.title,
+                  src: d.thumbSrc || d.src,
+                })),
+                ...cms.designProjects.map((p) => ({
+                  id: p.slug,
+                  label: p.title,
+                  src: p.coverImage,
+                })),
+              ]
+            : (coverPickerDivision === 'southframe'
+                ? cms.southframePhotos
+                : cms.mininduPhotos
+              ).map((p) => ({
+                id: p.id,
+                label: p.title,
+                src: p.thumbSrc || p.src,
+              }));
+        const currentSelected = cms.site.divisionCovers?.[coverPickerDivision];
+
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Choose ${pickerTitle}`}
+            className="fixed inset-0 z-[95] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+            onClick={() => setCoverPickerDivision(null)}
+          >
+            <div
+              data-lenis-prevent
+              className="max-h-[88vh] w-full max-w-3xl overflow-y-auto border-[1.5px] border-[var(--text-primary)] bg-[var(--bg-admin-card)] p-5 text-[var(--text-primary)] shadow-2xl sm:p-7"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-4 border-b border-[var(--border-rule)] pb-4">
+                <div>
+                  <span className="font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-[var(--accent-primary)]">
+                    Homepage Showcase
+                  </span>
+                  <h2 className="mt-1 text-xl font-medium">Choose {pickerTitle}</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCoverPickerDivision(null)}
+                  className="border border-[var(--border-rule)] p-2 hover:border-[var(--text-primary)]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+                {candidates.map((item) => {
+                  const isSelected = currentSelected === item.src;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        cms.updateSite({
+                          divisionCovers: {
+                            ...(cms.site.divisionCovers ?? {}),
+                            [coverPickerDivision]: item.src,
+                          },
+                        });
+                        setCoverPickerDivision(null);
+                        showToast(`${pickerTitle} updated.`);
+                      }}
+                      className={`group relative aspect-[4/5] overflow-hidden border-2 bg-[#0D0D0B] text-left transition-all ${
+                        isSelected
+                          ? 'border-[#D12424]'
+                          : 'border-[var(--border-rule)] hover:border-[var(--text-primary)]'
+                      }`}
+                    >
+                      <img
+                        src={item.src}
+                        alt={item.label}
+                        loading="lazy"
+                        className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
+                      />
+                      {isSelected && (
+                        <span className="absolute right-2 top-2 bg-[#D12424] px-2 py-0.5 font-archivo text-[9px] font-medium uppercase text-white">
+                          Selected
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ================================================================
+          MODAL: PICK LIVE CONTACT SHEET FRAMES (MULTI-SELECT)
+         ================================================================ */}
+      {contactSheetPicker && (() => {
+        const isPhotos = contactSheetPicker === 'photos';
+        const selectedIds = isPhotos
+          ? (cms.site.contactSheetIds?.photoIds ?? [])
+          : (cms.site.contactSheetIds?.designIds ?? []);
+
+        const candidates: Array<{ id: string; label: string; badge: string; src: string }> =
+          isPhotos
+            ? [
+                ...cms.southframePhotos.map((p) => ({
+                  id: `sf-${p.id}`,
+                  label: p.title,
+                  badge: 'Southframes',
+                  src: p.thumbSrc || p.src,
+                })),
+                ...cms.mininduPhotos.map((p) => ({
+                  id: `mv-${p.id}`,
+                  label: p.title,
+                  badge: 'Personal',
+                  src: p.thumbSrc || p.src,
+                })),
+              ]
+            : cms.designMoodboards.map((d) => ({
+                id: d.id,
+                label: d.title,
+                badge: d.categoryLabel,
+                src: d.thumbSrc || d.src,
+              }));
+
+        const toggleSelection = (id: string) => {
+          const exists = selectedIds.includes(id);
+          const nextIds = exists
+            ? selectedIds.filter((item) => item !== id)
+            : [...selectedIds, id];
+          cms.updateSite({
+            contactSheetIds: {
+              ...(cms.site.contactSheetIds ?? {}),
+              ...(isPhotos ? { photoIds: nextIds } : { designIds: nextIds }),
+            },
+          });
+        };
+
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={isPhotos ? 'Select Photography Contact Sheet Frames' : 'Select Design Contact Sheet Visuals'}
+            className="fixed inset-0 z-[95] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+            onClick={() => setContactSheetPicker(null)}
+          >
+            <div
+              data-lenis-prevent
+              className="max-h-[88vh] w-full max-w-4xl overflow-y-auto border-[1.5px] border-[var(--text-primary)] bg-[var(--bg-admin-card)] p-5 text-[var(--text-primary)] shadow-2xl sm:p-7"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border-rule)] pb-4">
+                <div>
+                  <span className="font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-[var(--accent-primary)]">
+                    Live Contact Sheet
+                  </span>
+                  <h2 className="mt-1 text-xl font-medium">
+                    {isPhotos ? 'Select Photography Frames' : 'Select Design Visuals'}
+                  </h2>
+                  <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                    Click images to add or remove them. Leave empty to use Auto (newest items).
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {selectedIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        cms.updateSite({
+                          contactSheetIds: {
+                            ...(cms.site.contactSheetIds ?? {}),
+                            ...(isPhotos ? { photoIds: [] } : { designIds: [] }),
+                          },
+                        });
+                        showToast('Reset to Auto.');
+                      }}
+                      className="border border-[var(--border-rule)] px-3 py-2 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
+                    >
+                      Use Auto
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setContactSheetPicker(null)}
+                    className="inline-flex items-center gap-1.5 border border-[var(--text-primary)] bg-[var(--text-primary)] px-3.5 py-2 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--bg-primary)] hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white"
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                    Done ({selectedIds.length > 0 ? selectedIds.length : 'Auto'})
+                  </button>
+                </div>
+              </div>
+
+              <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                {candidates.map((item) => {
+                  const orderIdx = selectedIds.indexOf(item.id);
+                  const isSelected = orderIdx !== -1;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => toggleSelection(item.id)}
+                      className={`group relative aspect-[4/5] overflow-hidden border-2 bg-[#0D0D0B] text-left transition-all ${
+                        isSelected
+                          ? 'border-[#D12424]'
+                          : 'border-[var(--border-rule)] hover:border-[var(--text-primary)]'
+                      }`}
+                    >
+                      <img
+                        src={item.src}
+                        alt={item.label}
+                        loading="lazy"
+                        className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
+                      />
+                      <span className="absolute bottom-2 left-2 bg-black/75 px-1.5 py-0.5 font-archivo text-[8px] font-medium tracking-[0.06em] uppercase text-white/85">
+                        {item.badge}
+                      </span>
+                      {isSelected && (
+                        <span className="absolute right-2 top-2 inline-flex items-center gap-1 bg-[#D12424] px-2 py-0.5 font-archivo text-[9px] font-medium uppercase text-white">
+                          <Check className="h-3 w-3" />
+                          #{orderIdx + 1}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>

@@ -1,12 +1,13 @@
 import { assetUrl } from '../utils/assetPath';
 
-export type DesignMoodboardCategory = 'manipulations' | 'flyers' | 'logos';
+export type DesignMoodboardCategory = string;
 
 export interface MoodboardItem {
   id: string;
   title: string;
   category: DesignMoodboardCategory;
   categoryLabel: string;
+  subCategory?: string;
   tools: string;
   year: string;
   /** High-resolution display image URL (2000px WebP for uploaded works). */
@@ -26,6 +27,8 @@ export interface MoodboardGroup {
   title: string;
   subtitle: string;
   palette: string[];
+  aspect?: 'portrait' | 'landscape' | 'square';
+  isCustom?: boolean;
 }
 
 export const MOODBOARD_GROUPS: MoodboardGroup[] = [

@@ -235,8 +235,41 @@ export function SelectedProjectsSection() {
     return () => observer.disconnect();
   }, []);
 
-  // Row 1: Live photography interleaved (Southframes + Minindu Personal)
+  // Row 1: Live photography (custom Admin selection, or interleaved Southframes + Minindu Personal)
   const photoRow = useMemo<MarqueeTile[]>(() => {
+    const customIds = site.contactSheetIds?.photoIds ?? [];
+    if (customIds.length > 0) {
+      const lookup = new Map<string, MarqueeTile>();
+      southframePhotos.forEach((sf, i) => {
+        const key = `sf-${sf.id}`;
+        lookup.set(key, {
+          id: key,
+          src: sf.thumbSrc || sf.src,
+          alt: sf.alt,
+          title: sf.title,
+          tag: 'Southframes',
+          to: '/photography/southframe',
+          aspectClass: i % 2 === 0 ? 'aspect-[4/3]' : 'aspect-[4/5]',
+        });
+      });
+      mininduPhotos.forEach((mv, i) => {
+        const key = `mv-${mv.id}`;
+        lookup.set(key, {
+          id: key,
+          src: mv.thumbSrc || mv.src,
+          alt: mv.alt,
+          title: mv.title,
+          tag: 'Personal Archive',
+          to: '/photography/minindu',
+          aspectClass: i % 2 === 0 ? 'aspect-[4/5]' : 'aspect-[4/3]',
+        });
+      });
+      const picked = customIds
+        .map((id) => lookup.get(id))
+        .filter((t): t is MarqueeTile => Boolean(t));
+      if (picked.length > 0) return picked;
+    }
+
     const tiles: MarqueeTile[] = [];
     const maxLen = Math.max(southframePhotos.length, mininduPhotos.length);
     for (let i = 0; i < maxLen && tiles.length < 14; i++) {
@@ -266,27 +299,37 @@ export function SelectedProjectsSection() {
       }
     }
     return tiles;
-  }, [southframePhotos, mininduPhotos]);
+  }, [site.contactSheetIds?.photoIds, southframePhotos, mininduPhotos]);
 
-  // Row 2: Live design works
-  const designRow = useMemo<MarqueeTile[]>(
-    () =>
-      designMoodboards.slice(0, 14).map((item) => ({
-        id: `dw-${item.id}`,
-        src: item.thumbSrc || item.src,
-        alt: item.alt,
-        title: item.title,
-        tag: item.categoryLabel,
-        to: '/design',
-        aspectClass:
-          item.category === 'flyers'
-            ? 'aspect-[4/5]'
-            : item.category === 'logos'
-              ? 'aspect-square'
-              : 'aspect-[4/3]',
-      })),
-    [designMoodboards]
-  );
+  // Row 2: Live design works (custom Admin selection, or newest design moodboards)
+  const designRow = useMemo<MarqueeTile[]>(() => {
+    const toDesignTile = (item: (typeof designMoodboards)[number]): MarqueeTile => ({
+      id: `dw-${item.id}`,
+      src: item.thumbSrc || item.src,
+      alt: item.alt,
+      title: item.title,
+      tag: item.categoryLabel,
+      to: '/design',
+      aspectClass:
+        item.category === 'flyers'
+          ? 'aspect-[4/5]'
+          : item.category === 'logos'
+            ? 'aspect-square'
+            : 'aspect-[4/3]',
+    });
+
+    const customIds = site.contactSheetIds?.designIds ?? [];
+    if (customIds.length > 0) {
+      const byId = new Map(designMoodboards.map((item) => [item.id, item]));
+      const picked = customIds
+        .map((id) => byId.get(id))
+        .filter((item): item is (typeof designMoodboards)[number] => Boolean(item))
+        .map(toDesignTile);
+      if (picked.length > 0) return picked;
+    }
+
+    return designMoodboards.slice(0, 14).map(toDesignTile);
+  }, [site.contactSheetIds?.designIds, designMoodboards]);
 
   // Three Core Creative Divisions (equal visual hierarchy, zero redundancy)
   const portals = useMemo<DivisionPortal[]>(() => {
@@ -297,7 +340,9 @@ export function SelectedProjectsSection() {
 
     const items: DivisionPortal[] = [];
 
-    if (dwLead || dpLead) {
+    const designCover =
+      site.divisionCovers?.design || dwLead?.thumbSrc || dwLead?.src || dpLead?.coverImage || '';
+    if (designCover || dwLead || dpLead) {
       const count = designMoodboards.length + designProjects.length;
       items.push({
         id: 'design-archive',
@@ -309,12 +354,13 @@ export function SelectedProjectsSection() {
           'Photo manipulations, event posters, brand marks, and campaign visuals built for bold contrast.',
         ctaLabel: 'Enter Design Archive',
         to: '/design',
-        image: dwLead?.thumbSrc || dwLead?.src || dpLead?.coverImage || '',
+        image: designCover,
         imageAlt: dwLead?.alt || dpLead?.title || 'Design Archive showcase',
       });
     }
 
-    if (sfLead) {
+    const sfCover = site.divisionCovers?.southframe || (sfLead ? sfLead.thumbSrc || sfLead.src : '');
+    if (sfCover) {
       const studioLabel =
         site.studioName && site.studioName.trim().toLowerCase() !== 'southframe'
           ? site.studioName
@@ -329,12 +375,13 @@ export function SelectedProjectsSection() {
           'Commercial campaigns, hospitality spaces, and live event coverage directed for modern brands.',
         ctaLabel: `Enter ${studioLabel}`,
         to: '/photography/southframe',
-        image: sfLead.thumbSrc || sfLead.src,
-        imageAlt: sfLead.alt,
+        image: sfCover,
+        imageAlt: sfLead?.alt || `${studioLabel} Studio showcase`,
       });
     }
 
-    if (mvLead) {
+    const mvCover = site.divisionCovers?.minindu || (mvLead ? mvLead.thumbSrc || mvLead.src : '');
+    if (mvCover) {
       items.push({
         id: 'minindu-personal-archive',
         index: '03',
@@ -345,8 +392,8 @@ export function SelectedProjectsSection() {
           'Personal portraiture, atmospheric moments, and visual stories captured in natural light across Sri Lanka.',
         ctaLabel: 'Enter Personal Archive',
         to: '/photography/minindu',
-        image: mvLead.thumbSrc || mvLead.src,
-        imageAlt: mvLead.alt,
+        image: mvCover,
+        imageAlt: mvLead?.alt || 'Minindu Vithanage Photography showcase',
       });
     }
 
@@ -358,6 +405,7 @@ export function SelectedProjectsSection() {
     mininduPhotos,
     site.studioName,
     site.personalPhotoName,
+    site.divisionCovers,
   ]);
 
   const repeatForMarquee = (tiles: MarqueeTile[]): MarqueeTile[] => {

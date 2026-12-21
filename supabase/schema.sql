@@ -22,6 +22,9 @@ create table if not exists public.site_settings (
   socials jsonb not null default '[]'::jsonb,
   clients jsonb not null default '[]'::jsonb,
   gear jsonb not null default '[]'::jsonb,
+  division_covers jsonb not null default '{}'::jsonb,
+  contact_sheet_ids jsonb not null default '{}'::jsonb,
+  design_settings jsonb not null default '{}'::jsonb,
   updated_at timestamptz not null default now()
 );
 
@@ -59,8 +62,9 @@ create table if not exists public.photos (
 create table if not exists public.design_moodboards (
   id uuid primary key default gen_random_uuid(),
   title text not null,
-  category text not null check (category in ('manipulations', 'flyers', 'logos')),
+  category text not null,
   category_label text not null,
+  sub_category text default '',
   tools text not null default 'Photoshop',
   year text not null default '2026',
   src text not null,
