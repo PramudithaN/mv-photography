@@ -1,8 +1,155 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
 import { usePortfolio } from '../../context/PortfolioContext';
 import type { PhotoItem } from '../../types/portfolio';
+
+function DraggableAutoScrollRow({
+  direction,
+  speedPxPerSec = 36,
+  children,
+}: {
+  direction: 'left' | 'right';
+  speedPxPerSec?: number;
+  children: ReactNode;
+}) {
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const pausedRef = useRef(false);
+  const dragStateRef = useRef<{
+    down: boolean;
+    dragging: boolean;
+    startX: number;
+    startScrollLeft: number;
+  }>({
+    down: false,
+    dragging: false,
+    startX: 0,
+    startScrollLeft: 0,
+  });
+  const suppressClickRef = useRef(false);
+
+  useEffect(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+
+    // Initialize right-moving track near midpoint so it can scroll backward seamlessly
+    if (direction === 'right' && el.scrollLeft === 0) {
+      el.scrollLeft = Math.max(0, el.scrollWidth / 2);
+    }
+
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return;
+
+    let rafId = 0;
+    let lastTime = performance.now();
+
+    const step = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+      lastTime = now;
+
+      const half = el.scrollWidth / 2;
+      if (half > 0) {
+        if (!pausedRef.current && !dragStateRef.current.down) {
+          const delta = speedPxPerSec * dt * (direction === 'left' ? 1 : -1);
+          el.scrollLeft += delta;
+        }
+        // Seamless loop wrap
+        if (el.scrollLeft >= half) {
+          el.scrollLeft -= half;
+        } else if (el.scrollLeft <= 0 && direction === 'right') {
+          el.scrollLeft += half;
+        }
+      }
+
+      rafId = requestAnimationFrame(step);
+    };
+
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [direction, speedPxPerSec]);
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    const el = scrollerRef.current;
+    if (!el) return;
+    dragStateRef.current = {
+      down: true,
+      dragging: false,
+      startX: e.clientX,
+      startScrollLeft: el.scrollLeft,
+    };
+    suppressClickRef.current = false;
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const st = dragStateRef.current;
+    if (!st.down) return;
+    const el = scrollerRef.current;
+    if (!el) return;
+    const dx = e.clientX - st.startX;
+    if (!st.dragging && Math.abs(dx) > 5) {
+      st.dragging = true;
+      suppressClickRef.current = true;
+      el.setPointerCapture(e.pointerId);
+    }
+    if (st.dragging) {
+      const half = el.scrollWidth / 2;
+      let next = st.startScrollLeft - dx;
+      if (half > 0) {
+        if (next >= half) next -= half;
+        else if (next < 0) next += half;
+      }
+      el.scrollLeft = next;
+    }
+  };
+
+  const handlePointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    const st = dragStateRef.current;
+    if (!st.down) return;
+    const el = scrollerRef.current;
+    if (st.dragging && el && el.hasPointerCapture(e.pointerId)) {
+      el.releasePointerCapture(e.pointerId);
+    }
+    st.down = false;
+    st.dragging = false;
+  };
+
+  return (
+    <div
+      ref={scrollerRef}
+      onMouseEnter={() => {
+        pausedRef.current = true;
+      }}
+      onMouseLeave={() => {
+        pausedRef.current = false;
+      }}
+      onTouchStart={() => {
+        pausedRef.current = true;
+      }}
+      onTouchEnd={() => {
+        pausedRef.current = false;
+      }}
+      onTouchCancel={() => {
+        pausedRef.current = false;
+      }}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerEnd}
+      onPointerCancel={handlePointerEnd}
+      onClickCapture={(e) => {
+        if (suppressClickRef.current) {
+          e.preventDefault();
+          e.stopPropagation();
+          suppressClickRef.current = false;
+        }
+      }}
+      onDragStart={(e) => e.preventDefault()}
+      className="group/row w-full cursor-grab select-none overflow-x-auto active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+    >
+      {children}
+    </div>
+  );
+}
 
 interface MarqueeTile {
   id: string;
@@ -338,18 +485,18 @@ export function SelectedProjectsSection() {
               Live Contact Sheet · Recent Frames &amp; Visuals
             </span>
             <span className="hidden font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)] sm:inline">
-              Hover to Pause · Click to Open
+              Drag or Scroll · Click to Open
             </span>
             <span className="font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)] sm:hidden">
-              Tap any frame to open
+              Swipe or tap any frame
             </span>
           </div>
 
           <div className="space-y-4">
-            {/* Row 1: Photography (Moves Left) */}
+            {/* Row 1: Photography (Auto-scrolls Left + Draggable/Swipeable) */}
             {photoLoop.length > 0 && (
-              <div className="group/row marquee-row w-full overflow-hidden">
-                <div className="marquee-track-left flex w-max items-end gap-3.5 px-2">
+              <DraggableAutoScrollRow direction="left" speedPxPerSec={38}>
+                <div className="flex w-max items-end gap-3.5 px-2">
                   {photoLoop.map((tile, idx) => (
                     <Link
                       key={`${tile.id}-${idx}`}
@@ -363,6 +510,7 @@ export function SelectedProjectsSection() {
                           alt={tile.alt}
                           loading="lazy"
                           decoding="async"
+                          draggable={false}
                           className="h-full w-full object-cover object-top transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/row:grayscale group-hover/row:brightness-[0.82] group-hover:!grayscale-0 group-hover:!brightness-100 group-hover:scale-[1.05]"
                         />
                       </div>
@@ -377,13 +525,13 @@ export function SelectedProjectsSection() {
                     </Link>
                   ))}
                 </div>
-              </div>
+              </DraggableAutoScrollRow>
             )}
 
-            {/* Row 2: Design Works (Moves Right) */}
+            {/* Row 2: Design Works (Auto-scrolls Right + Draggable/Swipeable) */}
             {designLoop.length > 0 && (
-              <div className="group/row marquee-row w-full overflow-hidden">
-                <div className="marquee-track-right flex w-max items-start gap-3.5 px-2">
+              <DraggableAutoScrollRow direction="right" speedPxPerSec={34}>
+                <div className="flex w-max items-start gap-3.5 px-2">
                   {designLoop.map((tile, idx) => (
                     <Link
                       key={`${tile.id}-${idx}`}
@@ -397,6 +545,7 @@ export function SelectedProjectsSection() {
                           alt={tile.alt}
                           loading="lazy"
                           decoding="async"
+                          draggable={false}
                           className="h-full w-full object-cover transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/row:grayscale group-hover/row:brightness-[0.82] group-hover:!grayscale-0 group-hover:!brightness-100 group-hover:scale-[1.05]"
                         />
                       </div>
@@ -411,7 +560,7 @@ export function SelectedProjectsSection() {
                     </Link>
                   ))}
                 </div>
-              </div>
+              </DraggableAutoScrollRow>
             )}
           </div>
         </div>
