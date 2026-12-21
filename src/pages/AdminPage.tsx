@@ -1,26 +1,38 @@
-import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowRight,
+  Camera,
   Check,
+  ChevronDown,
+  FolderOpen,
   GripVertical,
   ImagePlus,
   Loader2,
   LogOut,
   Moon,
+  Palette,
   Pencil,
   Plus,
   RotateCcw,
+  Settings,
   Star,
   Sun,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
-import { usePortfolio, type ClientItem, type GearItem, type SocialLinkItem } from '../context/PortfolioContext';
+import {
+  usePortfolio,
+  type ClientItem,
+  type GearItem,
+  type PhotoAlbum,
+  type SocialLinkItem,
+} from '../context/PortfolioContext';
 import { useTheme } from '../context/ThemeContext';
 import {
+  DEFAULT_GEAR,
   GEAR_LINK_OPTIONS,
   GEAR_PART_OPTIONS,
   type GearCameraPartId,
@@ -39,7 +51,8 @@ import { extractPaletteFromBlob } from '../utils/extractPalette';
 import type { DesignMoodboardCategory, MoodboardItem } from '../data/designMoodboards';
 import type { PhotoItem, PhotographyDivision } from '../types/portfolio';
 
-type AdminTab = 'settings' | 'photography' | 'design';
+type AdminTab = 'photography' | 'design' | 'settings';
+type SettingsSubTab = 'profile' | 'socials' | 'clients' | 'kit';
 
 type UploadItemStatus = 'pending' | 'optimizing' | 'done' | 'error' | 'cancelled';
 
@@ -56,7 +69,6 @@ interface ConfirmAction {
   title: string;
   message: string;
   confirmLabel: string;
-  /** Optional text the user must type exactly before the destructive button unlocks (e.g. "RESET"). */
   requireText?: string;
   onConfirm: () => void;
 }
@@ -65,6 +77,52 @@ const AUTH_STORAGE_KEY = 'mv_admin_demo_auth';
 const DEMO_EMAIL = 'admin@minindu.studio';
 const DEMO_PASS = 'minindu2026';
 
+const DIVISION_PRESET_SECTIONS: Record<PhotographyDivision, string[]> = {
+  southframe: ['Commercial', 'Events', 'Architecture', 'Products', 'Weddings'],
+  minindu: ['Portraits', 'Editorial', 'Street', 'Coastal', 'Nature', 'Graduation'],
+};
+
+const DESIGN_TOOL_CHIPS = [
+  'Photoshop',
+  'Illustrator',
+  'After Effects',
+  'Premiere Pro',
+  'Figma',
+  'Lightroom',
+] as const;
+
+const DESIGN_CATEGORIES: Array<{
+  id: DesignMoodboardCategory;
+  label: string;
+  short: string;
+  hint: string;
+}> = [
+  {
+    id: 'manipulations',
+    label: 'Photo Manipulations',
+    short: 'Manipulations',
+    hint: 'Composites, surreal edits & retouching',
+  },
+  {
+    id: 'flyers',
+    label: 'Flyers & Posters',
+    short: 'Flyers & Posters',
+    hint: 'Event posters, social visuals & print',
+  },
+  {
+    id: 'logos',
+    label: 'Logos & Identities',
+    short: 'Logos',
+    hint: 'Brand marks, emblems & visual identity',
+  },
+];
+
+function categoryLabelFor(cat: DesignMoodboardCategory): string {
+  if (cat === 'flyers') return 'Flyer & Poster';
+  if (cat === 'logos') return 'Logo & Identity';
+  return 'Photo Manipulation';
+}
+
 function todayIsoDate(): string {
   return new Date().toISOString().slice(0, 10);
 }
@@ -72,6 +130,187 @@ function todayIsoDate(): string {
 function extractYear(dateStr: string): string {
   const match = /^(\d{4})/.exec(dateStr);
   return match ? match[1] : String(new Date().getFullYear());
+}
+
+/**
+ * Plain-English visual chip picker for Gallery Filter Sections.
+ * Combines existing sections from the gallery with curated presets and allows creating a new section.
+ */
+function FilterSectionPicker({
+  value,
+  options,
+  onChange,
+  compact = false,
+}: {
+  value: string;
+  options: string[];
+  onChange: (next: string) => void;
+  compact?: boolean;
+}) {
+  const [addingCustom, setAddingCustom] = useState(false);
+  const [customDraft, setCustomDraft] = useState('');
+
+  const uniqueOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const opt of options) {
+      const trimmed = opt.trim();
+      if (!trimmed) continue;
+      const key = trimmed.toLowerCase();
+      if (!map.has(key)) map.set(key, trimmed);
+    }
+    if (value.trim() && !map.has(value.trim().toLowerCase())) {
+      map.set(value.trim().toLowerCase(), value.trim());
+    }
+    return Array.from(map.values());
+  }, [options, value]);
+
+  const handleCommitCustom = () => {
+    const trimmed = customDraft.trim();
+    if (!trimmed) {
+      setAddingCustom(false);
+      return;
+    }
+    onChange(trimmed);
+    setCustomDraft('');
+    setAddingCustom(false);
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-1.5">
+        {uniqueOptions.map((section) => {
+          const active = value.trim().toLowerCase() === section.toLowerCase();
+          return (
+            <button
+              key={section}
+              type="button"
+              onClick={() => onChange(section)}
+              className={`border font-archivo font-medium tracking-[0.06em] transition-colors ${
+                compact ? 'px-2.5 py-1 text-[10px]' : 'px-3 py-1.5 text-[11px]'
+              } ${
+                active
+                  ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
+                  : 'border-[var(--border-rule)] bg-[var(--bg-admin-subtle)] text-[var(--text-primary)] hover:border-[var(--text-primary)]'
+              }`}
+            >
+              {section}
+            </button>
+          );
+        })}
+
+        {!addingCustom && (
+          <button
+            type="button"
+            onClick={() => setAddingCustom(true)}
+            className={`inline-flex items-center gap-1 border border-dashed border-[var(--border-medium)] bg-transparent font-archivo font-medium tracking-[0.06em] text-[var(--text-secondary)] transition-colors hover:border-[var(--text-primary)] hover:text-[var(--text-primary)] ${
+              compact ? 'px-2.5 py-1 text-[10px]' : 'px-3 py-1.5 text-[11px]'
+            }`}
+          >
+            <Plus className="h-3 w-3" />
+            <span>New Section</span>
+          </button>
+        )}
+      </div>
+
+      {addingCustom && (
+        <div className="flex items-center gap-2">
+          <input
+            type="text"
+            autoFocus
+            placeholder="Type section name (e.g. Fashion, Travel)"
+            value={customDraft}
+            onChange={(e) => setCustomDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                handleCommitCustom();
+              } else if (e.key === 'Escape') {
+                setAddingCustom(false);
+                setCustomDraft('');
+              }
+            }}
+            className="flex-1 border border-[var(--border-medium)] bg-[var(--bg-admin-card)] px-3 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={handleCommitCustom}
+            className="border border-[var(--text-primary)] bg-[var(--text-primary)] px-3 py-1.5 font-archivo text-[10px] font-medium uppercase text-[var(--bg-primary)] hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white"
+          >
+            Add
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setAddingCustom(false);
+              setCustomDraft('');
+            }}
+            className="px-2 py-1.5 font-archivo text-[10px] uppercase text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+          >
+            Cancel
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Clickable software chip picker for Design Works tools.
+ */
+function ToolChipPicker({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+}) {
+  const selectedList = useMemo(
+    () =>
+      value
+        .split(/[·,]/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+    [value]
+  );
+
+  const toggleTool = (tool: string) => {
+    const exists = selectedList.some((s) => s.toLowerCase() === tool.toLowerCase());
+    const next = exists
+      ? selectedList.filter((s) => s.toLowerCase() !== tool.toLowerCase())
+      : [...selectedList, tool];
+    onChange(next.join(' · '));
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-1.5">
+        {DESIGN_TOOL_CHIPS.map((tool) => {
+          const active = selectedList.some((s) => s.toLowerCase() === tool.toLowerCase());
+          return (
+            <button
+              key={tool}
+              type="button"
+              onClick={() => toggleTool(tool)}
+              className={`border px-2.5 py-1 font-archivo text-[10px] font-medium tracking-[0.06em] transition-colors ${
+                active
+                  ? 'border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-primary)]'
+                  : 'border-[var(--border-rule)] bg-[var(--bg-admin-subtle)] text-[var(--text-primary)] hover:border-[var(--text-primary)]'
+              }`}
+            >
+              {tool}
+            </button>
+          );
+        })}
+      </div>
+      <input
+        type="text"
+        placeholder="Or type any other software (e.g. Blender)"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+      />
+    </div>
+  );
 }
 
 export function AdminPage() {
@@ -105,7 +344,11 @@ export function AdminPage() {
     };
   }, []);
 
-  const [tab, setTab] = useState<AdminTab>('settings');
+  // Open Photography first by default
+  const [tab, setTab] = useState<AdminTab>('photography');
+  const [settingsSubTab, setSettingsSubTab] = useState<SettingsSubTab>('profile');
+  const [showDangerZone, setShowDangerZone] = useState(false);
+
   const [toast, setToast] = useState('');
   const [pendingConfirm, setPendingConfirm] = useState<ConfirmAction | null>(null);
   const [confirmInput, setConfirmInput] = useState('');
@@ -115,24 +358,21 @@ export function AdminPage() {
     setPendingConfirm(action);
   };
 
+  // Site settings local draft
+  const [siteDraft, setSiteDraft] = useState(cms.site);
   useEffect(() => {
     setSiteDraft(cms.site);
   }, [cms.site]);
 
-  useEffect(() => {
-    if (!pendingConfirm) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setPendingConfirm(null);
-        setConfirmInput('');
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [pendingConfirm]);
+  const hasUnsavedProfile =
+    siteDraft.brandWordmark !== cms.site.brandWordmark ||
+    siteDraft.name !== cms.site.name ||
+    siteDraft.email !== cms.site.email ||
+    siteDraft.phone !== cms.site.phone ||
+    siteDraft.location !== cms.site.location ||
+    siteDraft.tagline !== cms.site.tagline ||
+    siteDraft.extendedBio !== cms.site.extendedBio;
 
-  // Site settings local draft
-  const [siteDraft, setSiteDraft] = useState(cms.site);
   const [newSocial, setNewSocial] = useState<SocialLinkItem>({
     id: 'instagram',
     label: 'Instagram',
@@ -142,6 +382,7 @@ export function AdminPage() {
   const [editingSocialIndex, setEditingSocialIndex] = useState<number | null>(null);
   const [dragSocialIdx, setDragSocialIdx] = useState<number | null>(null);
   const [dragOverSocialIdx, setDragOverSocialIdx] = useState<number | null>(null);
+
   const [newClient, setNewClient] = useState<ClientItem>({
     id: '',
     name: '',
@@ -168,16 +409,33 @@ export function AdminPage() {
   const [albumName, setAlbumName] = useState('');
   const [albumDesc, setAlbumDesc] = useState('');
   const [albumYear, setAlbumYear] = useState(todayIsoDate);
+  const [photoCategory, setPhotoCategory] = useState('Commercial');
+  const [showAdvancedCamera, setShowAdvancedCamera] = useState(false);
   const [photoExifCamera, setPhotoExifCamera] = useState('Sony A7 IV');
   const [photoExifLens, setPhotoExifLens] = useState('50mm f/1.4 GM');
-  const [photoCategory, setPhotoCategory] = useState('Commercial');
   const [isDraggingPhoto, setIsDraggingPhoto] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadQueue, setUploadQueue] = useState<UploadQueueItem[]>([]);
   const uploadAbortRef = useRef<AbortController | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Design works upload state
+  // Edit Album modal state
+  const [editingAlbum, setEditingAlbum] = useState<PhotoAlbum | null>(null);
+  const [editAlbumName, setEditAlbumName] = useState('');
+  const [editAlbumDesc, setEditAlbumDesc] = useState('');
+  const [editAlbumYear, setEditAlbumYear] = useState('');
+  const [editAlbumBulkSection, setEditAlbumBulkSection] = useState('');
+
+  // Edit Photo modal state
+  const [editingPhoto, setEditingPhoto] = useState<PhotoItem | null>(null);
+  const [editPhotoTitle, setEditPhotoTitle] = useState('');
+  const [editPhotoCategory, setEditPhotoCategory] = useState('');
+  const [editPhotoAlbumId, setEditPhotoAlbumId] = useState('');
+  const [editPhotoCamera, setEditPhotoCamera] = useState('');
+  const [editPhotoLens, setEditPhotoLens] = useState('');
+  const [showEditPhotoCamera, setShowEditPhotoCamera] = useState(false);
+
+  // Design works upload & edit state
   const [designCat, setDesignCat] = useState<DesignMoodboardCategory>('manipulations');
   const [designFilter, setDesignFilter] = useState<'all' | DesignMoodboardCategory>('all');
   const [designTools, setDesignTools] = useState('Photoshop · Illustrator');
@@ -185,9 +443,34 @@ export function AdminPage() {
   const [isDraggingDesign, setIsDraggingDesign] = useState(false);
   const designInputRef = useRef<HTMLInputElement | null>(null);
 
+  const [editingDesign, setEditingDesign] = useState<MoodboardItem | null>(null);
+  const [editDesignTitle, setEditDesignTitle] = useState('');
+  const [editDesignCat, setEditDesignCat] = useState<DesignMoodboardCategory>('manipulations');
+  const [editDesignTools, setEditDesignTools] = useState('');
+  const [editDesignYear, setEditDesignYear] = useState('');
+  const [editDesignNotes, setEditDesignNotes] = useState('');
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (pendingConfirm) {
+        setPendingConfirm(null);
+        setConfirmInput('');
+      } else if (editingAlbum) {
+        setEditingAlbum(null);
+      } else if (editingPhoto) {
+        setEditingPhoto(null);
+      } else if (editingDesign) {
+        setEditingDesign(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [pendingConfirm, editingAlbum, editingPhoto, editingDesign]);
+
   const showToast = (msg: string) => {
     setToast(msg);
-    window.setTimeout(() => setToast(''), 2600);
+    window.setTimeout(() => setToast(''), 2800);
   };
 
   const handleLogin = async (e: FormEvent) => {
@@ -222,7 +505,7 @@ export function AdminPage() {
       }
       setSiteDraft(cms.site);
     } else {
-      setAuthError('Invalid credentials. Use the demo email and password shown below.');
+      setAuthError('Invalid email or password. Use the demo credentials shown below.');
     }
   };
 
@@ -241,7 +524,7 @@ export function AdminPage() {
   const handleSaveSite = (e: FormEvent) => {
     e.preventDefault();
     cms.updateSite(siteDraft);
-    showToast('Site details saved live across the portfolio.');
+    showToast('Profile & bio saved to your live website.');
   };
 
   const SOCIAL_PRESETS = [
@@ -285,7 +568,7 @@ export function AdminPage() {
       cms.updateSite({ socials: nextSocials });
       setEditingSocialIndex(null);
       setNewSocial({ id: 'instagram', label: 'Instagram', handle: '', href: '' });
-      showToast('Social link updated live.');
+      showToast('Social link updated.');
       return;
     }
 
@@ -352,7 +635,7 @@ export function AdminPage() {
         logoUrl = await compressImageFile(file, 480, 0.85);
       }
       setNewClient((prev) => ({ ...prev, logo: logoUrl }));
-      showToast(editingClientIndex !== null ? 'Logo updated. Click Save to apply.' : 'Logo ready. Click Add to save.');
+      showToast(editingClientIndex !== null ? 'Logo ready. Click Save.' : 'Logo ready. Click Add.');
     } catch {
       showToast('Could not upload client logo.');
     } finally {
@@ -377,7 +660,7 @@ export function AdminPage() {
       setEditingClientIndex(null);
       setNewClient({ id: '', name: '', sector: '', logo: '' });
       if (clientLogoInputRef.current) clientLogoInputRef.current.value = '';
-      showToast('Client updated live.');
+      showToast('Client updated.');
       return;
     }
 
@@ -459,7 +742,7 @@ export function AdminPage() {
         linkTo: GEAR_LINK_OPTIONS[0].to,
         cameraPart: 'cam-front-lens',
       });
-      showToast('Gear card updated live.');
+      showToast('Kit card updated.');
       return;
     }
 
@@ -485,7 +768,7 @@ export function AdminPage() {
       linkTo: GEAR_LINK_OPTIONS[0].to,
       cameraPart: 'cam-front-lens',
     });
-    showToast('Gear card added.');
+    showToast('Kit card added.');
   };
 
   const handleStartEditGear = (index: number) => {
@@ -523,7 +806,14 @@ export function AdminPage() {
     } else if (editingGearIndex !== null && index < editingGearIndex) {
       setEditingGearIndex(editingGearIndex - 1);
     }
-    showToast('Gear card removed.');
+    showToast('Kit card removed.');
+  };
+
+  const handleRestoreDefaultGear = () => {
+    setSiteDraft({ ...siteDraft, gear: DEFAULT_GEAR });
+    cms.updateSite({ gear: DEFAULT_GEAR });
+    handleCancelEditGear();
+    showToast('Restored default 4 kit cards.');
   };
 
   const runPhotoQueue = async (queueItems: UploadQueueItem[]) => {
@@ -579,17 +869,17 @@ export function AdminPage() {
             albumId: targetAlbumId,
             frameNumber: `FRM ${frameNum}`,
             title: cleanTitle.charAt(0).toUpperCase() + cleanTitle.slice(1),
-            category: photoCategory,
+            category: photoCategory.trim() || (photoDivision === 'southframe' ? 'Commercial' : 'Editorial'),
             clientOrSeries:
               photoDivision === 'southframe' ? cms.site.studioName : cms.site.personalPhotoName,
             src: displayUrl,
             thumbSrc: thumbUrl,
             alt: cleanTitle,
             aspect: result.aspect,
-            description: `Uploaded via Admin CMS to ${photoDivision === 'southframe' ? 'Southframes' : 'Personal Archive'}.`,
+            description: `Captured for ${photoDivision === 'southframe' ? 'Southframes Studio' : 'Minindu Photography'}.`,
             exif: {
-              camera: result.exif.camera || photoExifCamera || 'Unknown Camera',
-              lens: result.exif.lens || photoExifLens || 'Unknown Lens',
+              camera: result.exif.camera || photoExifCamera || 'Camera',
+              lens: result.exif.lens || photoExifLens || 'Lens',
               focalLength: result.exif.focalLength || '50mm',
               aperture: result.exif.aperture || 'f/2.0',
               shutter: result.exif.shutter || '1/250s',
@@ -619,7 +909,7 @@ export function AdminPage() {
                 ? {
                     ...q,
                     status: 'error',
-                    error: err instanceof Error ? err.message : 'Optimization failed',
+                    error: err instanceof Error ? err.message : 'Upload failed',
                   }
                 : q
             )
@@ -631,16 +921,11 @@ export function AdminPage() {
         setUploadQueue((prev) =>
           prev.map((q) => (q.status === 'pending' ? { ...q, status: 'cancelled' } : q))
         );
-        showToast(`Cancelled upload. ${succeeded} photo${succeeded === 1 ? '' : 's'} saved.`);
+        showToast(`Upload stopped. ${succeeded} photo${succeeded === 1 ? '' : 's'} saved.`);
       } else if (succeeded > 0) {
-        showToast(
-          `Optimized & uploaded ${succeeded} photo${succeeded === 1 ? '' : 's'} as dual WebP.`
-        );
-        // Clear completed file names automatically so the upload panel stays clean
+        showToast(`Added ${succeeded} photo${succeeded === 1 ? '' : 's'} to your gallery.`);
         window.setTimeout(() => {
-          setUploadQueue((prev) =>
-            prev.some((q) => q.status !== 'done') ? prev : []
-          );
+          setUploadQueue((prev) => (prev.some((q) => q.status !== 'done') ? prev : []));
         }, 2500);
       }
     } finally {
@@ -687,12 +972,7 @@ export function AdminPage() {
     if (list.length === 0) return;
     setUploading(true);
     try {
-      const catLabel =
-        designCat === 'manipulations'
-          ? 'Photo Manipulation'
-          : designCat === 'flyers'
-            ? 'Flyer & Poster'
-            : 'Logo & Identity';
+      const catLabel = categoryLabelFor(designCat);
       const uploaded: MoodboardItem[] = [];
 
       const controller = new AbortController();
@@ -726,15 +1006,15 @@ export function AdminPage() {
           thumbSrc: thumbUrl,
           alt: cleanTitle,
           aspect: designCat === 'flyers' ? 'portrait' : designCat === 'logos' ? 'square' : 'landscape',
-          notes: `Uploaded to ${catLabel} via Admin Console.`,
+          notes: `${catLabel} piece.`,
           swatches: extractedSwatches.length > 0 ? extractedSwatches : ['#0A0A0A', '#D12424', '#EFEEEB'],
         });
       });
 
       cms.addMoodboardItems(uploaded);
-      showToast(`Added ${uploaded.length} optimized WebP design work${uploaded.length > 1 ? 's' : ''}.`);
+      showToast(`Added ${uploaded.length} design work${uploaded.length > 1 ? 's' : ''}.`);
     } catch {
-      showToast('Failed to process design upload.');
+      showToast('Could not upload design images.');
     } finally {
       setUploading(false);
       if (designInputRef.current) designInputRef.current.value = '';
@@ -747,15 +1027,114 @@ export function AdminPage() {
     const newId = cms.addAlbum({
       division: photoDivision,
       name: albumName.trim(),
-      description: albumDesc.trim() || 'Curated album collection.',
+      description: albumDesc.trim() || 'Photo collection.',
       year: extractYear(albumYear),
     });
     setSelectedAlbumId(newId);
     setAlbumName('');
     setAlbumDesc('');
-    showToast(`Created "${albumName.trim()}" and selected it for upload.`);
+    showToast(`Created album "${albumName.trim()}".`);
   };
 
+  const openEditAlbumModal = (alb: PhotoAlbum) => {
+    setEditingAlbum(alb);
+    setEditAlbumName(alb.name);
+    setEditAlbumDesc(alb.description || '');
+    setEditAlbumYear(alb.year || String(new Date().getFullYear()));
+    const firstPhotoInAlbum = activePhotos.find((p) => p.albumId === alb.id);
+    setEditAlbumBulkSection(firstPhotoInAlbum?.category || photoCategory);
+  };
+
+  const handleSaveEditAlbum = (e: FormEvent) => {
+    e.preventDefault();
+    if (!editingAlbum || !editAlbumName.trim()) return;
+    cms.updateAlbum(editingAlbum.id, {
+      name: editAlbumName.trim(),
+      description: editAlbumDesc.trim() || 'Photo collection.',
+      year: extractYear(editAlbumYear) || editAlbumYear.trim() || String(new Date().getFullYear()),
+    });
+    showToast(`Updated album "${editAlbumName.trim()}".`);
+    setEditingAlbum(null);
+  };
+
+  const handleApplyBulkSectionToAlbum = () => {
+    if (!editingAlbum || !editAlbumBulkSection.trim()) return;
+    cms.updateAlbumPhotosCategory(photoDivision, editingAlbum.id, editAlbumBulkSection.trim());
+    setPhotoCategory(editAlbumBulkSection.trim());
+    showToast(`Moved all photos in "${editingAlbum.name}" to "${editAlbumBulkSection.trim()}".`);
+  };
+
+  const openEditPhotoModal = (photo: PhotoItem) => {
+    setEditingPhoto(photo);
+    setEditPhotoTitle(photo.title);
+    setEditPhotoCategory(photo.category);
+    setEditPhotoAlbumId(photo.albumId || '');
+    setEditPhotoCamera(photo.exif.camera || '');
+    setEditPhotoLens(photo.exif.lens || '');
+    setShowEditPhotoCamera(false);
+  };
+
+  const handleSaveEditPhoto = (e: FormEvent) => {
+    e.preventDefault();
+    if (!editingPhoto || !editPhotoTitle.trim()) return;
+    cms.updatePhoto(photoDivision, editingPhoto.id, {
+      title: editPhotoTitle.trim(),
+      alt: editPhotoTitle.trim(),
+      category: editPhotoCategory.trim() || editingPhoto.category,
+      albumId: editPhotoAlbumId || undefined,
+      exif: {
+        ...editingPhoto.exif,
+        camera: editPhotoCamera.trim() || editingPhoto.exif.camera,
+        lens: editPhotoLens.trim() || editingPhoto.exif.lens,
+      },
+    });
+    showToast(`Updated "${editPhotoTitle.trim()}".`);
+    setEditingPhoto(null);
+  };
+
+  const openEditDesignModal = (item: MoodboardItem) => {
+    setEditingDesign(item);
+    setEditDesignTitle(item.title);
+    setEditDesignCat(item.category);
+    setEditDesignTools(item.tools || '');
+    setEditDesignYear(item.year || String(new Date().getFullYear()));
+    setEditDesignNotes(item.notes || '');
+  };
+
+  const handleSaveEditDesign = (e: FormEvent) => {
+    e.preventDefault();
+    if (!editingDesign || !editDesignTitle.trim()) return;
+    cms.updateMoodboardItem(editingDesign.id, {
+      title: editDesignTitle.trim(),
+      alt: editDesignTitle.trim(),
+      category: editDesignCat,
+      categoryLabel: categoryLabelFor(editDesignCat),
+      aspect: editDesignCat === 'flyers' ? 'portrait' : editDesignCat === 'logos' ? 'square' : 'landscape',
+      tools: editDesignTools.trim() || 'Photoshop',
+      year: editDesignYear.trim() || editingDesign.year,
+      notes: editDesignNotes.trim(),
+    });
+    showToast(`Updated "${editDesignTitle.trim()}".`);
+    setEditingDesign(null);
+  };
+
+  const activePhotos = photoDivision === 'southframe' ? cms.southframePhotos : cms.mininduPhotos;
+  const divisionAlbums = cms.albums.filter((a) => a.division === photoDivision);
+  const currentAlbum =
+    divisionAlbums.find((a) => a.id === selectedAlbumId) || divisionAlbums[0] || null;
+  const currentAlbumId = currentAlbum?.id || '';
+  const visiblePhotos =
+    selectedAlbumId === '__all__' || !currentAlbum
+      ? activePhotos
+      : activePhotos.filter((p) => p.albumId === currentAlbum.id);
+
+  // Dynamic Filter Section options for the active division (existing + curated presets)
+  const divisionSectionOptions = useMemo(() => {
+    const existing = activePhotos.map((p) => p.category).filter(Boolean);
+    return [...existing, ...DIVISION_PRESET_SECTIONS[photoDivision]];
+  }, [activePhotos, photoDivision]);
+
+  // Sign-in gate
   if (!authed) {
     return (
       <main className="relative flex min-h-screen items-center justify-center bg-[var(--bg-primary)] px-6 py-24 text-[var(--text-primary)]">
@@ -770,14 +1149,15 @@ export function AdminPage() {
         </button>
 
         <div className="w-full max-w-md border-[1.5px] border-[var(--border-rule)] bg-[var(--bg-admin-card)] p-8 sm:p-10">
-          <span className="font-archivo text-[11px] font-medium tracking-[0.14em] uppercase text-[var(--accent-primary)]">
-            Admin Console · {isSupabaseConfigured ? 'Supabase Live' : 'Mock Mode'}
+          <span className="inline-flex items-center gap-2 font-archivo text-[11px] font-medium tracking-[0.12em] uppercase text-[var(--accent-primary)]">
+            <span className="h-1.5 w-1.5 bg-emerald-500" />
+            {isSupabaseConfigured ? 'Live Studio Manager' : 'Preview Mode'}
           </span>
           <h1 className="mt-3 text-3xl font-medium tracking-[-0.025em] text-[var(--text-primary)]">
-            Sign in to Studio<span className="text-[var(--accent-primary)]">.</span>
+            Welcome back<span className="text-[var(--accent-primary)]">.</span>
           </h1>
           <p className="mt-2 text-sm text-[var(--text-secondary)]">
-            Manage studio details, albums, photography uploads, and design archives.
+            Sign in to upload albums, organize gallery sections, and update your website.
           </p>
 
           <form onSubmit={handleLogin} className="mt-8 space-y-5">
@@ -809,17 +1189,25 @@ export function AdminPage() {
 
             {authError && <p className="text-xs font-medium text-[var(--accent-primary)]">{authError}</p>}
 
-            <button type="submit" disabled={authSubmitting} className="inline-flex items-center justify-center gap-2 border border-[var(--text-primary)] bg-[var(--text-primary)] px-4 py-2.5 text-sm font-medium text-[var(--bg-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white w-full disabled:opacity-60">
+            <button
+              type="submit"
+              disabled={authSubmitting}
+              className="inline-flex w-full items-center justify-center gap-2 border border-[var(--text-primary)] bg-[var(--text-primary)] px-4 py-2.5 text-sm font-medium text-[var(--bg-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white disabled:opacity-60"
+            >
               {authSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              <span>{authSubmitting ? 'Signing in...' : 'Enter Admin Panel'}</span>
+              <span>{authSubmitting ? 'Signing in...' : 'Open Studio Manager'}</span>
               {!authSubmitting && <ArrowRight className="pamidor-arrow h-4 w-4" />}
             </button>
           </form>
 
           {!isSupabaseConfigured && (
             <div className="mt-6 border-t border-[var(--border-rule)] pt-4 font-archivo text-[11px] text-[var(--text-secondary)]">
-              <div>Demo Email: <strong className="text-[var(--text-primary)]">{DEMO_EMAIL}</strong></div>
-              <div className="mt-0.5">Demo Password: <strong className="text-[var(--text-primary)]">{DEMO_PASS}</strong></div>
+              <div>
+                Demo Email: <strong className="text-[var(--text-primary)]">{DEMO_EMAIL}</strong>
+              </div>
+              <div className="mt-0.5">
+                Demo Password: <strong className="text-[var(--text-primary)]">{DEMO_PASS}</strong>
+              </div>
             </div>
           )}
         </div>
@@ -827,28 +1215,26 @@ export function AdminPage() {
     );
   }
 
-  const activePhotos = photoDivision === 'southframe' ? cms.southframePhotos : cms.mininduPhotos;
-  const divisionAlbums = cms.albums.filter((a) => a.division === photoDivision);
-  const currentAlbum =
-    divisionAlbums.find((a) => a.id === selectedAlbumId) || divisionAlbums[0] || null;
-  const currentAlbumId = currentAlbum?.id || '';
-  const visiblePhotos =
-    selectedAlbumId === '__all__' || !currentAlbum
-      ? activePhotos
-      : activePhotos.filter((p) => p.albumId === currentAlbum.id);
-
   return (
-    <main className="min-h-screen bg-[var(--bg-primary)] pt-24 pb-24 text-[var(--text-primary)]">
-      <div className="mx-auto max-w-[1440px] px-6 sm:px-10 lg:px-16">
-        {/* Admin Top Header */}
-        <header className="flex flex-col justify-between gap-6 border-b-[1.5px] border-[var(--border-rule)] pb-6 lg:flex-row lg:items-end">
+    <main className="min-h-screen bg-[var(--bg-primary)] pt-10 pb-24 text-[var(--text-primary)] sm:pt-14">
+      <div className="mx-auto max-w-[1440px] px-5 sm:px-10 lg:px-16">
+        {/* Clean Friendly Admin Top Header */}
+        <header className="flex flex-col justify-between gap-5 border-b-[1.5px] border-[var(--border-rule)] pb-6 lg:flex-row lg:items-end">
           <div>
-            <span className="font-archivo text-[11px] font-medium tracking-[0.12em] uppercase text-[var(--accent-primary)]">
-              Studio CMS · {cms.isSupabaseEnabled ? 'Supabase Live Sync' : 'Local Mock Persistence'}
+            <span className="inline-flex items-center gap-2 font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-[var(--text-secondary)]">
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  cms.isSupabaseEnabled ? 'bg-emerald-500' : 'bg-amber-500'
+                }`}
+              />
+              {cms.isSupabaseEnabled ? 'Live Website Connected' : 'Local Preview Mode'}
             </span>
-            <h1 className="mt-2 text-3xl font-medium tracking-[-0.03em] sm:text-5xl">
-              {cms.site.brandWordmark} Admin
+            <h1 className="mt-2 text-2xl font-medium tracking-[-0.03em] sm:text-4xl">
+              Studio Manager
             </h1>
+            <p className="mt-1 text-xs text-[var(--text-secondary)] sm:text-sm">
+              Upload photos, organize albums, and update your portfolio anytime.
+            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -861,34 +1247,17 @@ export function AdminPage() {
               {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
               <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
             </button>
-            <Link to="/" className="inline-flex items-center justify-center gap-2 border border-[var(--border-medium)] bg-transparent px-4 py-2.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--text-primary)] hover:bg-[var(--text-primary)] hover:text-[var(--bg-primary)] !py-2 !text-xs">
-              <span>View Live Site</span>
+            <Link
+              to="/"
+              className="inline-flex items-center justify-center gap-2 border border-[var(--border-medium)] bg-transparent px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--text-primary)] hover:bg-[var(--text-primary)] hover:text-[var(--bg-primary)]"
+            >
+              <span>View Live Website</span>
               <ArrowRight className="pamidor-arrow h-3.5 w-3.5" />
             </Link>
             <button
               type="button"
-              onClick={() =>
-                requestConfirm({
-                  title: 'Reset All Studio Data?',
-                  message:
-                    'This will permanently clear all local edits, uploaded photos, albums, and design works, restoring the original default portfolio content.',
-                  confirmLabel: 'Reset Everything',
-                  requireText: 'RESET',
-                  onConfirm: () => {
-                    cms.resetAllData();
-                    showToast('Studio data reset to defaults.');
-                  },
-                })
-              }
-              className="inline-flex items-center gap-1.5 border border-[var(--border-medium)] px-3.5 py-2 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Reset
-            </button>
-            <button
-              type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 border border-[var(--text-primary)] bg-[var(--text-primary)] px-3.5 py-2 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[var(--bg-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)]"
+              className="inline-flex items-center gap-1.5 border border-[var(--text-primary)] bg-[var(--text-primary)] px-3.5 py-2 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[var(--bg-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white"
             >
               <LogOut className="h-3.5 w-3.5" />
               Sign Out
@@ -896,818 +1265,68 @@ export function AdminPage() {
           </div>
         </header>
 
-        {/* Tabs */}
-        <nav className="mt-8 flex flex-wrap gap-2 border-b-[1.5px] border-[var(--border-rule)] pb-6">
+        {/* Primary Tabs (Photography First) */}
+        <nav aria-label="Studio sections" className="mt-7 flex flex-wrap gap-2 border-b-[1.5px] border-[var(--border-rule)] pb-5">
           {(
             [
-              { id: 'settings', label: 'Site Details & Socials' },
-              { id: 'photography', label: `Photography (${cms.southframePhotos.length + cms.mininduPhotos.length})` },
-              { id: 'design', label: `Design Works (${cms.designMoodboards.length})` },
-            ] as Array<{ id: AdminTab; label: string }>
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              className={`border px-4 py-2.5 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase transition-colors ${
-                tab === item.id
-                  ? 'border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-primary)]'
-                  : 'border-[var(--border-medium)] bg-transparent text-[var(--text-primary)] hover:border-[var(--text-primary)]'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+              {
+                id: 'photography',
+                label: `Photography (${cms.southframePhotos.length + cms.mininduPhotos.length})`,
+                icon: Camera,
+              },
+              {
+                id: 'design',
+                label: `Design Works (${cms.designMoodboards.length})`,
+                icon: Palette,
+              },
+              {
+                id: 'settings',
+                label: 'Website & Profile',
+                icon: Settings,
+              },
+            ] as Array<{ id: AdminTab; label: string; icon: typeof Camera }>
+          ).map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`inline-flex items-center gap-2 border px-4 py-2.5 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase transition-colors ${
+                  tab === item.id
+                    ? 'border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-primary)]'
+                    : 'border-[var(--border-medium)] bg-transparent text-[var(--text-primary)] hover:border-[var(--text-primary)]'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
         </nav>
 
-        {/* Live Sync / Initial Loading Bar */}
+        {/* Live Sync Status Bar */}
         {cms.isLoading && (
-          <div className="mt-6 flex items-center gap-3 border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-4 py-3 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[var(--text-primary)]">
+          <div className="mt-5 flex items-center gap-3 border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-4 py-3 font-archivo text-[11px] font-medium tracking-[0.06em] text-[var(--text-primary)]">
             <Loader2 className="h-4 w-4 animate-spin text-[var(--accent-primary)]" />
-            <span>Syncing studio data from Supabase...</span>
+            <span>Loading your latest studio content...</span>
           </div>
         )}
 
-        {/* Toast notification */}
+        {/* Toast Notification */}
         {toast && (
-          <div className="fixed right-6 bottom-20 z-50 flex items-center gap-2 border border-[var(--text-primary)] bg-[var(--text-primary)] px-4 py-3 font-archivo text-xs font-medium tracking-[0.06em] text-[var(--bg-primary)] shadow-xl">
+          <div className="fixed right-5 bottom-6 z-50 flex items-center gap-2 border border-[var(--text-primary)] bg-[var(--text-primary)] px-4 py-3 font-archivo text-xs font-medium tracking-[0.04em] text-[var(--bg-primary)] shadow-xl">
             <Check className="h-4 w-4 text-[var(--accent-primary)]" />
             <span>{toast}</span>
           </div>
         )}
 
-        {/* TAB 1: SITE SETTINGS & SOCIAL LINKS */}
-        {tab === 'settings' && (
-          <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-12">
-            <form
-              onSubmit={handleSaveSite}
-              className="space-y-6 border-[1.5px] border-[var(--border-rule)] bg-[var(--bg-admin-card)] p-6 sm:p-8 lg:col-span-7"
-            >
-              <h2 className="text-xl font-medium tracking-[-0.015em]">Studio Identity &amp; Contact</h2>
-
-              {/* Author Portrait Upload (displays in About / Practice & Philosophy section) */}
-              <div className="flex flex-wrap items-center gap-5 border-b border-[var(--border-rule)] pb-6">
-                <div className="h-20 w-20 shrink-0 overflow-hidden border border-[var(--border-rule)] bg-[#0D0D0B]">
-                  {siteDraft.authorImage ? (
-                    <img
-                      src={siteDraft.authorImage}
-                      alt={siteDraft.name}
-                      className="h-full w-full object-cover object-top"
-                    />
-                  ) : null}
-                </div>
-                <div className="space-y-2">
-                  <div className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                    Author Portrait (About Section)
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 border border-[var(--text-primary)] bg-[var(--text-primary)] px-3.5 py-2 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--bg-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white">
-                      {authorUploading ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Upload className="h-3.5 w-3.5" />
-                      )}
-                      <span>{authorUploading ? 'Uploading...' : 'Upload Photo'}</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        disabled={authorUploading}
-                        className="hidden"
-                        onChange={async (e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-                          setAuthorUploading(true);
-                          try {
-                            let nextUrl: string;
-                            if (supabase) {
-                              const result = await optimizeImagePair(file);
-                              nextUrl = await uploadMediaBlob(
-                                `site/author-portrait-${Date.now()}.webp`,
-                                result.display.blob,
-                                result.display.blob.type || 'image/webp'
-                              );
-                            } else {
-                              nextUrl = await compressImageFile(file, 960, 0.84);
-                            }
-                            setSiteDraft((prev) => ({ ...prev, authorImage: nextUrl }));
-                            cms.updateSite({ authorImage: nextUrl });
-                            showToast('Author portrait updated live.');
-                          } catch {
-                            showToast('Could not upload portrait image.');
-                          } finally {
-                            setAuthorUploading(false);
-                          }
-                          e.target.value = '';
-                        }}
-                      />
-                    </label>
-                    <span className="text-xs text-[var(--text-secondary)]">Shown in Practice &amp; Philosophy</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                <div>
-                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                    Studio Wordmark (Navbar &amp; Footer)
-                  </label>
-                  <input
-                    type="text"
-                    value={siteDraft.brandWordmark}
-                    onChange={(e) => setSiteDraft({ ...siteDraft, brandWordmark: e.target.value })}
-                    className="mt-1.5 w-full border border-[var(--border-rule)] px-3 py-2.5 text-sm focus:border-[var(--text-primary)] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                    Author Full Name
-                  </label>
-                  <input
-                    type="text"
-                    value={siteDraft.name}
-                    onChange={(e) => setSiteDraft({ ...siteDraft, name: e.target.value })}
-                    className="mt-1.5 w-full border border-[var(--border-rule)] px-3 py-2.5 text-sm focus:border-[var(--text-primary)] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                    Email Address
-                  </label>
-                  <input
-                    type="email"
-                    value={siteDraft.email}
-                    onChange={(e) => setSiteDraft({ ...siteDraft, email: e.target.value })}
-                    className="mt-1.5 w-full border border-[var(--border-rule)] px-3 py-2.5 text-sm focus:border-[var(--text-primary)] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                    WhatsApp / Phone Number
-                  </label>
-                  <input
-                    type="text"
-                    value={siteDraft.phone}
-                    onChange={(e) => setSiteDraft({ ...siteDraft, phone: e.target.value })}
-                    className="mt-1.5 w-full border border-[var(--border-rule)] px-3 py-2.5 text-sm focus:border-[var(--text-primary)] focus:outline-none"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                    Location
-                  </label>
-                  <input
-                    type="text"
-                    value={siteDraft.location}
-                    onChange={(e) => setSiteDraft({ ...siteDraft, location: e.target.value })}
-                    className="mt-1.5 w-full border border-[var(--border-rule)] px-3 py-2.5 text-sm focus:border-[var(--text-primary)] focus:outline-none"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                    Tagline
-                  </label>
-                  <input
-                    type="text"
-                    value={siteDraft.tagline}
-                    onChange={(e) => setSiteDraft({ ...siteDraft, tagline: e.target.value })}
-                    className="mt-1.5 w-full border border-[var(--border-rule)] px-3 py-2.5 text-sm focus:border-[var(--text-primary)] focus:outline-none"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                    Extended Bio
-                  </label>
-                  <textarea
-                    rows={4}
-                    value={siteDraft.extendedBio}
-                    onChange={(e) => setSiteDraft({ ...siteDraft, extendedBio: e.target.value })}
-                    className="mt-1.5 w-full resize-none border border-[var(--border-rule)] px-3 py-2.5 text-sm focus:border-[var(--text-primary)] focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <button type="submit" className="inline-flex items-center justify-center gap-2 border border-[var(--text-primary)] bg-[var(--text-primary)] px-4 py-2.5 text-sm font-medium text-[var(--bg-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white">
-                <span>Save Studio Details</span>
-                <Check className="h-4 w-4" />
-              </button>
-            </form>
-
-            {/* Social Media Links Manager (Draggable reorder) */}
-            <div className="space-y-6 border-[1.5px] border-[var(--border-rule)] bg-[var(--bg-admin-card)] p-6 sm:p-8 lg:col-span-5">
-              <div className="flex items-end justify-between gap-2">
-                <h2 className="text-xl font-medium tracking-[-0.015em]">Social Media Links</h2>
-                <span className="font-archivo text-[10px] tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                  Drag to reorder
-                </span>
-              </div>
-
-              <div className="divide-y divide-[#CCC9C4] border-y border-[var(--border-rule)]">
-                {siteDraft.socials.map((soc, idx) => {
-                  const isDragged = dragSocialIdx === idx;
-                  const isDropTarget = dragOverSocialIdx === idx && dragSocialIdx !== idx;
-                  const isEditing = editingSocialIndex === idx;
-                  return (
-                    <div
-                      key={`${soc.id}-${idx}`}
-                      draggable
-                      onDragStart={(e) => {
-                        setDragSocialIdx(idx);
-                        e.dataTransfer.effectAllowed = 'move';
-                      }}
-                      onDragOver={(e) => {
-                        e.preventDefault();
-                        e.dataTransfer.dropEffect = 'move';
-                        if (dragOverSocialIdx !== idx) setDragOverSocialIdx(idx);
-                      }}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        if (dragSocialIdx !== null) {
-                          handleReorderSocial(dragSocialIdx, idx);
-                        }
-                        setDragSocialIdx(null);
-                        setDragOverSocialIdx(null);
-                      }}
-                      onDragEnd={() => {
-                        setDragSocialIdx(null);
-                        setDragOverSocialIdx(null);
-                      }}
-                      className={`flex cursor-grab items-center justify-between gap-2 py-3 transition-colors active:cursor-grabbing ${
-                        isDragged ? 'opacity-45' : ''
-                      } ${
-                        isEditing ? 'bg-[var(--accent-tint)] px-2' : ''
-                      } ${
-                        isDropTarget ? 'bg-[var(--accent-tint)] border-t-2 border-t-[var(--accent-primary)]' : ''
-                      }`}
-                    >
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <GripVertical className="h-4 w-4 shrink-0 text-[#9E9991]" aria-hidden="true" />
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-[var(--border-rule)] bg-[var(--bg-primary)]/60 text-[var(--text-primary)]">
-                          <SocialIcon id={soc.id || soc.label} className="h-3.5 w-3.5" />
-                        </span>
-                        <div className="min-w-0">
-                          <div className="font-archivo text-xs font-medium uppercase tracking-[0.06em]">
-                            {soc.label}
-                          </div>
-                          <div className="truncate text-xs text-[var(--text-secondary)]">{soc.href}</div>
-                        </div>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-0.5">
-                        <button
-                          type="button"
-                          onClick={() => handleStartEditSocial(idx)}
-                          aria-label={`Edit ${soc.label}`}
-                          title={`Edit ${soc.label}`}
-                          className="p-2 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            requestConfirm({
-                              title: `Remove ${soc.label}?`,
-                              message: `Remove "${soc.handle}" from your portfolio socials and contact section?`,
-                              confirmLabel: 'Remove Link',
-                              onConfirm: () => handleDeleteSocial(idx),
-                            })
-                          }
-                          aria-label={`Remove ${soc.label}`}
-                          title={`Remove ${soc.label}`}
-                          className="p-2 text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)]"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="space-y-3.5 pt-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                    {editingSocialIndex !== null ? 'Edit Social Link' : 'Add New Link'}
-                  </span>
-                  {editingSocialIndex !== null && (
-                    <button
-                      type="button"
-                      onClick={handleCancelEditSocial}
-                      className="font-archivo text-[10px] font-medium uppercase text-[var(--text-primary)] underline-offset-2 hover:underline"
-                    >
-                      Cancel
-                    </button>
-                  )}
-                </div>
-
-                {/* Clickable Social Platform Presets */}
-                <div className="flex flex-wrap gap-1.5">
-                  {SOCIAL_PRESETS.map((preset) => {
-                    const active =
-                      newSocial.id === preset.id ||
-                      newSocial.label.toLowerCase() === preset.label.toLowerCase();
-                    return (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() =>
-                          setNewSocial((prev) => ({
-                            ...prev,
-                            id: preset.id,
-                            label: preset.label,
-                          }))
-                        }
-                        className={`inline-flex items-center gap-1.5 border px-2.5 py-1.5 font-archivo text-[10px] font-medium uppercase tracking-[0.06em] transition-colors ${
-                          active
-                            ? 'border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-primary)]'
-                            : 'border-[var(--border-rule)] bg-[var(--bg-admin-subtle)] text-[var(--text-primary)] hover:border-[var(--text-primary)]'
-                        }`}
-                      >
-                        <SocialIcon id={preset.id} className="h-3 w-3" />
-                        <span>{preset.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div>
-                  <label className="block font-archivo text-[9px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                    Display Label
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Instagram · Southframes"
-                    value={newSocial.label}
-                    onChange={(e) => setNewSocial({ ...newSocial, label: e.target.value })}
-                    className="mt-1 w-full border border-[var(--border-rule)] px-3 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block font-archivo text-[9px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                    Profile URL
-                  </label>
-                  <input
-                    type="text"
-                    placeholder={
-                      SOCIAL_PRESETS.find((p) => p.id === newSocial.id)?.placeholder ??
-                      'https://...'
-                    }
-                    value={newSocial.href}
-                    onChange={(e) => setNewSocial({ ...newSocial, href: e.target.value })}
-                    className="mt-1 w-full border border-[var(--border-rule)] px-3 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block font-archivo text-[9px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                    Handle (optional, auto-filled from URL)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. @southframes.by.minindu"
-                    value={newSocial.handle}
-                    onChange={(e) => setNewSocial({ ...newSocial, handle: e.target.value })}
-                    className="mt-1 w-full border border-[var(--border-rule)] px-3 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={handleSaveSocial}
-                  disabled={!newSocial.label.trim() || !newSocial.href.trim()}
-                  className="inline-flex items-center justify-center gap-2 border border-[var(--border-medium)] bg-transparent px-4 py-2.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--text-primary)] hover:bg-[var(--text-primary)] hover:text-[var(--bg-primary)] w-full disabled:opacity-45"
-                >
-                  {editingSocialIndex !== null ? (
-                    <>
-                      <Check className="h-4 w-4" />
-                      <span>Save Changes</span>
-                    </>
-                  ) : (
-                    <>
-                      <Plus className="h-4 w-4" />
-                      <span>Add Social Link</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {/* Trusted Clients & Collaborators Manager */}
-            <div className="space-y-6 border-[1.5px] border-[var(--border-rule)] bg-[var(--bg-admin-card)] p-6 sm:p-8 lg:col-span-12">
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <div>
-                  <h2 className="text-xl font-medium tracking-[-0.015em]">
-                    Trusted Clients &amp; Collaborators
-                  </h2>
-                  <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                    Shown below the Visual Archive on the home page. Upload an optional logo or leave
-                    blank for a clean typographic wordmark.
-                  </p>
-                </div>
-                <span className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                  {(siteDraft.clients ?? []).length} Clients
-                </span>
-              </div>
-
-              {(siteDraft.clients ?? []).length > 0 && (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {(siteDraft.clients ?? []).map((client, idx) => {
-                    const isEditing = editingClientIndex === idx;
-                    return (
-                      <div
-                        key={`${client.id}-${idx}`}
-                        className={`flex items-center justify-between gap-3 border p-3.5 transition-colors ${
-                          isEditing
-                            ? 'border-[var(--accent-primary)] bg-[var(--accent-tint)]'
-                            : 'border-[var(--border-rule)] bg-[var(--bg-primary)]/40'
-                        }`}
-                      >
-                        <div className="flex min-w-0 items-center gap-3">
-                          {client.logo ? (
-                            <div className="flex h-10 w-14 shrink-0 items-center justify-center border border-[var(--border-rule)]/70 bg-[var(--bg-admin-card)] p-1">
-                              <img
-                                src={client.logo}
-                                alt={client.name}
-                                className="max-h-full max-w-full object-contain"
-                              />
-                            </div>
-                          ) : (
-                            <div className="flex h-10 w-14 shrink-0 items-center justify-center border border-dashed border-[var(--border-rule)] bg-[var(--bg-admin-card)]/60 font-archivo text-[9px] uppercase text-[var(--text-secondary)]">
-                              No logo
-                            </div>
-                          )}
-                          <div className="min-w-0">
-                            <div className="truncate text-sm font-medium text-[var(--text-primary)]">
-                              {client.name}
-                            </div>
-                            {client.sector && (
-                              <div className="truncate font-archivo text-[10px] uppercase text-[var(--text-secondary)]">
-                                {client.sector}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleStartEditClient(idx)}
-                            aria-label={`Edit ${client.name}`}
-                            title={`Edit ${client.name}`}
-                            className="p-2 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              requestConfirm({
-                                title: `Remove ${client.name}?`,
-                                message: `Remove "${client.name}" from the Trusted Clients strip?`,
-                                confirmLabel: 'Remove Client',
-                                onConfirm: () => handleDeleteClient(idx),
-                              })
-                            }
-                            aria-label={`Remove ${client.name}`}
-                            title={`Remove ${client.name}`}
-                            className="p-2 text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)]"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              <div className="space-y-4 border-t border-[var(--border-rule)] pt-5">
-                {editingClientIndex !== null && (
-                  <div className="flex items-center justify-between gap-2 bg-[var(--accent-tint)] px-3 py-2 text-xs">
-                    <span className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--accent-primary)]">
-                      Editing: {(siteDraft.clients ?? [])[editingClientIndex]?.name}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleCancelEditClient}
-                      className="font-archivo text-[10px] font-medium uppercase text-[var(--text-primary)] underline-offset-2 hover:underline"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-12 sm:items-end">
-                  <div className="sm:col-span-4">
-                    <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                      Client / Brand Name
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Cinnamon Grand"
-                      value={newClient.name}
-                      onChange={(e) => setNewClient({ ...newClient, name: e.target.value })}
-                      className="mt-1 w-full border border-[var(--border-rule)] px-3 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
-                    />
-                  </div>
-                  <div className="sm:col-span-3">
-                    <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                      Sector (optional)
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Hospitality"
-                      value={newClient.sector}
-                      onChange={(e) => setNewClient({ ...newClient, sector: e.target.value })}
-                      className="mt-1 w-full border border-[var(--border-rule)] px-3 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
-                    />
-                  </div>
-                  <div className="sm:col-span-3">
-                    <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                      Client Logo (optional)
-                    </label>
-                    {newClient.logo ? (
-                      <div className="mt-1 flex h-[38px] items-center justify-between gap-2 border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-2">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <img
-                            src={newClient.logo}
-                            alt="Client logo preview"
-                            className="h-6 w-8 shrink-0 object-contain"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => clientLogoInputRef.current?.click()}
-                            className="truncate font-archivo text-[10px] font-medium uppercase text-[var(--text-primary)] hover:underline"
-                          >
-                            Replace
-                          </button>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setNewClient((prev) => ({ ...prev, logo: '' }));
-                            if (clientLogoInputRef.current) clientLogoInputRef.current.value = '';
-                          }}
-                          aria-label="Remove logo"
-                          className="p-1 text-[var(--text-secondary)] hover:text-[var(--accent-primary)]"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    ) : (
-                      <label className="mt-1 inline-flex h-[38px] w-full cursor-pointer items-center justify-center gap-2 border border-dashed border-[var(--border-medium)] bg-[var(--bg-admin-subtle)] px-3 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-primary)] transition-colors hover:border-[var(--text-primary)]">
-                        {clientLogoUploading ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent-primary)]" />
-                        ) : (
-                          <Upload className="h-3.5 w-3.5" />
-                        )}
-                        <span className="truncate">
-                          {clientLogoUploading ? 'Uploading...' : 'Upload Logo'}
-                        </span>
-                        <input
-                          ref={clientLogoInputRef}
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(e) => {
-                            const file = e.target.files?.[0];
-                            if (file) void handleClientLogoUpload(file);
-                          }}
-                        />
-                      </label>
-                    )}
-                    {newClient.logo && (
-                      <input
-                        ref={clientLogoInputRef}
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          if (file) void handleClientLogoUpload(file);
-                        }}
-                      />
-                    )}
-                  </div>
-                  <div className="sm:col-span-2">
-                    <button
-                      type="button"
-                      onClick={handleSaveClient}
-                      disabled={clientLogoUploading || !newClient.name.trim()}
-                      className="inline-flex items-center justify-center gap-2 border border-[var(--text-primary)] bg-[var(--text-primary)] px-4 py-2.5 text-sm font-medium text-[var(--bg-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white h-[38px] w-full !py-0 !text-xs disabled:opacity-50"
-                    >
-                      {editingClientIndex !== null ? (
-                        <>
-                          <Check className="h-3.5 w-3.5" />
-                          <span>Save</span>
-                        </>
-                      ) : (
-                        <>
-                          <Plus className="h-3.5 w-3.5" />
-                          <span>Add</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Gear & Tools Manager */}
-            <div className="space-y-6 border-[1.5px] border-[var(--border-rule)] bg-[var(--bg-admin-card)] p-6 sm:p-8 lg:col-span-12">
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <div>
-                  <h2 className="text-xl font-medium tracking-[-0.015em]">
-                    Gear &amp; Tools
-                  </h2>
-                  <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                    Shown beneath the 3D camera on the home page. Enter comma-separated specs
-                    (e.g. Sony A7 IV, 50mm f/1.4 GM, 24-70mm f/2.8).
-                  </p>
-                </div>
-                <span className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                  {(siteDraft.gear ?? []).length} Cards
-                </span>
-              </div>
-
-              {(siteDraft.gear ?? []).length > 0 && (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  {(siteDraft.gear ?? []).map((gear, idx) => (
-                    <div
-                      key={`${gear.id}-${idx}`}
-                      className={`flex flex-col justify-between gap-3 border p-4 transition-colors ${
-                        editingGearIndex === idx
-                          ? 'border-[var(--accent-primary)] bg-[var(--accent-tint)]'
-                          : 'border-[var(--border-rule)] bg-[var(--bg-primary)]/40'
-                      }`}
-                    >
-                      <div>
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--accent-primary)]">
-                            {gear.code}
-                          </span>
-                          <div className="flex items-center gap-0.5">
-                            <button
-                              type="button"
-                              onClick={() => handleStartEditGear(idx)}
-                              aria-label={`Edit ${gear.title}`}
-                              className="p-1 text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)]"
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                requestConfirm({
-                                  title: `Remove "${gear.title}"?`,
-                                  message: `Remove "${gear.title}" from the Gear & Tools section?`,
-                                  confirmLabel: 'Remove Card',
-                                  onConfirm: () => handleDeleteGear(idx),
-                                })
-                              }
-                              aria-label={`Remove ${gear.title}`}
-                              className="p-1 text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)]"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                        <div className="mt-1.5 text-sm font-medium text-[var(--text-primary)]">{gear.title}</div>
-                        <div className="mt-0.5 text-xs text-[var(--text-secondary)]">{gear.subtitle}</div>
-                        {gear.items.length > 0 && (
-                          <div className="mt-2 border-t border-[var(--border-rule)]/70 pt-2 text-[11px] text-[var(--text-primary)]/80">
-                            {gear.items.join(' · ')}
-                          </div>
-                        )}
-                      </div>
-                      <div className="font-archivo text-[9px] uppercase tracking-[0.08em] text-[var(--text-secondary)]">
-                        {gear.linkLabel}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 gap-3 border-t border-[var(--border-rule)] pt-5 sm:grid-cols-12 sm:items-end">
-                <div className="flex items-center justify-between gap-2 sm:col-span-12">
-                  <span className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                    {editingGearIndex !== null ? 'Editing Gear Card' : 'Add Gear Card'}
-                  </span>
-                  {editingGearIndex !== null && (
-                    <button
-                      type="button"
-                      onClick={handleCancelEditGear}
-                      className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--accent-primary)] hover:underline"
-                    >
-                      Cancel Edit
-                    </button>
-                  )}
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                    Label Code
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 05 · AUDIO"
-                    value={newGear.code}
-                    onChange={(e) => setNewGear({ ...newGear, code: e.target.value })}
-                    className="mt-1 w-full border border-[var(--border-rule)] px-3 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
-                  />
-                </div>
-                <div className="sm:col-span-3">
-                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                    Title
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Audio & Video"
-                    value={newGear.title}
-                    onChange={(e) => setNewGear({ ...newGear, title: e.target.value })}
-                    className="mt-1 w-full border border-[var(--border-rule)] px-3 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
-                  />
-                </div>
-                <div className="sm:col-span-3">
-                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                    Short Subtitle
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Run-and-gun sound kit"
-                    value={newGear.subtitle}
-                    onChange={(e) => setNewGear({ ...newGear, subtitle: e.target.value })}
-                    className="mt-1 w-full border border-[var(--border-rule)] px-3 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
-                  />
-                </div>
-                <div className="sm:col-span-4">
-                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                    Gear Items (comma separated)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Rode Wireless PRO, Sony FX3"
-                    value={newGear.itemsText}
-                    onChange={(e) => setNewGear({ ...newGear, itemsText: e.target.value })}
-                    className="mt-1 w-full border border-[var(--border-rule)] px-3 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
-                  />
-                </div>
-                <div className="sm:col-span-5">
-                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                    Bottom Link
-                  </label>
-                  <select
-                    value={newGear.linkTo}
-                    onChange={(e) => setNewGear({ ...newGear, linkTo: e.target.value })}
-                    className="mt-1 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
-                  >
-                    {GEAR_LINK_OPTIONS.map((opt) => (
-                      <option key={opt.to} value={opt.to}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="sm:col-span-5">
-                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                    3D Camera Hover Highlight
-                  </label>
-                  <select
-                    value={newGear.cameraPart}
-                    onChange={(e) =>
-                      setNewGear({ ...newGear, cameraPart: e.target.value as GearCameraPartId })
-                    }
-                    className="mt-1 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
-                  >
-                    {GEAR_PART_OPTIONS.map((opt) => (
-                      <option key={opt.id} value={opt.id}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="sm:col-span-2">
-                  <button
-                    type="button"
-                    onClick={handleSaveGear}
-                    className="inline-flex items-center justify-center gap-2 border border-[var(--text-primary)] bg-[var(--text-primary)] px-4 py-2.5 text-sm font-medium text-[var(--bg-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white h-[38px] w-full !py-0 !text-xs"
-                  >
-                    {editingGearIndex !== null ? (
-                      <>
-                        <Check className="h-3.5 w-3.5" />
-                        <span>Save Gear</span>
-                      </>
-                    ) : (
-                      <>
-                        <Plus className="h-3.5 w-3.5" />
-                        <span>Add Gear</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 2: PHOTOGRAPHY ALBUMS & BULK UPLOAD */}
+        {/* ================================================================
+            TAB 1: PHOTOGRAPHY ALBUMS & BULK UPLOAD (DEFAULT TAB)
+           ================================================================ */}
         {tab === 'photography' && (
-          <div className="mt-10 space-y-10">
+          <div className="mt-8 space-y-10">
+            {/* Gallery Switcher */}
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex flex-wrap items-center gap-2">
                 {(['southframe', 'minindu'] as PhotographyDivision[]).map((div) => (
@@ -1717,8 +1336,9 @@ export function AdminPage() {
                     onClick={() => {
                       setPhotoDivision(div);
                       setSelectedAlbumId('');
+                      setPhotoCategory(div === 'southframe' ? 'Commercial' : 'Portraits');
                     }}
-                    className={`border px-4 py-2 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase transition-colors ${
+                    className={`border px-4 py-2.5 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase transition-colors ${
                       photoDivision === div
                         ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
                         : 'border-[var(--border-medium)] bg-[var(--bg-admin-card)] text-[var(--text-primary)] hover:border-[var(--text-primary)]'
@@ -1728,19 +1348,22 @@ export function AdminPage() {
                   </button>
                 ))}
               </div>
-              <span className="font-archivo text-[10px] tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+              <span className="font-archivo text-[11px] tracking-[0.06em] uppercase text-[var(--text-secondary)]">
                 {divisionAlbums.length} album{divisionAlbums.length === 1 ? '' : 's'} · {activePhotos.length} photo{activePhotos.length === 1 ? '' : 's'}
               </span>
             </div>
 
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-              {/* Step 1: Albums Selector & Creator */}
-              <div className="space-y-4 border-[1.5px] border-[var(--border-rule)] bg-[var(--bg-admin-card)] p-6 lg:col-span-5">
+              {/* Step 1: Albums Selector, Editor & Creator */}
+              <div className="space-y-4 border-[1.5px] border-[var(--border-rule)] bg-[var(--bg-admin-card)] p-5 sm:p-6 lg:col-span-5">
                 <div>
                   <span className="font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-[var(--accent-primary)]">
                     Step 1
                   </span>
                   <h2 className="mt-0.5 text-xl font-medium">Choose or Create Album</h2>
+                  <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                    Pick an album to view or upload photos. Click the pencil icon to rename or edit an album.
+                  </p>
                 </div>
 
                 {/* Clickable Album Cards */}
@@ -1755,11 +1378,11 @@ export function AdminPage() {
                     }`}
                   >
                     <span className="font-archivo text-[11px] font-medium tracking-[0.08em] uppercase">
-                      All Photos in Division
+                      All Photos in {photoDivision === 'southframe' ? 'Southframes' : 'Personal'}
                     </span>
                     <span
                       className={`font-archivo text-[10px] ${
-                        selectedAlbumId === '__all__' ? 'text-white/80' : 'text-[var(--text-secondary)]'
+                        selectedAlbumId === '__all__' ? 'opacity-80' : 'text-[var(--text-secondary)]'
                       }`}
                     >
                       {activePhotos.length}
@@ -1799,7 +1422,7 @@ export function AdminPage() {
                             />
                           ) : (
                             <div className="flex h-full w-full items-center justify-center text-[var(--text-secondary)]">
-                              <ImagePlus className="h-4 w-4" />
+                              <FolderOpen className="h-4 w-4" />
                             </div>
                           )}
                         </div>
@@ -1818,27 +1441,42 @@ export function AdminPage() {
                             {albumPhotos.length} photo{albumPhotos.length === 1 ? '' : 's'} · {alb.year}
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            requestConfirm({
-                              title: `Delete album "${alb.name}"?`,
-                              message:
-                                'This removes the album entry. Photos inside will remain in the gallery as unassigned.',
-                              confirmLabel: 'Delete Album',
-                              onConfirm: () => {
-                                cms.deleteAlbum(alb.id);
-                                if (selectedAlbumId === alb.id) setSelectedAlbumId('');
-                                showToast('Album deleted.');
-                              },
-                            });
-                          }}
-                          aria-label={`Delete album ${alb.name}`}
-                          className="shrink-0 p-1.5 text-[var(--text-secondary)] hover:text-[var(--accent-primary)]"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
+                        <div className="flex shrink-0 items-center gap-0.5">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openEditAlbumModal(alb);
+                            }}
+                            title={`Edit "${alb.name}"`}
+                            aria-label={`Edit album ${alb.name}`}
+                            className="p-1.5 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              requestConfirm({
+                                title: `Delete album "${alb.name}"?`,
+                                message:
+                                  'This removes the album folder. Your photos inside will stay safe in your gallery.',
+                                confirmLabel: 'Delete Album',
+                                onConfirm: () => {
+                                  cms.deleteAlbum(alb.id);
+                                  if (selectedAlbumId === alb.id) setSelectedAlbumId('');
+                                  showToast('Album deleted.');
+                                },
+                              });
+                            }}
+                            title={`Delete "${alb.name}"`}
+                            aria-label={`Delete album ${alb.name}`}
+                            className="p-1.5 text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)]"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
                       </div>
                     );
                   })}
@@ -1857,86 +1495,72 @@ export function AdminPage() {
                     placeholder="Album title (e.g. Galle Fort Shoot)"
                     value={albumName}
                     onChange={(e) => setAlbumName(e.target.value)}
-                    className="w-full border border-[var(--border-rule)] px-3 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
+                    className="w-full border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
                   />
-                  <div className="flex gap-2">
+                  <div className="flex flex-col gap-2 sm:flex-row">
                     <input
                       type="text"
                       placeholder="Short description (optional)"
                       value={albumDesc}
                       onChange={(e) => setAlbumDesc(e.target.value)}
-                      className="flex-1 border border-[var(--border-rule)] px-3 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
+                      className="flex-1 border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
                     />
                     <input
                       type="date"
                       aria-label="Album date"
                       value={albumYear}
                       onChange={(e) => setAlbumYear(e.target.value)}
-                      className="w-36 shrink-0 border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-2.5 py-2 text-xs focus:border-[var(--text-primary)] focus:outline-none"
+                      className="w-full shrink-0 border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-2.5 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none sm:w-36"
                     />
                   </div>
-                  <button type="submit" className="inline-flex items-center justify-center gap-2 border border-[var(--text-primary)] bg-[var(--text-primary)] px-4 py-2.5 text-sm font-medium text-[var(--bg-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white w-full !py-2 !text-xs">
+                  <button
+                    type="submit"
+                    disabled={!albumName.trim()}
+                    className="inline-flex w-full items-center justify-center gap-2 border border-[var(--text-primary)] bg-[var(--text-primary)] px-4 py-2.5 text-xs font-medium text-[var(--bg-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white disabled:opacity-45"
+                  >
                     <Plus className="h-3.5 w-3.5" />
                     <span>Create &amp; Select Album</span>
                   </button>
                 </form>
               </div>
 
-              {/* Step 2: Bulk Drag & Drop Uploader */}
-              <div className="space-y-4 border-[1.5px] border-[var(--border-rule)] bg-[var(--bg-admin-card)] p-6 lg:col-span-7">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <span className="font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-[var(--accent-primary)]">
-                      Step 2
+              {/* Step 2: Friendly Bulk Uploader */}
+              <div className="space-y-5 border-[1.5px] border-[var(--border-rule)] bg-[var(--bg-admin-card)] p-5 sm:p-6 lg:col-span-7">
+                <div>
+                  <span className="font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-[var(--accent-primary)]">
+                    Step 2
+                  </span>
+                  <h2 className="mt-0.5 text-xl font-medium">
+                    Upload Photos to{' '}
+                    <span className="text-[var(--accent-primary)]">
+                      {currentAlbum ? currentAlbum.name : 'Gallery'}
                     </span>
-                    <h2 className="mt-0.5 text-xl font-medium">
-                      Upload Photos to{' '}
-                      <span className="text-[var(--accent-primary)]">
-                        {currentAlbum ? currentAlbum.name : 'Unassigned'}
-                      </span>
-                    </h2>
-                  </div>
+                  </h2>
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div>
-                    <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                      Category Tag
+                {/* Plain-English Gallery Filter Section Picker */}
+                <div className="space-y-2 border border-[var(--border-rule)] bg-[var(--bg-admin-subtle)] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-primary)]">
+                      Gallery Filter Section
                     </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Commercial"
+                    <span className="text-[11px] text-[var(--text-secondary)]">
+                      Selected: <strong className="text-[var(--accent-primary)]">{photoCategory}</strong>
+                    </span>
+                  </div>
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    Choose which filter tab these photos appear under on your website.
+                  </p>
+                  <div className="pt-1">
+                    <FilterSectionPicker
                       value={photoCategory}
-                      onChange={(e) => setPhotoCategory(e.target.value)}
-                      className="mt-1 w-full border border-[var(--border-rule)] px-3 py-2 text-xs focus:border-[var(--text-primary)] focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                      Camera (fallback)
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Sony A7 IV"
-                      value={photoExifCamera}
-                      onChange={(e) => setPhotoExifCamera(e.target.value)}
-                      className="mt-1 w-full border border-[var(--border-rule)] px-3 py-2 text-xs focus:border-[var(--text-primary)] focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                      Lens (fallback)
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. 50mm f/1.4 GM"
-                      value={photoExifLens}
-                      onChange={(e) => setPhotoExifLens(e.target.value)}
-                      className="mt-1 w-full border border-[var(--border-rule)] px-3 py-2 text-xs focus:border-[var(--text-primary)] focus:outline-none"
+                      options={divisionSectionOptions}
+                      onChange={setPhotoCategory}
                     />
                   </div>
                 </div>
 
+                {/* Drag & Drop Upload Box (Zero technical jargon) */}
                 <div
                   onDragOver={(e: DragEvent) => {
                     e.preventDefault();
@@ -1951,7 +1575,7 @@ export function AdminPage() {
                     }
                   }}
                   onClick={() => photoInputRef.current?.click()}
-                  className={`flex cursor-pointer flex-col items-center justify-center border-2 border-dashed p-12 text-center transition-colors ${
+                  className={`flex cursor-pointer flex-col items-center justify-center border-2 border-dashed px-6 py-11 text-center transition-colors ${
                     isDraggingPhoto
                       ? 'border-[var(--accent-primary)] bg-[var(--accent-tint)]'
                       : 'border-[var(--border-medium)] bg-[var(--bg-admin-subtle)] hover:border-[var(--text-primary)]'
@@ -1962,13 +1586,13 @@ export function AdminPage() {
                   ) : (
                     <Upload className="h-6 w-6 text-[var(--accent-primary)]" />
                   )}
-                  <p className="mt-3 text-sm font-medium">
+                  <p className="mt-3 text-sm font-medium text-[var(--text-primary)]">
                     {uploading
-                      ? 'Compressing & uploading...'
+                      ? 'Uploading & preparing your photos...'
                       : `Drop photos here to add to ${currentAlbum ? `"${currentAlbum.name}"` : 'gallery'}`}
                   </p>
                   <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                    Or click to pick multiple files · Auto-generates 800px thumb + 2000px display WebP
+                    Or click to choose multiple photos · Automatically optimized for fast loading
                   </p>
                   <input
                     ref={photoInputRef}
@@ -1985,6 +1609,56 @@ export function AdminPage() {
                   />
                 </div>
 
+                {/* Collapsed Advanced Camera & Lens Settings */}
+                <div className="border border-[var(--border-rule)] bg-[var(--bg-admin-subtle)]">
+                  <button
+                    type="button"
+                    onClick={() => setShowAdvancedCamera((v) => !v)}
+                    className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left text-xs font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+                  >
+                    <span>Optional: Default camera &amp; lens (auto-detected from photos)</span>
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
+                        showAdvancedCamera ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                  {showAdvancedCamera && (
+                    <div className="space-y-3 border-t border-[var(--border-rule)] px-4 py-4">
+                      <p className="text-xs text-[var(--text-secondary)]">
+                        Your camera and lens details are read automatically from each photo file. Only edit these if you upload screenshots or edited files without camera info.
+                      </p>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                            Default Camera
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="e.g. Sony A7 IV"
+                            value={photoExifCamera}
+                            onChange={(e) => setPhotoExifCamera(e.target.value)}
+                            className="mt-1 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                            Default Lens
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="e.g. 50mm f/1.4 GM"
+                            value={photoExifLens}
+                            onChange={(e) => setPhotoExifLens(e.target.value)}
+                            className="mt-1 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Upload Progress Queue */}
                 {uploadQueue.length > 0 && (() => {
                   const totalCount = uploadQueue.length;
                   const doneCount = uploadQueue.filter((q) => q.status === 'done').length;
@@ -2002,7 +1676,7 @@ export function AdminPage() {
                     <div className="space-y-2.5 border border-[var(--border-rule)] bg-[var(--bg-admin-subtle)] p-3.5">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-primary)]">
-                          Queue: {doneCount} / {totalCount} done
+                          Uploading: {doneCount} of {totalCount} done
                           {failedCount > 0 ? ` · ${failedCount} failed` : ''}
                         </span>
                         <div className="flex items-center gap-2">
@@ -2018,7 +1692,7 @@ export function AdminPage() {
                               className="inline-flex items-center gap-1 border border-[var(--border-medium)] bg-[var(--bg-admin-card)] px-2 py-1 font-archivo text-[10px] uppercase text-[var(--text-primary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
                             >
                               <X className="h-3 w-3" />
-                              Cancel
+                              Stop
                             </button>
                           ) : (
                             <>
@@ -2026,7 +1700,7 @@ export function AdminPage() {
                                 <button
                                   type="button"
                                   onClick={handleRetryFailed}
-                                  className="inline-flex items-center gap-1 border border-[var(--text-primary)] bg-[var(--text-primary)] px-2 py-1 font-archivo text-[10px] uppercase text-[var(--bg-primary)] hover:bg-[var(--accent-primary)] hover:border-[var(--accent-primary)]"
+                                  className="inline-flex items-center gap-1 border border-[var(--text-primary)] bg-[var(--text-primary)] px-2 py-1 font-archivo text-[10px] uppercase text-[var(--bg-primary)] hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)]"
                                 >
                                   <RotateCcw className="h-3 w-3" />
                                   Retry Failed
@@ -2043,7 +1717,7 @@ export function AdminPage() {
                           )}
                         </div>
                       </div>
-                      <div className="h-1.5 w-full overflow-hidden bg-[#CCC9C4]">
+                      <div className="h-1.5 w-full overflow-hidden bg-[var(--border-rule)]">
                         <div
                           className="h-full bg-[var(--accent-primary)] transition-all duration-300"
                           style={{ width: `${pct}%` }}
@@ -2056,16 +1730,16 @@ export function AdminPage() {
                             <span
                               className={`shrink-0 font-archivo text-[10px] uppercase ${
                                 item.status === 'done'
-                                  ? 'text-emerald-700'
+                                  ? 'text-emerald-500'
                                   : item.status === 'error' || item.status === 'cancelled'
                                     ? 'text-[var(--accent-primary)]'
                                     : 'text-[var(--text-secondary)]'
                               }`}
                             >
-                              {item.status === 'done' && item.optimizedBytes
-                                ? `${formatBytes(item.optimizedBytes)}`
+                              {item.status === 'done'
+                                ? 'Saved'
                                 : item.status === 'optimizing'
-                                  ? 'WebP...'
+                                  ? 'Uploading...'
                                   : item.status}
                             </span>
                           </div>
@@ -2077,7 +1751,7 @@ export function AdminPage() {
               </div>
             </div>
 
-            {/* Filtered Album Photos Section */}
+            {/* Filtered Album Photos Grid */}
             <div className="space-y-4">
               <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--border-rule)] pb-3">
                 <div>
@@ -2089,23 +1763,35 @@ export function AdminPage() {
                   <p className="text-xs text-[var(--text-secondary)]">
                     {visiblePhotos.length} photo{visiblePhotos.length === 1 ? '' : 's'}
                     {currentAlbum && selectedAlbumId !== '__all__'
-                      ? ' · Click the star on any photo to set the album cover.'
-                      : ''}
+                      ? ' · Click the star to pick the album cover, or the pencil to edit.'
+                      : ' · Click the pencil on any photo to edit its title, album, or filter section.'}
                   </p>
                 </div>
-                {currentAlbum && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSelectedAlbumId(selectedAlbumId === '__all__' ? currentAlbum.id : '__all__')
-                    }
-                    className="border border-[var(--border-medium)] bg-[var(--bg-admin-card)] px-3 py-1.5 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-primary)] transition-colors hover:border-[var(--text-primary)]"
-                  >
-                    {selectedAlbumId === '__all__'
-                      ? `Show only "${currentAlbum.name}"`
-                      : 'Show all photos'}
-                  </button>
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {currentAlbum && selectedAlbumId !== '__all__' && (
+                    <button
+                      type="button"
+                      onClick={() => openEditAlbumModal(currentAlbum)}
+                      className="inline-flex items-center gap-1.5 border border-[var(--border-medium)] bg-[var(--bg-admin-card)] px-3 py-1.5 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-primary)] transition-colors hover:border-[var(--text-primary)]"
+                    >
+                      <Pencil className="h-3 w-3" />
+                      <span>Edit Album</span>
+                    </button>
+                  )}
+                  {currentAlbum && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedAlbumId(selectedAlbumId === '__all__' ? currentAlbum.id : '__all__')
+                      }
+                      className="border border-[var(--border-medium)] bg-[var(--bg-admin-card)] px-3 py-1.5 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-primary)] transition-colors hover:border-[var(--text-primary)]"
+                    >
+                      {selectedAlbumId === '__all__'
+                        ? `Show only "${currentAlbum.name}"`
+                        : 'Show all photos'}
+                    </button>
+                  )}
+                </div>
               </div>
 
               {visiblePhotos.length === 0 ? (
@@ -2129,7 +1815,7 @@ export function AdminPage() {
                         key={photo.id}
                         className="group relative overflow-hidden border border-[var(--border-rule)] bg-[var(--bg-admin-card)]"
                       >
-                        <div className="aspect-[4/3] w-full overflow-hidden bg-[#0D0D0B]">
+                        <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#0D0D0B]">
                           <img
                             src={photo.thumbSrc || photo.src}
                             alt={photo.alt}
@@ -2137,17 +1823,24 @@ export function AdminPage() {
                             decoding="async"
                             className="h-full w-full object-cover"
                           />
+                          {isCover && (
+                            <span className="absolute left-2 top-2 bg-[var(--accent-primary)] px-2 py-0.5 font-archivo text-[9px] font-medium tracking-[0.08em] uppercase text-white">
+                              Album Cover
+                            </span>
+                          )}
                         </div>
                         <div className="flex items-center justify-between gap-2 p-2.5">
                           <div className="min-w-0">
-                            <div className="truncate text-xs font-medium">{photo.title}</div>
+                            <div className="truncate text-xs font-medium text-[var(--text-primary)]">
+                              {photo.title}
+                            </div>
                             <div className="truncate font-archivo text-[10px] uppercase text-[var(--text-secondary)]">
                               {selectedAlbumId === '__all__' && targetAlb
                                 ? `${targetAlb.name} · ${photo.category}`
                                 : photo.category}
                             </div>
                           </div>
-                          <div className="flex shrink-0 items-center gap-1">
+                          <div className="flex shrink-0 items-center gap-0.5">
                             {targetAlb && (
                               <button
                                 type="button"
@@ -2156,6 +1849,7 @@ export function AdminPage() {
                                   showToast(`Set as cover for "${targetAlb.name}".`);
                                 }}
                                 title={`Set as cover for ${targetAlb.name}`}
+                                aria-label={`Set ${photo.title} as album cover`}
                                 className={`p-1.5 transition-colors ${
                                   isCover
                                     ? 'text-[var(--accent-primary)]'
@@ -2167,11 +1861,19 @@ export function AdminPage() {
                             )}
                             <button
                               type="button"
+                              onClick={() => openEditPhotoModal(photo)}
+                              title="Edit photo details"
+                              aria-label={`Edit photo ${photo.title}`}
+                              className="p-1.5 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
                               onClick={() =>
                                 requestConfirm({
-                                  title: `Delete photo "${photo.title}"?`,
-                                  message:
-                                    'This permanently removes the photo from the gallery.',
+                                  title: `Delete "${photo.title}"?`,
+                                  message: 'This permanently removes the photo from your website.',
                                   confirmLabel: 'Delete Photo',
                                   onConfirm: () => {
                                     cms.deletePhoto(photoDivision, photo.id);
@@ -2181,7 +1883,7 @@ export function AdminPage() {
                               }
                               title="Delete photo"
                               aria-label={`Delete photo ${photo.title}`}
-                              className="p-1.5 text-[var(--text-secondary)] hover:text-[var(--accent-primary)]"
+                              className="p-1.5 text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)]"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -2196,33 +1898,14 @@ export function AdminPage() {
           </div>
         )}
 
-        {/* TAB 3: DESIGN WORKS (ORGANIZED CATEGORY TABS + CLEAN UPLOAD UX) */}
+        {/* ================================================================
+            TAB 2: DESIGN WORKS
+           ================================================================ */}
         {tab === 'design' && (() => {
-          const categoryMeta: Array<{
-            id: DesignMoodboardCategory;
-            label: string;
-            short: string;
-            count: number;
-          }> = [
-            {
-              id: 'manipulations',
-              label: 'Photo Manipulations',
-              short: 'Manipulations',
-              count: cms.designMoodboards.filter((i) => i.category === 'manipulations').length,
-            },
-            {
-              id: 'flyers',
-              label: 'Flyers & Posters',
-              short: 'Flyers & Posters',
-              count: cms.designMoodboards.filter((i) => i.category === 'flyers').length,
-            },
-            {
-              id: 'logos',
-              label: 'Logos & Identities',
-              short: 'Logos',
-              count: cms.designMoodboards.filter((i) => i.category === 'logos').length,
-            },
-          ];
+          const categoryMeta = DESIGN_CATEGORIES.map((c) => ({
+            ...c,
+            count: cms.designMoodboards.filter((i) => i.category === c.id).length,
+          }));
           const activeTargetLabel =
             categoryMeta.find((c) => c.id === designCat)?.label ?? 'Design Works';
           const visibleDesignItems =
@@ -2231,9 +1914,9 @@ export function AdminPage() {
               : cms.designMoodboards.filter((i) => i.category === designFilter);
 
           return (
-            <div className="mt-10 space-y-8">
-              {/* Step 1: Organized Upload Panel */}
-              <div className="border-[1.5px] border-[var(--border-rule)] bg-[var(--bg-admin-card)] p-6 sm:p-8">
+            <div className="mt-8 space-y-8">
+              {/* Upload Panel */}
+              <div className="border-[1.5px] border-[var(--border-rule)] bg-[var(--bg-admin-card)] p-5 sm:p-8">
                 <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--border-rule)] pb-4">
                   <div>
                     <span className="font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-[var(--accent-primary)]">
@@ -2241,57 +1924,70 @@ export function AdminPage() {
                     </span>
                     <h2 className="mt-0.5 text-xl font-medium">Add Design Works</h2>
                   </div>
-                  <span className="font-archivo text-[10px] tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                    Auto-converts to WebP &amp; extracts palette
+                  <span className="text-xs text-[var(--text-secondary)]">
+                    Images are automatically optimized and color-matched.
                   </span>
                 </div>
 
-                <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <div>
-                    <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                      Target Category
-                    </label>
-                    <select
-                      value={designCat}
-                      onChange={(e) => {
-                        const next = e.target.value as DesignMoodboardCategory;
-                        setDesignCat(next);
-                      }}
-                      className="mt-1.5 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2.5 text-sm focus:border-[var(--text-primary)] focus:outline-none"
-                    >
-                      {categoryMeta.map((cat) => (
-                        <option key={cat.id} value={cat.id}>
-                          {cat.label}
-                        </option>
-                      ))}
-                    </select>
+                {/* Step 1: Visual 3-Card Category Picker */}
+                <div className="mt-5">
+                  <label className="block font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)]">
+                    1. Choose Section on Design Page
+                  </label>
+                  <div className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                    {categoryMeta.map((cat) => {
+                      const active = designCat === cat.id;
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => setDesignCat(cat.id)}
+                          className={`border p-3.5 text-left transition-colors ${
+                            active
+                              ? 'border-[var(--accent-primary)] bg-[var(--accent-tint)]'
+                              : 'border-[var(--border-rule)] bg-[var(--bg-admin-subtle)] hover:border-[var(--text-primary)]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-medium text-[var(--text-primary)]">
+                              {cat.label}
+                            </span>
+                            <span className="font-archivo text-[10px] text-[var(--text-secondary)]">
+                              {cat.count}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-xs text-[var(--text-secondary)]">{cat.hint}</p>
+                        </button>
+                      );
+                    })}
                   </div>
-                  <div>
-                    <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                      Tools Used
+                </div>
+
+                {/* Step 2: Clickable Software Chips + Date */}
+                <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-12">
+                  <div className="lg:col-span-8">
+                    <label className="block font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)]">
+                      2. Software Used
                     </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Photoshop · Illustrator"
-                      value={designTools}
-                      onChange={(e) => setDesignTools(e.target.value)}
-                      className="mt-1.5 w-full border border-[var(--border-rule)] px-3 py-2.5 text-sm focus:border-[var(--text-primary)] focus:outline-none"
-                    />
+                    <div className="mt-2">
+                      <ToolChipPicker value={designTools} onChange={setDesignTools} />
+                    </div>
                   </div>
-                  <div>
-                    <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                      Project Date
+                  <div className="lg:col-span-4">
+                    <label className="block font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)]">
+                      3. Project Date
                     </label>
                     <input
                       type="date"
                       aria-label="Design work date"
                       value={designYear}
                       onChange={(e) => setDesignYear(e.target.value)}
-                      className="mt-1.5 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2.5 text-sm focus:border-[var(--text-primary)] focus:outline-none"
+                      className="mt-2 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
                     />
                   </div>
                 </div>
 
+                {/* Dropzone */}
                 <div
                   onDragOver={(e: DragEvent) => {
                     e.preventDefault();
@@ -2306,7 +2002,7 @@ export function AdminPage() {
                     }
                   }}
                   onClick={() => designInputRef.current?.click()}
-                  className={`mt-5 flex cursor-pointer flex-col items-center justify-center border-2 border-dashed px-6 py-10 text-center transition-colors ${
+                  className={`mt-6 flex cursor-pointer flex-col items-center justify-center border-2 border-dashed px-6 py-10 text-center transition-colors ${
                     isDraggingDesign
                       ? 'border-[var(--accent-primary)] bg-[var(--accent-tint)]'
                       : 'border-[var(--border-medium)] bg-[var(--bg-admin-subtle)] hover:border-[var(--text-primary)]'
@@ -2319,11 +2015,11 @@ export function AdminPage() {
                   )}
                   <p className="mt-3 text-sm font-medium text-[var(--text-primary)]">
                     {uploading
-                      ? 'Optimizing & extracting colors...'
-                      : `Drop images to upload to ${activeTargetLabel}`}
+                      ? 'Uploading & preparing your design works...'
+                      : `Drop images here to add to ${activeTargetLabel}`}
                   </p>
                   <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                    or click to browse · supports multiple files at once
+                    Or click to choose multiple images · You can rename any item below after uploading
                   </p>
                   <input
                     ref={designInputRef}
@@ -2340,7 +2036,7 @@ export function AdminPage() {
                 </div>
               </div>
 
-              {/* Step 2: Filterable Gallery Bar */}
+              {/* Filterable Gallery Bar */}
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-rule)] pb-4">
                   <div className="flex flex-wrap items-center gap-2">
@@ -2373,8 +2069,8 @@ export function AdminPage() {
                       </button>
                     ))}
                   </div>
-                  <span className="font-archivo text-[10px] tracking-[0.08em] uppercase text-[var(--text-secondary)]">
-                    Showing {visibleDesignItems.length} work{visibleDesignItems.length === 1 ? '' : 's'}
+                  <span className="text-xs text-[var(--text-secondary)]">
+                    Click the pencil on any work to rename or edit it.
                   </span>
                 </div>
 
@@ -2382,7 +2078,7 @@ export function AdminPage() {
                   <div className="border border-dashed border-[var(--border-medium)] bg-[var(--bg-admin-card)] px-6 py-14 text-center">
                     <ImagePlus className="mx-auto h-6 w-6 text-[var(--text-secondary)]" />
                     <p className="mt-2 text-sm font-medium text-[var(--text-primary)]">
-                      No design works in this category yet
+                      No design works in this section yet
                     </p>
                     <p className="mt-1 text-xs text-[var(--text-secondary)]">
                       Drop images into the upload box above to add your first piece.
@@ -2411,24 +2107,35 @@ export function AdminPage() {
                                 {item.categoryLabel} · {item.year}
                               </div>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                requestConfirm({
-                                  title: `Delete "${item.title}"?`,
-                                  message: `Remove this ${item.categoryLabel.toLowerCase()} item from your Design Works archive?`,
-                                  confirmLabel: 'Delete Item',
-                                  onConfirm: () => {
-                                    cms.deleteMoodboardItem(item.id);
-                                    showToast('Design item removed.');
-                                  },
-                                })
-                              }
-                              aria-label={`Delete ${item.title}`}
-                              className="shrink-0 p-1 text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)]"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
+                            <div className="flex shrink-0 items-center gap-0.5">
+                              <button
+                                type="button"
+                                onClick={() => openEditDesignModal(item)}
+                                title="Edit design work"
+                                aria-label={`Edit ${item.title}`}
+                                className="p-1 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  requestConfirm({
+                                    title: `Delete "${item.title}"?`,
+                                    message: `Remove this piece from your Design Works page?`,
+                                    confirmLabel: 'Delete Item',
+                                    onConfirm: () => {
+                                      cms.deleteMoodboardItem(item.id);
+                                      showToast('Design item removed.');
+                                    },
+                                  })
+                                }
+                                aria-label={`Delete ${item.title}`}
+                                className="p-1 text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)]"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
                           </div>
                           {item.swatches && item.swatches.length > 0 && (
                             <div className="flex items-center gap-1 border-t border-[var(--border-rule)]/60 pt-2">
@@ -2451,9 +2158,1285 @@ export function AdminPage() {
             </div>
           );
         })()}
+
+        {/* ================================================================
+            TAB 3: WEBSITE & PROFILE (ORGANIZED INTO 4 CLEAN SUB-TABS)
+           ================================================================ */}
+        {tab === 'settings' && (
+          <div className="mt-8 space-y-6">
+            {/* Sub-tab bar */}
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  { id: 'profile', label: 'Profile & Bio' },
+                  { id: 'socials', label: `Social Links (${siteDraft.socials.length})` },
+                  { id: 'clients', label: `Clients (${(siteDraft.clients ?? []).length})` },
+                  { id: 'kit', label: `My Kit & Tools (${(siteDraft.gear ?? []).length})` },
+                ] as Array<{ id: SettingsSubTab; label: string }>
+              ).map((sub) => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => setSettingsSubTab(sub.id)}
+                  className={`border px-3.5 py-2 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase transition-colors ${
+                    settingsSubTab === sub.id
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
+                      : 'border-[var(--border-rule)] bg-[var(--bg-admin-card)] text-[var(--text-primary)] hover:border-[var(--text-primary)]'
+                  }`}
+                >
+                  {sub.label}
+                </button>
+              ))}
+            </div>
+
+            {/* SUB-TAB 1: PROFILE & BIO */}
+            {settingsSubTab === 'profile' && (
+              <div className="space-y-6">
+                <form
+                  onSubmit={handleSaveSite}
+                  className="space-y-6 border-[1.5px] border-[var(--border-rule)] bg-[var(--bg-admin-card)] p-5 sm:p-8"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-xl font-medium tracking-[-0.015em]">Profile &amp; Bio</h2>
+                      <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                        Your name, contact details, and story shown across the home page.
+                      </p>
+                    </div>
+                    {hasUnsavedProfile && (
+                      <span className="border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 font-archivo text-[10px] font-medium uppercase text-amber-400">
+                        Unsaved changes
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Profile Photo Upload */}
+                  <div className="flex flex-wrap items-center gap-5 border-b border-[var(--border-rule)] pb-6">
+                    <div className="h-20 w-20 shrink-0 overflow-hidden border border-[var(--border-rule)] bg-[#0D0D0B]">
+                      {siteDraft.authorImage ? (
+                        <img
+                          src={siteDraft.authorImage}
+                          alt={siteDraft.name}
+                          className="h-full w-full object-cover object-top"
+                        />
+                      ) : null}
+                    </div>
+                    <div className="space-y-2">
+                      <div className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                        Your Profile Photo
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 border border-[var(--text-primary)] bg-[var(--text-primary)] px-3.5 py-2 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--bg-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white">
+                          {authorUploading ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Upload className="h-3.5 w-3.5" />
+                          )}
+                          <span>{authorUploading ? 'Uploading...' : 'Change Photo'}</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            disabled={authorUploading}
+                            className="hidden"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              setAuthorUploading(true);
+                              try {
+                                let nextUrl: string;
+                                if (supabase) {
+                                  const result = await optimizeImagePair(file);
+                                  nextUrl = await uploadMediaBlob(
+                                    `site/author-portrait-${Date.now()}.webp`,
+                                    result.display.blob,
+                                    result.display.blob.type || 'image/webp'
+                                  );
+                                } else {
+                                  nextUrl = await compressImageFile(file, 960, 0.84);
+                                }
+                                setSiteDraft((prev) => ({ ...prev, authorImage: nextUrl }));
+                                cms.updateSite({ authorImage: nextUrl });
+                                showToast('Profile photo updated.');
+                              } catch {
+                                showToast('Could not upload profile photo.');
+                              } finally {
+                                setAuthorUploading(false);
+                              }
+                              e.target.value = '';
+                            }}
+                          />
+                        </label>
+                        <span className="text-xs text-[var(--text-secondary)]">
+                          Shown in the top intro badge and About section.
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                    <div>
+                      <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                        Website Logo Text
+                      </label>
+                      <input
+                        type="text"
+                        value={siteDraft.brandWordmark}
+                        onChange={(e) => setSiteDraft({ ...siteDraft, brandWordmark: e.target.value })}
+                        className="mt-1.5 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                        Your Full Name
+                      </label>
+                      <input
+                        type="text"
+                        value={siteDraft.name}
+                        onChange={(e) => setSiteDraft({ ...siteDraft, name: e.target.value })}
+                        className="mt-1.5 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                        Email Address
+                      </label>
+                      <input
+                        type="email"
+                        value={siteDraft.email}
+                        onChange={(e) => setSiteDraft({ ...siteDraft, email: e.target.value })}
+                        className="mt-1.5 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                        WhatsApp / Phone Number
+                      </label>
+                      <input
+                        type="text"
+                        value={siteDraft.phone}
+                        onChange={(e) => setSiteDraft({ ...siteDraft, phone: e.target.value })}
+                        className="mt-1.5 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                        Location
+                      </label>
+                      <input
+                        type="text"
+                        value={siteDraft.location}
+                        onChange={(e) => setSiteDraft({ ...siteDraft, location: e.target.value })}
+                        className="mt-1.5 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                        Short Tagline
+                      </label>
+                      <input
+                        type="text"
+                        value={siteDraft.tagline}
+                        onChange={(e) => setSiteDraft({ ...siteDraft, tagline: e.target.value })}
+                        className="mt-1.5 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                        About Me Story
+                      </label>
+                      <textarea
+                        rows={4}
+                        value={siteDraft.extendedBio}
+                        onChange={(e) => setSiteDraft({ ...siteDraft, extendedBio: e.target.value })}
+                        className="mt-1.5 w-full resize-none border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="inline-flex items-center justify-center gap-2 border border-[var(--text-primary)] bg-[var(--text-primary)] px-5 py-2.5 text-sm font-medium text-[var(--bg-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white"
+                  >
+                    <span>Save Profile &amp; Bio</span>
+                    <Check className="h-4 w-4" />
+                  </button>
+                </form>
+
+                {/* Safely tucked Danger Zone (moved out of top header) */}
+                <div className="border border-[var(--border-rule)] bg-[var(--bg-admin-card)]">
+                  <button
+                    type="button"
+                    onClick={() => setShowDangerZone((v) => !v)}
+                    className="flex w-full items-center justify-between px-5 py-3.5 text-left font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)] hover:text-[var(--accent-primary)]"
+                  >
+                    <span>Advanced: Reset Website Data</span>
+                    <ChevronDown
+                      className={`h-4 w-4 transition-transform duration-200 ${
+                        showDangerZone ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                  {showDangerZone && (
+                    <div className="flex flex-col justify-between gap-4 border-t border-[var(--border-rule)] px-5 py-4 sm:flex-row sm:items-center">
+                      <p className="text-xs text-[var(--text-secondary)]">
+                        Resetting clears all custom edits and restores the original starter demo content. Only use this if you want to start over.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          requestConfirm({
+                            title: 'Reset All Studio Data?',
+                            message:
+                              'This will permanently clear all local edits, uploaded photos, albums, and design works, restoring the original default content.',
+                            confirmLabel: 'Reset Everything',
+                            requireText: 'RESET',
+                            onConfirm: () => {
+                              cms.resetAllData();
+                              showToast('Studio data reset to defaults.');
+                            },
+                          })
+                        }
+                        className="inline-flex shrink-0 items-center gap-1.5 border border-[var(--accent-primary)] px-3.5 py-2 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-primary)] hover:text-white"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        <span>Reset to Defaults</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* SUB-TAB 2: SOCIAL LINKS */}
+            {settingsSubTab === 'socials' && (
+              <div className="grid grid-cols-1 gap-8 border-[1.5px] border-[var(--border-rule)] bg-[var(--bg-admin-card)] p-5 sm:p-8 lg:grid-cols-12">
+                <div className="space-y-4 lg:col-span-7">
+                  <div className="flex items-end justify-between gap-2">
+                    <div>
+                      <h2 className="text-xl font-medium tracking-[-0.015em]">Social Media Links</h2>
+                      <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                        Drag rows up or down to change their order on your Contact section.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="divide-y divide-[var(--border-rule)] border-y border-[var(--border-rule)]">
+                    {siteDraft.socials.map((soc, idx) => {
+                      const isDragged = dragSocialIdx === idx;
+                      const isDropTarget = dragOverSocialIdx === idx && dragSocialIdx !== idx;
+                      const isEditing = editingSocialIndex === idx;
+                      return (
+                        <div
+                          key={`${soc.id}-${soc.handle || idx}`}
+                          draggable
+                          onDragStart={(e) => {
+                            setDragSocialIdx(idx);
+                            e.dataTransfer.effectAllowed = 'move';
+                          }}
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            e.dataTransfer.dropEffect = 'move';
+                            if (dragOverSocialIdx !== idx) setDragOverSocialIdx(idx);
+                          }}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            if (dragSocialIdx !== null) {
+                              handleReorderSocial(dragSocialIdx, idx);
+                            }
+                            setDragSocialIdx(null);
+                            setDragOverSocialIdx(null);
+                          }}
+                          onDragEnd={() => {
+                            setDragSocialIdx(null);
+                            setDragOverSocialIdx(null);
+                          }}
+                          className={`flex cursor-grab items-center justify-between gap-2 py-3 transition-colors active:cursor-grabbing ${
+                            isDragged ? 'opacity-45' : ''
+                          } ${isEditing ? 'bg-[var(--accent-tint)] px-2' : ''} ${
+                            isDropTarget ? 'border-t-2 border-t-[var(--accent-primary)] bg-[var(--accent-tint)]' : ''
+                          }`}
+                        >
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <GripVertical className="h-4 w-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-[var(--border-rule)] bg-[var(--bg-primary)]/60 text-[var(--text-primary)]">
+                              <SocialIcon id={soc.id || soc.label} className="h-3.5 w-3.5" />
+                            </span>
+                            <div className="min-w-0">
+                              <div className="font-archivo text-xs font-medium uppercase tracking-[0.06em]">
+                                {soc.label}
+                              </div>
+                              <div className="truncate text-xs text-[var(--text-secondary)]">{soc.href}</div>
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-0.5">
+                            <button
+                              type="button"
+                              onClick={() => handleStartEditSocial(idx)}
+                              aria-label={`Edit ${soc.label}`}
+                              title={`Edit ${soc.label}`}
+                              className="p-2 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                requestConfirm({
+                                  title: `Remove ${soc.label}?`,
+                                  message: `Remove "${soc.handle}" from your Contact section?`,
+                                  confirmLabel: 'Remove Link',
+                                  onConfirm: () => handleDeleteSocial(idx),
+                                })
+                              }
+                              aria-label={`Remove ${soc.label}`}
+                              title={`Remove ${soc.label}`}
+                              className="p-2 text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)]"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-3.5 lg:col-span-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                      {editingSocialIndex !== null ? 'Edit Social Link' : 'Add New Social Link'}
+                    </span>
+                    {editingSocialIndex !== null && (
+                      <button
+                        type="button"
+                        onClick={handleCancelEditSocial}
+                        className="font-archivo text-[10px] font-medium uppercase text-[var(--text-primary)] underline-offset-2 hover:underline"
+                      >
+                        Cancel
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {SOCIAL_PRESETS.map((preset) => {
+                      const active =
+                        newSocial.id === preset.id ||
+                        newSocial.label.toLowerCase() === preset.label.toLowerCase();
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() =>
+                            setNewSocial((prev) => ({
+                              ...prev,
+                              id: preset.id,
+                              label: preset.label,
+                            }))
+                          }
+                          className={`inline-flex items-center gap-1.5 border px-2.5 py-1.5 font-archivo text-[10px] font-medium uppercase tracking-[0.06em] transition-colors ${
+                            active
+                              ? 'border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-primary)]'
+                              : 'border-[var(--border-rule)] bg-[var(--bg-admin-subtle)] text-[var(--text-primary)] hover:border-[var(--text-primary)]'
+                          }`}
+                        >
+                          <SocialIcon id={preset.id} className="h-3 w-3" />
+                          <span>{preset.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div>
+                    <label className="block font-archivo text-[9px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                      Platform Name
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Instagram · Southframes"
+                      value={newSocial.label}
+                      onChange={(e) => setNewSocial({ ...newSocial, label: e.target.value })}
+                      className="mt-1 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-archivo text-[9px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                      Profile Link (URL)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder={
+                        SOCIAL_PRESETS.find((p) => p.id === newSocial.id)?.placeholder ?? 'https://...'
+                      }
+                      value={newSocial.href}
+                      onChange={(e) => setNewSocial({ ...newSocial, href: e.target.value })}
+                      className="mt-1 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-archivo text-[9px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                      Username / Handle (optional)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. @southframes.by.minindu"
+                      value={newSocial.handle}
+                      onChange={(e) => setNewSocial({ ...newSocial, handle: e.target.value })}
+                      className="mt-1 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleSaveSocial}
+                    disabled={!newSocial.label.trim() || !newSocial.href.trim()}
+                    className="inline-flex w-full items-center justify-center gap-2 border border-[var(--text-primary)] bg-[var(--text-primary)] px-4 py-2.5 text-sm font-medium text-[var(--bg-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white disabled:opacity-45"
+                  >
+                    {editingSocialIndex !== null ? (
+                      <>
+                        <Check className="h-4 w-4" />
+                        <span>Save Changes</span>
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="h-4 w-4" />
+                        <span>Add Social Link</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* SUB-TAB 3: CLIENTS */}
+            {settingsSubTab === 'clients' && (
+              <div className="space-y-6 border-[1.5px] border-[var(--border-rule)] bg-[var(--bg-admin-card)] p-5 sm:p-8">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div>
+                    <h2 className="text-xl font-medium tracking-[-0.015em]">
+                      Trusted Clients &amp; Brands
+                    </h2>
+                    <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                      Shown under your About section on the home page. Upload a logo or leave blank for a clean text name.
+                    </p>
+                  </div>
+                  <span className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                    {(siteDraft.clients ?? []).length} Clients
+                  </span>
+                </div>
+
+                {(siteDraft.clients ?? []).length > 0 && (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {(siteDraft.clients ?? []).map((client, idx) => {
+                      const isEditing = editingClientIndex === idx;
+                      return (
+                        <div
+                          key={`${client.id}-${idx}`}
+                          className={`flex items-center justify-between gap-3 border p-3.5 transition-colors ${
+                            isEditing
+                              ? 'border-[var(--accent-primary)] bg-[var(--accent-tint)]'
+                              : 'border-[var(--border-rule)] bg-[var(--bg-primary)]/40'
+                          }`}
+                        >
+                          <div className="flex min-w-0 items-center gap-3">
+                            {client.logo ? (
+                              <div className="flex h-10 w-14 shrink-0 items-center justify-center border border-[var(--border-rule)]/70 bg-[var(--bg-admin-card)] p-1">
+                                <img
+                                  src={client.logo}
+                                  alt={client.name}
+                                  className="max-h-full max-w-full object-contain"
+                                />
+                              </div>
+                            ) : (
+                              <div className="flex h-10 w-14 shrink-0 items-center justify-center border border-dashed border-[var(--border-rule)] bg-[var(--bg-admin-card)]/60 font-archivo text-[9px] uppercase text-[var(--text-secondary)]">
+                                Text
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <div className="truncate text-sm font-medium text-[var(--text-primary)]">
+                                {client.name}
+                              </div>
+                              {client.sector && (
+                                <div className="truncate font-archivo text-[10px] uppercase text-[var(--text-secondary)]">
+                                  {client.sector}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleStartEditClient(idx)}
+                              aria-label={`Edit ${client.name}`}
+                              className="p-2 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                requestConfirm({
+                                  title: `Remove ${client.name}?`,
+                                  message: `Remove "${client.name}" from your clients list?`,
+                                  confirmLabel: 'Remove Client',
+                                  onConfirm: () => handleDeleteClient(idx),
+                                })
+                              }
+                              aria-label={`Remove ${client.name}`}
+                              className="p-2 text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)]"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="space-y-4 border-t border-[var(--border-rule)] pt-5">
+                  {editingClientIndex !== null && (
+                    <div className="flex items-center justify-between gap-2 bg-[var(--accent-tint)] px-3 py-2 text-xs">
+                      <span className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--accent-primary)]">
+                        Editing: {(siteDraft.clients ?? [])[editingClientIndex]?.name}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleCancelEditClient}
+                        className="font-archivo text-[10px] font-medium uppercase text-[var(--text-primary)] hover:underline"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-12 sm:items-end">
+                    <div className="sm:col-span-4">
+                      <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                        Client / Brand Name
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Cinnamon Grand"
+                        value={newClient.name}
+                        onChange={(e) => setNewClient({ ...newClient, name: e.target.value })}
+                        className="mt-1 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                      />
+                    </div>
+                    <div className="sm:col-span-3">
+                      <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                        Industry (optional)
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Hospitality"
+                        value={newClient.sector}
+                        onChange={(e) => setNewClient({ ...newClient, sector: e.target.value })}
+                        className="mt-1 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                      />
+                    </div>
+                    <div className="sm:col-span-3">
+                      <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                        Brand Logo (optional)
+                      </label>
+                      {newClient.logo ? (
+                        <div className="mt-1 flex h-[38px] items-center justify-between gap-2 border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-2">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <img
+                              src={newClient.logo}
+                              alt="Client logo preview"
+                              className="h-6 w-8 shrink-0 object-contain"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => clientLogoInputRef.current?.click()}
+                              className="truncate font-archivo text-[10px] font-medium uppercase text-[var(--text-primary)] hover:underline"
+                            >
+                              Replace
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNewClient((prev) => ({ ...prev, logo: '' }));
+                              if (clientLogoInputRef.current) clientLogoInputRef.current.value = '';
+                            }}
+                            aria-label="Remove logo"
+                            className="p-1 text-[var(--text-secondary)] hover:text-[var(--accent-primary)]"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ) : (
+                        <label className="mt-1 inline-flex h-[38px] w-full cursor-pointer items-center justify-center gap-2 border border-dashed border-[var(--border-medium)] bg-[var(--bg-admin-subtle)] px-3 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-primary)] transition-colors hover:border-[var(--text-primary)]">
+                          {clientLogoUploading ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent-primary)]" />
+                          ) : (
+                            <Upload className="h-3.5 w-3.5" />
+                          )}
+                          <span className="truncate">
+                            {clientLogoUploading ? 'Uploading...' : 'Upload Logo'}
+                          </span>
+                          <input
+                            ref={clientLogoInputRef}
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file) void handleClientLogoUpload(file);
+                            }}
+                          />
+                        </label>
+                      )}
+                      {newClient.logo && (
+                        <input
+                          ref={clientLogoInputRef}
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) void handleClientLogoUpload(file);
+                          }}
+                        />
+                      )}
+                    </div>
+                    <div className="sm:col-span-2">
+                      <button
+                        type="button"
+                        onClick={handleSaveClient}
+                        disabled={clientLogoUploading || !newClient.name.trim()}
+                        className="inline-flex h-[38px] w-full items-center justify-center gap-2 border border-[var(--text-primary)] bg-[var(--text-primary)] px-4 text-xs font-medium text-[var(--bg-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white disabled:opacity-50"
+                      >
+                        {editingClientIndex !== null ? (
+                          <>
+                            <Check className="h-3.5 w-3.5" />
+                            <span>Save</span>
+                          </>
+                        ) : (
+                          <>
+                            <Plus className="h-3.5 w-3.5" />
+                            <span>Add</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* SUB-TAB 4: MY KIT & TOOLS */}
+            {settingsSubTab === 'kit' && (
+              <div className="space-y-6 border-[1.5px] border-[var(--border-rule)] bg-[var(--bg-admin-card)] p-5 sm:p-8">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div>
+                    <h2 className="text-xl font-medium tracking-[-0.015em]">My Kit &amp; Tools</h2>
+                    <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                      Shown next to the interactive 3D camera on your home page.
+                    </p>
+                  </div>
+                  {(siteDraft.gear ?? []).length < 4 && (
+                    <button
+                      type="button"
+                      onClick={handleRestoreDefaultGear}
+                      className="inline-flex items-center gap-1.5 border border-[var(--border-medium)] px-3 py-1.5 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-primary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      <span>Restore Default 4 Cards</span>
+                    </button>
+                  )}
+                </div>
+
+                {(siteDraft.gear ?? []).length > 0 && (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    {(siteDraft.gear ?? []).map((gear, idx) => (
+                      <div
+                        key={`${gear.id}-${idx}`}
+                        className={`flex flex-col justify-between gap-3 border p-4 transition-colors ${
+                          editingGearIndex === idx
+                            ? 'border-[var(--accent-primary)] bg-[var(--accent-tint)]'
+                            : 'border-[var(--border-rule)] bg-[var(--bg-primary)]/40'
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--accent-primary)]">
+                              {gear.code}
+                            </span>
+                            <div className="flex items-center gap-0.5">
+                              <button
+                                type="button"
+                                onClick={() => handleStartEditGear(idx)}
+                                aria-label={`Edit ${gear.title}`}
+                                className="p-1 text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)]"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  requestConfirm({
+                                    title: `Remove "${gear.title}"?`,
+                                    message: `Remove "${gear.title}" from your Kit & Tools section?`,
+                                    confirmLabel: 'Remove Card',
+                                    onConfirm: () => handleDeleteGear(idx),
+                                  })
+                                }
+                                aria-label={`Remove ${gear.title}`}
+                                className="p-1 text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)]"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                          <div className="mt-1.5 text-sm font-medium text-[var(--text-primary)]">{gear.title}</div>
+                          <div className="mt-0.5 text-xs text-[var(--text-secondary)]">{gear.subtitle}</div>
+                          {gear.items.length > 0 && (
+                            <div className="mt-2 border-t border-[var(--border-rule)]/70 pt-2 text-[11px] text-[var(--text-primary)]/80">
+                              {gear.items.join(' · ')}
+                            </div>
+                          )}
+                        </div>
+                        <div className="font-archivo text-[9px] uppercase tracking-[0.08em] text-[var(--text-secondary)]">
+                          {gear.linkLabel}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 gap-3 border-t border-[var(--border-rule)] pt-5 sm:grid-cols-12 sm:items-end">
+                  <div className="flex items-center justify-between gap-2 sm:col-span-12">
+                    <span className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                      {editingGearIndex !== null ? 'Editing Kit Card' : 'Add Kit Card'}
+                    </span>
+                    {editingGearIndex !== null && (
+                      <button
+                        type="button"
+                        onClick={handleCancelEditGear}
+                        className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--accent-primary)] hover:underline"
+                      >
+                        Cancel Edit
+                      </button>
+                    )}
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                      Card Tag
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. OPTICS"
+                      value={newGear.code}
+                      onChange={(e) => setNewGear({ ...newGear, code: e.target.value })}
+                      className="mt-1 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                    />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                      Card Title
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Camera & Lenses"
+                      value={newGear.title}
+                      onChange={(e) => setNewGear({ ...newGear, title: e.target.value })}
+                      className="mt-1 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                    />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                      Short Description
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Full-frame shoot kit"
+                      value={newGear.subtitle}
+                      onChange={(e) => setNewGear({ ...newGear, subtitle: e.target.value })}
+                      className="mt-1 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                    />
+                  </div>
+                  <div className="sm:col-span-4">
+                    <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                      Items List (separated by commas)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Sony A7 IV, 50mm f/1.4 GM"
+                      value={newGear.itemsText}
+                      onChange={(e) => setNewGear({ ...newGear, itemsText: e.target.value })}
+                      className="mt-1 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                    />
+                  </div>
+                  <div className="sm:col-span-5">
+                    <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                      Button Destination
+                    </label>
+                    <select
+                      value={newGear.linkTo}
+                      onChange={(e) => setNewGear({ ...newGear, linkTo: e.target.value })}
+                      className="mt-1 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                    >
+                      {GEAR_LINK_OPTIONS.map((opt) => (
+                        <option key={opt.to} value={opt.to}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="sm:col-span-5">
+                    <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                      3D Camera Part to Highlight
+                    </label>
+                    <select
+                      value={newGear.cameraPart}
+                      onChange={(e) =>
+                        setNewGear({ ...newGear, cameraPart: e.target.value as GearCameraPartId })
+                      }
+                      className="mt-1 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                    >
+                      {GEAR_PART_OPTIONS.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <button
+                      type="button"
+                      onClick={handleSaveGear}
+                      disabled={!newGear.title.trim()}
+                      className="inline-flex h-[38px] w-full items-center justify-center gap-2 border border-[var(--text-primary)] bg-[var(--text-primary)] px-4 text-xs font-medium text-[var(--bg-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white disabled:opacity-45"
+                    >
+                      {editingGearIndex !== null ? (
+                        <>
+                          <Check className="h-3.5 w-3.5" />
+                          <span>Save</span>
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="h-3.5 w-3.5" />
+                          <span>Add</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* Safeguard Confirmation Modal for Reset & Delete Actions */}
+      {/* ================================================================
+          MODAL 1: EDIT ALBUM (+ ONE-CLICK BULK FILTER SECTION UPDATE)
+         ================================================================ */}
+      {editingAlbum && (() => {
+        const albumPhotoCount = activePhotos.filter((p) => p.albumId === editingAlbum.id).length;
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Edit album ${editingAlbum.name}`}
+            className="fixed inset-0 z-[95] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+            onClick={() => setEditingAlbum(null)}
+          >
+            <div
+              className="max-h-[90vh] w-full max-w-lg overflow-y-auto border-[1.5px] border-[var(--text-primary)] bg-[var(--bg-admin-card)] p-6 text-[var(--text-primary)] shadow-2xl sm:p-7"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-4 border-b border-[var(--border-rule)] pb-4">
+                <div>
+                  <span className="font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-[var(--accent-primary)]">
+                    Edit Album Details
+                  </span>
+                  <h2 className="mt-1 text-xl font-medium">{editingAlbum.name}</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEditingAlbum(null)}
+                  aria-label="Close"
+                  className="p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveEditAlbum} className="mt-5 space-y-4">
+                <div>
+                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                    Album Title
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editAlbumName}
+                    onChange={(e) => setEditAlbumName(e.target.value)}
+                    className="mt-1.5 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-subtle)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                    Short Description
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={editAlbumDesc}
+                    onChange={(e) => setEditAlbumDesc(e.target.value)}
+                    placeholder="What was this shoot about?"
+                    className="mt-1.5 w-full resize-none border border-[var(--border-rule)] bg-[var(--bg-admin-subtle)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                    Year
+                  </label>
+                  <input
+                    type="text"
+                    value={editAlbumYear}
+                    onChange={(e) => setEditAlbumYear(e.target.value)}
+                    placeholder="2026"
+                    className="mt-1.5 w-32 border border-[var(--border-rule)] bg-[var(--bg-admin-subtle)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditingAlbum(null)}
+                    className="border border-[var(--border-medium)] px-4 py-2 font-archivo text-[11px] font-medium uppercase text-[var(--text-primary)] hover:border-[var(--text-primary)]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="inline-flex items-center gap-1.5 border border-[var(--text-primary)] bg-[var(--text-primary)] px-4 py-2 font-archivo text-[11px] font-medium uppercase text-[var(--bg-primary)] hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white"
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                    <span>Save Album</span>
+                  </button>
+                </div>
+              </form>
+
+              {/* One-Click Bulk Gallery Filter Section Update */}
+              {albumPhotoCount > 0 && (
+                <div className="mt-6 space-y-3 border-t border-[var(--border-rule)] pt-5">
+                  <div>
+                    <div className="font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-primary)]">
+                      Bulk Update Filter Section
+                    </div>
+                    <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                      Move all {albumPhotoCount} photo{albumPhotoCount === 1 ? '' : 's'} in this album to one website filter tab at once.
+                    </p>
+                  </div>
+                  <FilterSectionPicker
+                    value={editAlbumBulkSection}
+                    options={divisionSectionOptions}
+                    onChange={setEditAlbumBulkSection}
+                    compact
+                  />
+                  <button
+                    type="button"
+                    onClick={handleApplyBulkSectionToAlbum}
+                    disabled={!editAlbumBulkSection.trim()}
+                    className="inline-flex w-full items-center justify-center gap-2 border border-[var(--accent-primary)] bg-[var(--accent-tint)] px-4 py-2 font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-primary)] transition-colors hover:bg-[var(--accent-primary)] hover:text-white disabled:opacity-45"
+                  >
+                    <span>
+                      Apply &ldquo;{editAlbumBulkSection}&rdquo; to all {albumPhotoCount} photo{albumPhotoCount === 1 ? '' : 's'}
+                    </span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ================================================================
+          MODAL 2: EDIT PHOTO DETAILS
+         ================================================================ */}
+      {editingPhoto && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Edit photo ${editingPhoto.title}`}
+          className="fixed inset-0 z-[95] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          onClick={() => setEditingPhoto(null)}
+        >
+          <div
+            className="max-h-[90vh] w-full max-w-lg overflow-y-auto border-[1.5px] border-[var(--text-primary)] bg-[var(--bg-admin-card)] p-6 text-[var(--text-primary)] shadow-2xl sm:p-7"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4 border-b border-[var(--border-rule)] pb-4">
+              <div className="flex items-center gap-3">
+                <img
+                  src={editingPhoto.thumbSrc || editingPhoto.src}
+                  alt={editingPhoto.title}
+                  className="h-12 w-16 shrink-0 border border-[var(--border-rule)] object-cover"
+                />
+                <div>
+                  <span className="font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-[var(--accent-primary)]">
+                    Edit Photo
+                  </span>
+                  <h2 className="mt-0.5 text-lg font-medium leading-tight">{editingPhoto.title}</h2>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingPhoto(null)}
+                aria-label="Close"
+                className="p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEditPhoto} className="mt-5 space-y-4">
+              <div>
+                <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                  Photo Title
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editPhotoTitle}
+                  onChange={(e) => setEditPhotoTitle(e.target.value)}
+                  className="mt-1.5 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-subtle)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                  Gallery Filter Section
+                </label>
+                <div className="mt-1.5">
+                  <FilterSectionPicker
+                    value={editPhotoCategory}
+                    options={divisionSectionOptions}
+                    onChange={setEditPhotoCategory}
+                    compact
+                  />
+                </div>
+              </div>
+
+              {divisionAlbums.length > 0 && (
+                <div>
+                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                    Album
+                  </label>
+                  <select
+                    value={editPhotoAlbumId}
+                    onChange={(e) => setEditPhotoAlbumId(e.target.value)}
+                    className="mt-1.5 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                  >
+                    <option value="">No album (unassigned)</option>
+                    {divisionAlbums.map((alb) => (
+                      <option key={alb.id} value={alb.id}>
+                        {alb.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {/* Optional Camera/Lens Disclosure */}
+              <div className="border border-[var(--border-rule)] bg-[var(--bg-admin-subtle)]">
+                <button
+                  type="button"
+                  onClick={() => setShowEditPhotoCamera((v) => !v)}
+                  className="flex w-full items-center justify-between px-3 py-2.5 text-left text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                >
+                  <span>Optional: Edit camera &amp; lens info</span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform ${
+                      showEditPhotoCamera ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+                {showEditPhotoCamera && (
+                  <div className="grid grid-cols-1 gap-3 border-t border-[var(--border-rule)] p-3 sm:grid-cols-2">
+                    <div>
+                      <label className="block font-archivo text-[9px] uppercase text-[var(--text-secondary)]">
+                        Camera
+                      </label>
+                      <input
+                        type="text"
+                        value={editPhotoCamera}
+                        onChange={(e) => setEditPhotoCamera(e.target.value)}
+                        className="mt-1 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-archivo text-[9px] uppercase text-[var(--text-secondary)]">
+                        Lens
+                      </label>
+                      <input
+                        type="text"
+                        value={editPhotoLens}
+                        onChange={(e) => setEditPhotoLens(e.target.value)}
+                        className="mt-1 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-card)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingPhoto(null)}
+                  className="border border-[var(--border-medium)] px-4 py-2 font-archivo text-[11px] font-medium uppercase text-[var(--text-primary)] hover:border-[var(--text-primary)]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 border border-[var(--text-primary)] bg-[var(--text-primary)] px-4 py-2 font-archivo text-[11px] font-medium uppercase text-[var(--bg-primary)] hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  <span>Save Photo</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ================================================================
+          MODAL 3: EDIT DESIGN WORK
+         ================================================================ */}
+      {editingDesign && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Edit design work ${editingDesign.title}`}
+          className="fixed inset-0 z-[95] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          onClick={() => setEditingDesign(null)}
+        >
+          <div
+            className="max-h-[90vh] w-full max-w-lg overflow-y-auto border-[1.5px] border-[var(--text-primary)] bg-[var(--bg-admin-card)] p-6 text-[var(--text-primary)] shadow-2xl sm:p-7"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4 border-b border-[var(--border-rule)] pb-4">
+              <div className="flex items-center gap-3">
+                <img
+                  src={editingDesign.thumbSrc || editingDesign.src}
+                  alt={editingDesign.title}
+                  className="h-12 w-16 shrink-0 border border-[var(--border-rule)] object-cover"
+                />
+                <div>
+                  <span className="font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-[var(--accent-primary)]">
+                    Edit Design Work
+                  </span>
+                  <h2 className="mt-0.5 text-lg font-medium leading-tight">{editingDesign.title}</h2>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingDesign(null)}
+                aria-label="Close"
+                className="p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEditDesign} className="mt-5 space-y-4">
+              <div>
+                <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                  Project Title
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editDesignTitle}
+                  onChange={(e) => setEditDesignTitle(e.target.value)}
+                  className="mt-1.5 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-subtle)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                  Design Section
+                </label>
+                <div className="mt-1.5 grid grid-cols-3 gap-2">
+                  {DESIGN_CATEGORIES.map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setEditDesignCat(cat.id)}
+                      className={`border px-2.5 py-2 font-archivo text-[10px] font-medium uppercase transition-colors ${
+                        editDesignCat === cat.id
+                          ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
+                          : 'border-[var(--border-rule)] bg-[var(--bg-admin-subtle)] text-[var(--text-primary)] hover:border-[var(--text-primary)]'
+                      }`}
+                    >
+                      {cat.short}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                  Software Used
+                </label>
+                <div className="mt-1.5">
+                  <ToolChipPicker value={editDesignTools} onChange={setEditDesignTools} />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                    Year
+                  </label>
+                  <input
+                    type="text"
+                    value={editDesignYear}
+                    onChange={(e) => setEditDesignYear(e.target.value)}
+                    className="mt-1.5 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-subtle)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)]">
+                    Short Note (optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={editDesignNotes}
+                    onChange={(e) => setEditDesignNotes(e.target.value)}
+                    placeholder="Brief description shown in preview"
+                    className="mt-1.5 w-full border border-[var(--border-rule)] bg-[var(--bg-admin-subtle)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingDesign(null)}
+                  className="border border-[var(--border-medium)] px-4 py-2 font-archivo text-[11px] font-medium uppercase text-[var(--text-primary)] hover:border-[var(--text-primary)]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 border border-[var(--text-primary)] bg-[var(--text-primary)] px-4 py-2 font-archivo text-[11px] font-medium uppercase text-[var(--bg-primary)] hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  <span>Save Design Work</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ================================================================
+          SAFEGUARD CONFIRMATION MODAL
+         ================================================================ */}
       {pendingConfirm && (() => {
         const requiresText = Boolean(pendingConfirm.requireText);
         const canConfirm =
@@ -2511,7 +3494,7 @@ export function AdminPage() {
                     value={confirmInput}
                     onChange={(e) => setConfirmInput(e.target.value)}
                     placeholder={pendingConfirm.requireText}
-                    className="mt-1.5 w-full border border-[var(--border-medium)] px-3 py-2 font-archivo text-sm uppercase tracking-[0.08em] focus:border-[var(--accent-primary)] focus:outline-none"
+                    className="mt-1.5 w-full border border-[var(--border-medium)] bg-[var(--bg-admin-subtle)] px-3 py-2 font-archivo text-sm uppercase tracking-[0.08em] text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
                   />
                 </div>
               )}

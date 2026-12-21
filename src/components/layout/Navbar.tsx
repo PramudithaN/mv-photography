@@ -27,6 +27,7 @@ export function Navbar() {
   }, [location.pathname, location.hash]);
 
   useEffect(() => {
+    document.body.dataset.menuOpen = mobileOpen ? 'true' : 'false';
     if (!mobileOpen) return;
     const prevBodyOverflow = document.body.style.overflow;
     const prevHtmlOverflow = document.documentElement.style.overflow;
@@ -39,6 +40,7 @@ export function Navbar() {
     window.addEventListener('keydown', onKeyDown);
 
     return () => {
+      document.body.dataset.menuOpen = 'false';
       document.body.style.overflow = prevBodyOverflow;
       document.documentElement.style.overflow = prevHtmlOverflow;
       window.removeEventListener('keydown', onKeyDown);
@@ -80,20 +82,29 @@ export function Navbar() {
           <nav aria-label="Primary" className="hidden items-center gap-7 md:flex lg:gap-8">
             <button
               type="button"
-              onClick={() => scrollToSection('camera-blueprint')}
-              className="font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)]"
-              data-cursor="OPTICS"
-            >
-              Optics
-            </button>
-
-            <button
-              type="button"
               onClick={() => scrollToSection('projects')}
               className="font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)]"
               data-cursor="WORK"
             >
               Work
+            </button>
+
+            <button
+              type="button"
+              onClick={() => scrollToSection('craft')}
+              className="font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)]"
+              data-cursor="CRAFT"
+            >
+              Craft
+            </button>
+
+            <button
+              type="button"
+              onClick={() => scrollToSection('about-intro')}
+              className="font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)]"
+              data-cursor="ABOUT"
+            >
+              About
             </button>
 
             <Link
@@ -112,7 +123,7 @@ export function Navbar() {
             >
               <button
                 type="button"
-                onClick={() => scrollToSection('skillset')}
+                onClick={() => setPhotoDropdown((v) => !v)}
                 className="flex items-center gap-1 py-2 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)]"
                 data-cursor="PHOTO"
               >
@@ -250,18 +261,26 @@ export function Navbar() {
 
             <button
               type="button"
-              onClick={() => scrollToSection('camera-blueprint')}
+              onClick={() => scrollToSection('projects')}
               className="border-t border-[var(--border-rule)] py-4 text-left text-[clamp(2rem,8vw,2.75rem)] font-medium leading-[1.08] tracking-[-0.02em] text-[var(--text-primary)] transition-colors hover:text-[var(--accent-primary)]"
             >
-              Optics
+              Selected Work
             </button>
 
             <button
               type="button"
-              onClick={() => scrollToSection('projects')}
+              onClick={() => scrollToSection('craft')}
               className="border-t border-[var(--border-rule)] py-4 text-left text-[clamp(2rem,8vw,2.75rem)] font-medium leading-[1.08] tracking-[-0.02em] text-[var(--text-primary)] transition-colors hover:text-[var(--accent-primary)]"
             >
-              Work
+              Craft &amp; Kit
+            </button>
+
+            <button
+              type="button"
+              onClick={() => scrollToSection('about-intro')}
+              className="border-t border-[var(--border-rule)] py-4 text-left text-[clamp(2rem,8vw,2.75rem)] font-medium leading-[1.08] tracking-[-0.02em] text-[var(--text-primary)] transition-colors hover:text-[var(--accent-primary)]"
+            >
+              About
             </button>
 
             <Link

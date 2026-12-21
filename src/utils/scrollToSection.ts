@@ -2,20 +2,21 @@ export function scrollToHomeSection(
   sectionId: string,
   behavior: ScrollBehavior = 'smooth'
 ): boolean {
-  if (sectionId === 'camera-blueprint' || sectionId === 'design' || sectionId === 'photography') {
-    const stage = document.getElementById('camera-blueprint');
-    if (stage) {
-      const scrollable = stage.offsetHeight - window.innerHeight;
-      if (scrollable > 0) {
-        const pct =
-          sectionId === 'photography' ? 0.295 : sectionId === 'design' ? 0.48 : 0.925;
-        window.scrollTo({ top: stage.offsetTop + scrollable * pct, behavior });
-        return true;
-      }
-    }
+  if (sectionId === 'hero' || sectionId === 'camera-blueprint') {
+    window.scrollTo({ top: 0, behavior });
+    return true;
   }
 
-  const el = document.getElementById(sectionId);
+  // Backward-compatible aliases for legacy section links
+  const aliasMap: Record<string, string> = {
+    design: 'craft',
+    disassembly: 'craft',
+    skillset: 'projects',
+    photography: 'projects',
+  };
+
+  const resolvedId = aliasMap[sectionId] ?? sectionId;
+  const el = document.getElementById(resolvedId);
   if (el) {
     el.scrollIntoView({ behavior });
     return true;

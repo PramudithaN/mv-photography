@@ -113,11 +113,14 @@ export function PhotoGalleryView({
     if (!el) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-    const anim = animate(el.querySelectorAll('.gallery-plate'), {
+    const plates = Array.from(el.querySelectorAll<HTMLElement>('.gallery-plate')).slice(0, 12);
+    if (plates.length === 0) return;
+
+    const anim = animate(plates, {
       opacity: [0, 1],
-      translateY: [28, 0],
-      duration: 720,
-      delay: stagger(95),
+      translateY: [22, 0],
+      duration: 540,
+      delay: stagger(35),
       ease: 'outExpo',
     });
 
@@ -202,8 +205,8 @@ export function PhotoGalleryView({
                     data-cursor="FILTER"
                     className="min-h-[44px] shrink-0 border px-4 py-2 font-mono text-[10px] tracking-[0.18em] uppercase transition-all duration-300"
                     style={{
-                      borderColor: active ? 'var(--accent-bright)' : 'rgba(239,238,235,0.2)',
-                      backgroundColor: active ? 'var(--accent-primary)' : 'rgba(255,255,255,0.04)',
+                      borderColor: active ? 'var(--accent-bright)' : 'var(--border-medium)',
+                      backgroundColor: active ? 'var(--accent-primary)' : 'var(--bg-card)',
                       color: active ? '#ffffff' : 'var(--text-secondary)',
                     }}
                   >

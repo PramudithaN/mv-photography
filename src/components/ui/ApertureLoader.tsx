@@ -2,25 +2,40 @@ import { useEffect, useState } from 'react';
 
 const TICK_COUNT = 60;
 const TICKS = Array.from({ length: TICK_COUNT }, (_, i) => (i * 360) / TICK_COUNT);
+const SESSION_KEY = 'mv_aperture_intro_seen';
 
 export function ApertureLoader() {
   const [exiting, setExiting] = useState(false);
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState(() => {
+    try {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return true;
+      return window.sessionStorage.getItem(SESSION_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
+    if (done) return;
+    try {
+      window.sessionStorage.setItem(SESSION_KEY, '1');
+    } catch {
+      // Ignore storage restrictions
+    }
+
     const exitTimer = window.setTimeout(() => {
       setExiting(true);
-    }, 1500);
+    }, 320);
 
     const doneTimer = window.setTimeout(() => {
       setDone(true);
-    }, 2050);
+    }, 640);
 
     return () => {
       window.clearTimeout(exitTimer);
       window.clearTimeout(doneTimer);
     };
-  }, []);
+  }, [done]);
 
   if (done) return null;
 

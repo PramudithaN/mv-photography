@@ -141,7 +141,7 @@ export function DesignWorksPage() {
       <div className="mx-auto max-w-[1440px] px-6 sm:px-10 lg:px-16">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b-[1.5px] border-[var(--border-rule)] pb-5">
           <Link
-            to="/#design"
+            to="/#projects"
             data-cursor="BACK"
             className="inline-flex min-h-[44px] items-center gap-2 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)]"
           >
@@ -154,18 +154,19 @@ export function DesignWorksPage() {
         </div>
 
         <header className="pt-10 pb-10">
-          <span className="paren-label text-[var(--text-secondary)]">Design Works · Organized Archive</span>
+          <span className="paren-label text-[var(--text-secondary)]">Design Works · Curated Archive</span>
           <div className="mt-4 flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
             <div>
               <h1
                 className="text-[clamp(2.5rem,6.4vw,5.75rem)] font-medium leading-[0.92] tracking-[-0.03em] text-[var(--text-primary)]"
                 style={{ fontFamily: 'var(--font-space)' }}
               >
-                Manipulations,<br />Flyers &amp; Logos.
+                Design Archive<span className="text-[var(--accent-primary)]">.</span>
               </h1>
               <p className="mt-4 max-w-xl text-sm leading-relaxed text-[var(--text-secondary)] sm:text-base">
-                Clean, organized visual boards separated by discipline. Inspect photo manipulations,
-                event posters, and brand identity marks together or filter by craft.
+                {nonEmptyGroups.length > 1
+                  ? 'Organized visual boards separated by discipline. Inspect photo manipulations, event posters, and brand identity marks together or filter by craft.'
+                  : 'Curated visual design works, photo manipulations, and campaign pieces presented for full-screen inspection.'}
               </p>
             </div>
 
@@ -248,8 +249,16 @@ export function DesignWorksPage() {
                 </div>
               </div>
 
-              {/* Seamless Edge-to-Edge Rectilinear Contact Sheet */}
-              <div className="grid w-full grid-cols-1 gap-0 sm:grid-cols-2 lg:grid-cols-3">
+              {/* Adaptive Seamless Edge-to-Edge Rectilinear Contact Sheet (Zero orphan slots) */}
+              <div
+                className={`grid w-full grid-cols-1 gap-0 ${
+                  items.length === 1
+                    ? 'sm:grid-cols-1'
+                    : items.length === 2 || items.length === 4
+                      ? 'sm:grid-cols-2'
+                      : 'sm:grid-cols-2 lg:grid-cols-3'
+                }`}
+              >
                 {items.map((item) => (
                   <article
                     key={item.id}
@@ -279,8 +288,8 @@ export function DesignWorksPage() {
                       />
                     </div>
 
-                    {/* Clean hover info scrim */}
-                    <div className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/75 via-black/15 to-transparent p-4 opacity-100 transition-opacity duration-300 sm:p-5 sm:opacity-0 sm:group-hover:opacity-100">
+                    {/* High-contrast hover/mobile info scrim */}
+                    <div className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/85 via-black/30 to-transparent p-4 opacity-100 transition-opacity duration-300 sm:p-5 sm:opacity-0 sm:group-hover:opacity-100">
                       <div className="flex items-end justify-between gap-3 text-white">
                         <div className="min-w-0">
                           <div className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-white/75">

@@ -3,21 +3,21 @@ import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { usePortfolio } from '../context/PortfolioContext';
 
 export function DesignDetailPage() {
-  const { designProjects } = usePortfolio();
+  const { designProjects, site } = usePortfolio();
   const { slug } = useParams<{ slug: string }>();
 
   if (designProjects.length === 0) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[var(--bg-primary)] px-6 pt-24 pb-24">
-        <div className="w-full max-w-lg border-[1.5px] border-[#CCC9C4] bg-[#FFFFFF] p-8 text-center sm:p-12">
+        <div className="w-full max-w-lg border-[1.5px] border-[var(--border-rule)] bg-[var(--bg-card)] p-8 text-center sm:p-12">
           <span className="paren-label text-[var(--accent-primary)]">No Case Studies</span>
           <h1
-            className="mt-4 text-3xl font-medium tracking-[-0.025em] text-[#0A0A0A] sm:text-4xl"
+            className="mt-4 text-3xl font-medium tracking-[-0.025em] text-[var(--text-primary)] sm:text-4xl"
             style={{ fontFamily: 'var(--font-space)' }}
           >
             Nothing published yet.
           </h1>
-          <p className="mt-3 text-sm leading-relaxed text-[#6B6862]">
+          <p className="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
             Case studies will appear here as soon as they are published from the Admin Console.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
@@ -213,8 +213,8 @@ export function DesignDetailPage() {
                   />
                 </div>
 
-                <div className="mt-6 text-center font-sans text-[11px] text-[#4c4a46]">
-                  minindu.studio
+                <div className="mt-6 text-center font-sans text-[11px] uppercase tracking-[0.08em] text-[#4c4a46]">
+                  {site.brandWordmark}
                 </div>
               </div>
             </figure>

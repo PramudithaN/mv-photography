@@ -61,12 +61,15 @@ interface PortfolioContextValue extends PortfolioStoreData {
   syncError: string;
   updateSite: (patch: Partial<SiteSettings>) => void;
   addAlbum: (album: Omit<PhotoAlbum, 'id'>) => string;
+  updateAlbum: (albumId: string, patch: Partial<Omit<PhotoAlbum, 'id' | 'division'>>) => void;
+  updateAlbumPhotosCategory: (division: PhotographyDivision, albumId: string, category: string) => void;
   deleteAlbum: (albumId: string) => void;
   setAlbumCover: (albumId: string, photoId: string) => void;
   addPhotos: (division: PhotographyDivision, items: PhotoItem[]) => void;
   updatePhoto: (division: PhotographyDivision, id: string, patch: Partial<PhotoItem>) => void;
   deletePhoto: (division: PhotographyDivision, id: string) => void;
   addMoodboardItems: (items: MoodboardItem[]) => void;
+  updateMoodboardItem: (id: string, patch: Partial<Omit<MoodboardItem, 'id'>>) => void;
   deleteMoodboardItem: (id: string) => void;
   upsertDesignProject: (project: DesignProject) => void;
   deleteDesignProject: (slug: string) => void;
@@ -123,8 +126,10 @@ function loadLocalData(): PortfolioStoreData {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_DATA;
     const parsed = JSON.parse(raw) as Partial<PortfolioStoreData>;
+    const mergedSite: SiteSettings = { ...DEFAULT_DATA.site, ...(parsed.site ?? {}) };
+    mergedSite.socials = normalizeSocials(mergedSite.socials ?? []);
     return {
-      site: { ...DEFAULT_DATA.site, ...(parsed.site ?? {}) },
+      site: mergedSite,
       albums: Array.isArray(parsed.albums) ? parsed.albums : DEFAULT_DATA.albums,
       southframePhotos: Array.isArray(parsed.southframePhotos)
         ? parsed.southframePhotos
@@ -167,6 +172,27 @@ function mapSiteToDb(site: SiteSettings) {
   };
 }
 
+function normalizeExternalUrl(raw: string): string {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed) return '#';
+  if (/^(https?:|mailto:|tel:|\/|#)/i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
+function normalizeSocials(items: SocialLinkItem[]): SocialLinkItem[] {
+  const seenIds = new Map<string, number>();
+  return items.map((item, idx) => {
+    const baseId = (item.id || item.label || `social-${idx}`).trim().toLowerCase();
+    const count = seenIds.get(baseId) ?? 0;
+    seenIds.set(baseId, count + 1);
+    return {
+      ...item,
+      id: count === 0 ? baseId : `${baseId}-${count + 1}`,
+      href: normalizeExternalUrl(item.href),
+    };
+  });
+}
+
 function mapSiteFromDb(row: Record<string, unknown>, fallback: SiteSettings): SiteSettings {
   return {
     brandWordmark: (row.brand_wordmark as string) ?? fallback.brandWordmark,
@@ -188,7 +214,9 @@ function mapSiteFromDb(row: Record<string, unknown>, fallback: SiteSettings): Si
       typeof row.author_image === 'string' && row.author_image.trim()
         ? row.author_image
         : fallback.authorImage,
-    socials: Array.isArray(row.socials) ? (row.socials as SocialLinkItem[]) : fallback.socials,
+    socials: normalizeSocials(
+      Array.isArray(row.socials) ? (row.socials as SocialLinkItem[]) : fallback.socials
+    ),
     clients:
       Array.isArray(row.clients) && row.clients.length > 0
         ? (row.clients as ClientItem[])
@@ -473,6 +501,59 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       }
       return id;
     },
+    updateAlbum: (albumId, patch) => {
+      setData((prev) => ({
+        ...prev,
+        albums: prev.albums.map((a) => (a.id === albumId ? { ...a, ...patch } : a)),
+      }));
+      if (supabase && isUuid(albumId)) {
+        const dbPatch: Record<string, unknown> = {};
+        if (patch.name !== undefined) dbPatch.name = patch.name;
+        if (patch.description !== undefined) dbPatch.description = patch.description;
+        if (patch.year !== undefined) dbPatch.year = patch.year;
+        if (patch.coverPhotoId !== undefined) {
+          dbPatch.cover_photo_id = isUuid(patch.coverPhotoId) ? patch.coverPhotoId : null;
+        }
+        if (Object.keys(dbPatch).length > 0) {
+          void supabase
+            .from('photo_albums')
+            .update(dbPatch)
+            .eq('id', albumId)
+            .then(({ error }) => {
+              if (error) reportError('Update album', error.message);
+            });
+        }
+      }
+    },
+    updateAlbumPhotosCategory: (division, albumId, category) => {
+      const cleanCategory = category.trim();
+      if (!cleanCategory) return;
+      setData((prev) =>
+        division === 'southframe'
+          ? {
+              ...prev,
+              southframePhotos: prev.southframePhotos.map((p) =>
+                p.albumId === albumId ? { ...p, category: cleanCategory } : p
+              ),
+            }
+          : {
+              ...prev,
+              mininduPhotos: prev.mininduPhotos.map((p) =>
+                p.albumId === albumId ? { ...p, category: cleanCategory } : p
+              ),
+            }
+      );
+      if (supabase && isUuid(albumId)) {
+        void supabase
+          .from('photos')
+          .update({ category: cleanCategory })
+          .eq('album_id', albumId)
+          .eq('division', division)
+          .then(({ error }) => {
+            if (error) reportError('Update album photos category', error.message);
+          });
+      }
+    },
     deleteAlbum: (albumId) => {
       setData((prev) => ({
         ...prev,
@@ -592,6 +673,32 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
           .then(({ error }) => {
             if (error) reportError('Add design works', error.message);
           });
+      }
+    },
+    updateMoodboardItem: (id, patch) => {
+      setData((prev) => ({
+        ...prev,
+        designMoodboards: prev.designMoodboards.map((m) => (m.id === id ? { ...m, ...patch } : m)),
+      }));
+      if (supabase && isUuid(id)) {
+        const dbPatch: Record<string, unknown> = {};
+        if (patch.title !== undefined) dbPatch.title = patch.title;
+        if (patch.category !== undefined) dbPatch.category = patch.category;
+        if (patch.categoryLabel !== undefined) dbPatch.category_label = patch.categoryLabel;
+        if (patch.tools !== undefined) dbPatch.tools = patch.tools;
+        if (patch.year !== undefined) dbPatch.year = patch.year;
+        if (patch.notes !== undefined) dbPatch.notes = patch.notes;
+        if (patch.alt !== undefined) dbPatch.alt = patch.alt;
+        if (patch.aspect !== undefined) dbPatch.aspect = patch.aspect;
+        if (Object.keys(dbPatch).length > 0) {
+          void supabase
+            .from('design_moodboards')
+            .update(dbPatch)
+            .eq('id', id)
+            .then(({ error }) => {
+              if (error) reportError('Update design work', error.message);
+            });
+        }
       }
     },
     deleteMoodboardItem: (id) => {

@@ -1,7 +1,8 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { usePortfolio } from '../../context/PortfolioContext';
+import type { PhotoItem } from '../../types/portfolio';
 
 interface MarqueeTile {
   id: string;
@@ -13,23 +14,61 @@ interface MarqueeTile {
   aspectClass: string;
 }
 
-interface ShowcaseCard {
+interface DivisionPortal {
   id: string;
+  index: string;
   title: string;
   category: string;
-  year: string;
-  client: string;
+  countLabel: string;
   summary: string;
+  ctaLabel: string;
   to: string;
   image: string;
   imageAlt: string;
 }
 
+function pickBestFineArtLead(photos: PhotoItem[]): PhotoItem | undefined {
+  if (photos.length === 0) return undefined;
+  const preferred = photos.find((p) => {
+    const text = `${p.category} ${p.title} ${p.description}`.toLowerCase();
+    return (
+      text.includes('portrait') ||
+      text.includes('street') ||
+      text.includes('monochrome') ||
+      text.includes('editorial') ||
+      text.includes('coastal') ||
+      text.includes('fine')
+    );
+  });
+  return preferred ?? photos[0];
+}
+
 export function SelectedProjectsSection() {
   const { site, southframePhotos, mininduPhotos, designMoodboards, designProjects } = usePortfolio();
-  const clients = site.clients ?? [];
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const [inView, setInView] = useState(false);
 
-  // Row 1: Live photography interleaved (Southframe + Minindu Personal)
+  useEffect(() => {
+    const el = gridRef.current;
+    if (!el) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setInView(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setInView(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.12 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // Row 1: Live photography interleaved (Southframes + Minindu Personal)
   const photoRow = useMemo<MarqueeTile[]>(() => {
     const tiles: MarqueeTile[] = [];
     const maxLen = Math.max(southframePhotos.length, mininduPhotos.length);
@@ -62,7 +101,7 @@ export function SelectedProjectsSection() {
     return tiles;
   }, [southframePhotos, mininduPhotos]);
 
-  // Row 2: Live design works (manipulations, flyers, logos)
+  // Row 2: Live design works
   const designRow = useMemo<MarqueeTile[]>(
     () =>
       designMoodboards.slice(0, 14).map((item) => ({
@@ -82,24 +121,26 @@ export function SelectedProjectsSection() {
     [designMoodboards]
   );
 
-  // Featured editorial showcase cards (3 core studio archives: Design, Southframes, Fine-Art)
-  const showcaseCards = useMemo<ShowcaseCard[]>(() => {
+  // Three Core Creative Divisions (equal visual hierarchy, zero redundancy)
+  const portals = useMemo<DivisionPortal[]>(() => {
     const dwLead = designMoodboards[0];
     const dpLead = designProjects[0];
     const sfLead = southframePhotos[0];
-    const mvLead = mininduPhotos[0];
+    const mvLead = pickBestFineArtLead(mininduPhotos);
 
-    const cards: ShowcaseCard[] = [];
+    const items: DivisionPortal[] = [];
 
     if (dwLead || dpLead) {
-      cards.push({
+      const count = designMoodboards.length + designProjects.length;
+      items.push({
         id: 'design-archive',
+        index: '01',
         title: 'Design Archive',
-        category: 'Visual Design & Manipulation',
-        year: dwLead?.year || dpLead?.year || '2026',
-        client: 'Selected Works',
+        category: 'Visual Design · Manipulation · Identity',
+        countLabel: `${count} ${count === 1 ? 'Work' : 'Works'}`,
         summary:
-          'Photo manipulations, event posters, brand identities, and visual campaigns crafted for unmistakable presence.',
+          'Photo manipulations, event posters, brand marks, and campaign visuals built for bold contrast.',
+        ctaLabel: 'Enter Design Archive',
         to: '/design',
         image: dwLead?.thumbSrc || dwLead?.src || dpLead?.coverImage || '',
         imageAlt: dwLead?.alt || dpLead?.title || 'Design Archive showcase',
@@ -107,14 +148,19 @@ export function SelectedProjectsSection() {
     }
 
     if (sfLead) {
-      cards.push({
+      const studioLabel =
+        site.studioName && site.studioName.trim().toLowerCase() !== 'southframe'
+          ? site.studioName
+          : 'Southframes';
+      items.push({
         id: 'southframe-studio',
-        title: 'Southframes Studio',
-        category: 'Commercial & Events',
-        year: sfLead.exif.year || '2026',
-        client: 'Hospitality & Brands',
+        index: '02',
+        title: `${studioLabel} Studio`,
+        category: 'Commercial · Events · Architecture',
+        countLabel: `${southframePhotos.length} ${southframePhotos.length === 1 ? 'Frame' : 'Frames'}`,
         summary:
-          'Campaign photography, live event coverage, and architectural imagery built for commercial impact.',
+          'Commercial campaigns, hospitality spaces, and live event coverage directed for modern brands.',
+        ctaLabel: `Enter ${studioLabel}`,
         to: '/photography/southframe',
         image: sfLead.thumbSrc || sfLead.src,
         imageAlt: sfLead.alt,
@@ -122,26 +168,33 @@ export function SelectedProjectsSection() {
     }
 
     if (mvLead) {
-      cards.push({
+      items.push({
         id: 'minindu-personal-archive',
-        title: 'Fine-Art Archive',
-        category: 'Editorial & Monochrome',
-        year: mvLead.exif.year || '2026',
-        client: 'Personal Studies',
+        index: '03',
+        title: site.personalPhotoName || 'Minindu Photography',
+        category: 'Editorial · Portraiture · Personal Studies',
+        countLabel: `${mininduPhotos.length} ${mininduPhotos.length === 1 ? 'Frame' : 'Frames'}`,
         summary:
-          'Portraiture, coastal atmosphere, and quiet monochrome street studies across Sri Lanka.',
+          'Personal portraiture, atmospheric moments, and visual stories captured in natural light across Sri Lanka.',
+        ctaLabel: 'Enter Personal Archive',
         to: '/photography/minindu',
         image: mvLead.thumbSrc || mvLead.src,
         imageAlt: mvLead.alt,
       });
     }
 
-    return cards;
-  }, [designMoodboards, designProjects, southframePhotos, mininduPhotos]);
+    return items;
+  }, [
+    designMoodboards,
+    designProjects,
+    southframePhotos,
+    mininduPhotos,
+    site.studioName,
+    site.personalPhotoName,
+  ]);
 
   const repeatForMarquee = (tiles: MarqueeTile[]): MarqueeTile[] => {
     if (tiles.length === 0) return [];
-    // Ensure track is wide enough on large monitors before duplicating for seamless loop
     const base = tiles.length < 6 ? [...tiles, ...tiles] : tiles;
     return [...base, ...base];
   };
@@ -152,242 +205,170 @@ export function SelectedProjectsSection() {
   return (
     <section
       id="projects"
-      className="relative overflow-hidden border-t-[3px] border-[#D12424] py-24 text-[var(--text-primary)] backdrop-blur-[4px] transition-colors duration-300 lg:py-32"
+      className="relative overflow-hidden border-t-[3px] border-[#D12424] py-20 text-[var(--text-primary)] backdrop-blur-[6px] transition-colors duration-300 lg:py-28"
       style={{ backgroundColor: 'var(--bg-archive)' }}
     >
       {/* Section Header */}
       <div className="mx-auto max-w-[1440px] px-6 sm:px-10 lg:px-16">
-        <div className="flex flex-col justify-between gap-6 border-b-[1.5px] border-[var(--border-rule)] pb-8 lg:flex-row lg:items-end">
+        <div className="flex flex-col justify-between gap-5 border-b-[1.5px] border-[var(--border-rule)] pb-7 lg:flex-row lg:items-end">
           <div>
             <span className="inline-flex items-center gap-2 border border-[var(--border-rule)] bg-[var(--bg-primary)] px-2.5 py-1 font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-[var(--text-primary)]">
               <span className="h-1.5 w-1.5 bg-[#D12424]" />
-              03 · Selected Work · Design &amp; Photo
+              02 · Selected Work · Three Divisions
             </span>
-            <h2 className="mt-3 text-[clamp(2.25rem,6.5vw,5.75rem)] font-medium leading-[0.95] tracking-[-0.03em] text-[var(--text-primary)]">
-              Visual Archive<span className="text-[var(--accent-primary)]">.</span>
+            <h2 className="mt-3 text-[clamp(2.25rem,6vw,5.25rem)] font-medium leading-[0.94] tracking-[-0.03em] text-[var(--text-primary)]">
+              Selected Work<span className="text-[var(--accent-primary)]">.</span>
             </h2>
           </div>
 
           <p className="max-w-md text-sm leading-relaxed text-[var(--text-secondary)] sm:text-[15px]">
-            A live glimpse into commercial campaigns, brand identities, manipulations, and personal
-            studies before stepping inside each archive.
+            Three distinct creative worlds: visual design and manipulation, commercial production at{' '}
+            {site.studioName || 'Southframes'}, and personal photography.
           </p>
         </div>
-      </div>
 
-      {/* Full-Bleed Opposing Sideways Image Marquees */}
-      <div className="mt-10 space-y-5 lg:mt-14">
-        {/* Row 1: Photography (Moves Left) */}
-        {photoLoop.length > 0 && (
-          <div className="group/row marquee-row w-full overflow-hidden">
-            <div className="marquee-track-left flex w-max items-end gap-4 px-2">
-              {photoLoop.map((tile, idx) => (
-                <Link
-                  key={`${tile.id}-${idx}`}
-                  to={tile.to}
-                  data-cursor="OPEN"
-                  className="group relative block h-[220px] w-auto shrink-0 overflow-hidden bg-[#0D0D0B] sm:h-[260px] lg:h-[300px]"
-                >
-                  <div className={`${tile.aspectClass} h-full`}>
-                    <img
-                      src={tile.src}
-                      alt={tile.alt}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-full w-full object-cover object-top transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/row:grayscale group-hover/row:brightness-[0.82] group-hover:!grayscale-0 group-hover:!brightness-100 group-hover:scale-[1.05]"
-                    />
-                  </div>
-                  <div className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/75 via-transparent to-transparent p-3.5 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
-                    <span className="font-archivo text-[9px] font-medium tracking-[0.1em] uppercase text-[#FF6B6B]">
-                      {tile.tag}
-                    </span>
-                    <span className="mt-0.5 truncate text-xs font-medium text-white">
-                      {tile.title}
-                    </span>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </div>
-        )}
+        {/* 3-Pillar Interactive Division Portals */}
+        <div
+          ref={gridRef}
+          className="mt-10 grid grid-cols-1 gap-8 md:grid-cols-3 lg:mt-12 lg:gap-8"
+        >
+          {portals.map((portal, idx) => (
+            <Link
+              key={portal.id}
+              to={portal.to}
+              data-cursor="ENTER"
+              style={{ transitionDelay: `${idx * 90}ms` }}
+              className={`group flex flex-col border border-[var(--border-rule)] bg-[var(--bg-card)] transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[var(--accent-primary)] ${
+                inView ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0'
+              }`}
+            >
+              <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#0D0D0B] md:aspect-[4/5]">
+                <img
+                  src={portal.image}
+                  alt={portal.imageAlt}
+                  loading="lazy"
+                  decoding="async"
+                  className="h-full w-full object-cover object-top transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05]"
+                />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent opacity-80 transition-opacity duration-300 group-hover:opacity-65" />
 
-        {/* Row 2: Design Works (Moves Right) */}
-        {designLoop.length > 0 && (
-          <div className="group/row marquee-row w-full overflow-hidden">
-            <div className="marquee-track-right flex w-max items-start gap-4 px-2">
-              {designLoop.map((tile, idx) => (
-                <Link
-                  key={`${tile.id}-${idx}`}
-                  to={tile.to}
-                  data-cursor="OPEN"
-                  className="group relative block h-[200px] w-auto shrink-0 overflow-hidden bg-[#1A1A18] sm:h-[240px] lg:h-[280px]"
-                >
-                  <div className={`${tile.aspectClass} h-full`}>
-                    <img
-                      src={tile.src}
-                      alt={tile.alt}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-full w-full object-cover transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/row:grayscale group-hover/row:brightness-[0.82] group-hover:!grayscale-0 group-hover:!brightness-100 group-hover:scale-[1.05]"
-                    />
-                  </div>
-                  <div className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/75 via-transparent to-transparent p-3.5 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
-                    <span className="font-archivo text-[9px] font-medium tracking-[0.1em] uppercase text-white/80">
-                      {tile.tag}
-                    </span>
-                    <span className="mt-0.5 truncate text-xs font-medium text-white">
-                      {tile.title}
-                    </span>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Asymmetric Designer Showcase Grid */}
-      <div className="mx-auto mt-16 max-w-[1440px] px-6 sm:px-10 lg:mt-24 lg:px-16">
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border-rule)] pb-4">
-          <span className="paren-label text-[var(--accent-primary)]">Featured Studio Archives</span>
-          <span className="font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)]">
-            {showcaseCards.length} Selected Entries
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 gap-x-8 gap-y-12 md:grid-cols-2 lg:grid-cols-3">
-          {showcaseCards.map((card, idx) => {
-            const isHeroCard = idx === 0;
-            return (
-              <Link
-                key={card.id}
-                to={card.to}
-                data-cursor="VIEW"
-                className={`group flex flex-col ${isHeroCard ? 'md:col-span-2' : ''}`}
-              >
-                <div
-                  className={`relative w-full overflow-hidden bg-[#0D0D0B] ${
-                    isHeroCard ? 'aspect-[16/9]' : 'aspect-[4/3]'
-                  }`}
-                >
-                  <img
-                    src={card.image}
-                    alt={card.imageAlt}
-                    loading="lazy"
-                    decoding="async"
-                    className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
-                  />
-                  <span className="absolute left-3 top-3 bg-[#0A0A0A]/85 px-2.5 py-1 font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-white backdrop-blur-sm">
-                    {String(idx + 1).padStart(2, '0')} · {card.year}
+                {/* Top Overlay Badges */}
+                <div className="absolute left-3.5 right-3.5 top-3.5 flex items-center justify-between gap-2">
+                  <span className="bg-[#0A0A0A]/85 px-2.5 py-1 font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-white backdrop-blur-sm">
+                    {portal.index}
                   </span>
-                </div>
-
-                <div className="mt-4 flex flex-1 flex-col justify-between border-b border-[var(--border-rule)] pb-4">
-                  <div>
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--accent-primary)]">
-                        {card.category}
-                      </span>
-                      <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--text-secondary)] transition-all duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--accent-primary)]" />
-                    </div>
-                    <h3
-                      className={`mt-1.5 font-medium leading-[1.08] tracking-[-0.02em] text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent-primary)] ${
-                        isHeroCard ? 'text-2xl sm:text-4xl' : 'text-xl sm:text-2xl'
-                      }`}
-                    >
-                      {card.title}
-                    </h3>
-                    <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-[var(--text-secondary)]">
-                      {card.summary}
-                    </p>
-                  </div>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-
-        {/* Archive CTA Trio */}
-        <div className="mt-12 flex flex-wrap items-center gap-4 lg:mt-16">
-          <Link
-            to="/design"
-            className="inline-flex items-center gap-3 border border-[var(--text-primary)] bg-[var(--text-primary)] px-5 py-3 text-[15px] font-medium text-[var(--bg-primary)] transition-colors duration-300 hover:border-[#D12424] hover:bg-[#D12424] hover:text-white"
-            data-cursor="ARCHIVE"
-          >
-            <span>Explore Design Archive</span>
-            <ArrowRight className="pamidor-arrow h-4 w-4" />
-          </Link>
-          <Link
-            to="/photography/southframe"
-            className="inline-flex items-center gap-3 border border-[var(--border-medium)] bg-transparent px-5 py-3 text-[15px] font-medium text-[var(--text-primary)] transition-colors duration-300 hover:border-[var(--text-primary)] hover:bg-[var(--text-primary)] hover:text-[var(--bg-primary)]"
-            data-cursor="SOUTHFRAMES"
-          >
-            <span>Southframes Studio</span>
-            <ArrowRight className="pamidor-arrow h-4 w-4" />
-          </Link>
-          <Link
-            to="/photography/minindu"
-            className="inline-flex items-center gap-3 border border-[var(--border-medium)] bg-transparent px-5 py-3 text-[15px] font-medium text-[var(--text-primary)] transition-colors duration-300 hover:border-[var(--text-primary)] hover:bg-[var(--text-primary)] hover:text-[var(--bg-primary)]"
-            data-cursor="FINE ART"
-          >
-            <span>Fine Art Archive</span>
-            <ArrowRight className="pamidor-arrow h-4 w-4" />
-          </Link>
-        </div>
-
-        {/* Clients & Collaborators Strip */}
-        {clients.length > 0 && (
-        <div className="mt-20 border-t-[1.5px] border-[var(--border-rule)] pt-10 lg:mt-24">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <span className="paren-label text-[var(--text-secondary)]">
-              Trusted By · Clients &amp; Collaborators
-            </span>
-            <span className="font-archivo text-[10px] tracking-[0.1em] uppercase text-[var(--text-secondary)]">
-              {clients.length} Selected {clients.length === 1 ? 'Partnership' : 'Partnerships'}
-            </span>
-          </div>
-
-          <div className="mt-8 grid grid-cols-2 gap-x-8 gap-y-8 sm:grid-cols-3 lg:grid-cols-6">
-            {clients.map((client) => (
-              <div
-                key={client.id}
-                className="group flex flex-col justify-center gap-2 border-l border-[var(--border-rule)] pl-4 transition-colors hover:border-[#D12424]"
-              >
-                {client.logo ? (
-                  <div className="inline-flex h-10 w-fit items-center bg-[#EFEEEB] px-2.5 py-1">
-                    <img
-                      src={client.logo}
-                      alt={client.name}
-                      loading="lazy"
-                      className="max-h-7 max-w-[130px] w-auto object-contain object-left grayscale opacity-85 transition-all duration-300 group-hover:grayscale-0 group-hover:opacity-100"
-                    />
-                  </div>
-                ) : (
-                  <span
-                    className="text-base font-medium tracking-[-0.02em] text-[var(--text-primary)] opacity-80 transition-opacity group-hover:opacity-100 sm:text-lg"
-                    style={{ fontFamily: 'var(--font-space)' }}
-                  >
-                    {client.name}
+                  <span className="border border-white/20 bg-[#0A0A0A]/75 px-2.5 py-1 font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-white/90 backdrop-blur-sm">
+                    {portal.countLabel}
                   </span>
-                )}
-                <div className="min-w-0">
-                  {client.logo && (
-                    <div className="truncate text-xs font-medium text-[var(--text-primary)] opacity-85 transition-opacity group-hover:opacity-100">
-                      {client.name}
-                    </div>
-                  )}
-                  {client.sector && (
-                    <div className="truncate font-archivo text-[9px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)]">
-                      {client.sector}
-                    </div>
-                  )}
                 </div>
               </div>
-            ))}
+
+              <div className="flex flex-1 flex-col justify-between p-5 sm:p-6">
+                <div>
+                  <span className="font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--accent-primary)]">
+                    {portal.category}
+                  </span>
+                  <h3 className="mt-2 text-2xl font-medium leading-[1.08] tracking-[-0.02em] text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent-primary)]">
+                    {portal.title}
+                  </h3>
+                  <p className="mt-2.5 text-sm leading-relaxed text-[var(--text-secondary)]">
+                    {portal.summary}
+                  </p>
+                </div>
+
+                <div className="mt-5 flex items-center justify-between border-t border-[var(--border-rule)] pt-4 font-archivo text-[11px] font-medium tracking-[0.1em] uppercase text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent-primary)]">
+                  <span>{portal.ctaLabel}</span>
+                  <ArrowUpRight className="h-4 w-4 shrink-0 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                </div>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </div>
+
+      {/* Live Contact Sheet: Opposing Horizontal Filmstrip Marquee */}
+      {(photoLoop.length > 0 || designLoop.length > 0) && (
+        <div className="mt-16 border-t border-[var(--border-rule)] pt-12 lg:mt-20 lg:pt-14">
+          <div className="mx-auto mb-6 flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-6 sm:px-10 lg:px-16">
+            <span className="paren-label text-[var(--text-secondary)]">
+              Live Contact Sheet · Recent Frames &amp; Visuals
+            </span>
+            <span className="font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)]">
+              Hover to Pause · Click to Open
+            </span>
+          </div>
+
+          <div className="space-y-4">
+            {/* Row 1: Photography (Moves Left) */}
+            {photoLoop.length > 0 && (
+              <div className="group/row marquee-row w-full overflow-hidden">
+                <div className="marquee-track-left flex w-max items-end gap-3.5 px-2">
+                  {photoLoop.map((tile, idx) => (
+                    <Link
+                      key={`${tile.id}-${idx}`}
+                      to={tile.to}
+                      data-cursor="OPEN"
+                      className="group relative block h-[180px] w-auto shrink-0 overflow-hidden bg-[#0D0D0B] sm:h-[220px] lg:h-[250px]"
+                    >
+                      <div className={`${tile.aspectClass} h-full`}>
+                        <img
+                          src={tile.src}
+                          alt={tile.alt}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-cover object-top transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/row:grayscale group-hover/row:brightness-[0.82] group-hover:!grayscale-0 group-hover:!brightness-100 group-hover:scale-[1.05]"
+                        />
+                      </div>
+                      <div className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/80 via-transparent to-transparent p-3 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                        <span className="font-archivo text-[9px] font-medium tracking-[0.1em] uppercase text-[#FF6B6B]">
+                          {tile.tag}
+                        </span>
+                        <span className="mt-0.5 truncate text-xs font-medium text-white">
+                          {tile.title}
+                        </span>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Row 2: Design Works (Moves Right) */}
+            {designLoop.length > 0 && (
+              <div className="group/row marquee-row w-full overflow-hidden">
+                <div className="marquee-track-right flex w-max items-start gap-3.5 px-2">
+                  {designLoop.map((tile, idx) => (
+                    <Link
+                      key={`${tile.id}-${idx}`}
+                      to={tile.to}
+                      data-cursor="OPEN"
+                      className="group relative block h-[165px] w-auto shrink-0 overflow-hidden bg-[#1A1A18] sm:h-[205px] lg:h-[235px]"
+                    >
+                      <div className={`${tile.aspectClass} h-full`}>
+                        <img
+                          src={tile.src}
+                          alt={tile.alt}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-cover transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/row:grayscale group-hover/row:brightness-[0.82] group-hover:!grayscale-0 group-hover:!brightness-100 group-hover:scale-[1.05]"
+                        />
+                      </div>
+                      <div className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/80 via-transparent to-transparent p-3 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                        <span className="font-archivo text-[9px] font-medium tracking-[0.1em] uppercase text-white/80">
+                          {tile.tag}
+                        </span>
+                        <span className="mt-0.5 truncate text-xs font-medium text-white">
+                          {tile.title}
+                        </span>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
-        )}
-      </div>
+      )}
     </section>
   );
 }
