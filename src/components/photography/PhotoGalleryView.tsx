@@ -366,7 +366,7 @@ export function PhotoGalleryView({
                 </p>
               </div>
             ) : (
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(145px,1fr))] sm:gap-6 md:grid-cols-2 lg:grid-cols-3">
               {visibleAlbums.map((album, idx) => {
                 const albumPhotos = categoryFilteredPhotos.filter((p) => p.albumId === album.id);
                 const coverPhoto =
@@ -398,16 +398,16 @@ export function PhotoGalleryView({
                         {String(idx + 1).padStart(2, '0')} · {album.year}
                       </span>
                     </div>
-                    <div className="flex flex-1 flex-col justify-between p-5">
+                    <div className="flex flex-1 flex-col justify-between p-3 sm:p-5">
                       <div>
-                        <h3 className="text-xl font-medium tracking-[-0.02em] text-[var(--text-primary)] transition-colors group-hover:text-[#D12424]">
+                        <h3 className="text-sm font-medium tracking-[-0.02em] text-[var(--text-primary)] transition-colors group-hover:text-[#D12424] sm:text-xl">
                           {album.name}
                         </h3>
-                        <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
+                        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[var(--text-secondary)] sm:mt-1.5 sm:text-sm">
                           {album.description}
                         </p>
                       </div>
-                      <div className="mt-5 flex items-center justify-between border-t border-[var(--border-rule)] pt-3 font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-primary)]">
+                      <div className="mt-3 flex items-center justify-between border-t border-[var(--border-rule)] pt-2.5 font-archivo text-[9px] font-medium tracking-[0.08em] uppercase text-[var(--text-primary)] sm:mt-5 sm:pt-3 sm:text-[10px] sm:tracking-[0.1em]">
                         <span>
                           {albumPhotos.length} Frame{albumPhotos.length === 1 ? '' : 's'}
                         </span>
@@ -423,12 +423,12 @@ export function PhotoGalleryView({
             )}
           </div>
         ) : isLoading && photos.length === 0 ? (
-          <div className="mx-auto max-w-[1440px] px-6 sm:px-10 lg:px-16">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mx-auto max-w-[1440px] px-0 sm:px-10 lg:px-16">
+            <div className="grid gap-[2px] [grid-template-columns:repeat(auto-fill,minmax(115px,1fr))] sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
               {Array.from({ length: 6 }).map((_, i) => (
                 <div
                   key={`skel-${i}`}
-                  className="aspect-[4/3] w-full animate-pulse bg-[#181816]"
+                  className="aspect-[4/5] w-full animate-pulse bg-[#181816] sm:aspect-[4/3]"
                 />
               ))}
             </div>
@@ -450,9 +450,37 @@ export function PhotoGalleryView({
         ) : (
         <div
           key={`${selectedCategory}-${selectedAlbumId ?? 'all'}-${viewMode}`}
-          ref={gridRef}
-          className="w-full columns-1 gap-0 sm:columns-2 lg:columns-3"
+          className="relative overflow-hidden"
         >
+          {/* Blurred ambient layer so the 2px grid gaps glow with surrounding image colors */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 overflow-hidden opacity-90"
+          >
+            <div className="grid w-full scale-[1.02] gap-[2px] p-[2px] blur-[16px] saturate-[1.5] brightness-90 [grid-template-columns:repeat(auto-fill,minmax(115px,1fr))] sm:block sm:columns-2 sm:gap-[2px] lg:columns-3">
+              {filtered.map((photo) => (
+                <div
+                  key={`amb-${photo.id}`}
+                  className="mb-0 block w-full break-inside-avoid overflow-hidden sm:mb-[2px]"
+                >
+                  <div className="relative aspect-[4/5] w-full overflow-hidden sm:aspect-auto sm:min-h-[220px]">
+                    <img
+                      src={photo.thumbSrc || photo.src}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      className="block h-full w-full object-cover object-top sm:h-auto"
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div
+            ref={gridRef}
+            className="relative z-10 grid w-full gap-[2px] p-[2px] [grid-template-columns:repeat(auto-fill,minmax(115px,1fr))] sm:block sm:columns-2 sm:gap-[2px] lg:columns-3"
+          >
           {filtered.map((photo, realIdx) => (
             <article
               key={photo.id}
@@ -466,29 +494,27 @@ export function PhotoGalleryView({
                 }
               }}
               data-cursor="INSPECT"
-              className="gallery-plate group relative mb-0 block w-full break-inside-avoid cursor-pointer overflow-hidden bg-[#0D0D0B] active:scale-[0.99]"
+              className="gallery-plate group relative mb-0 block w-full break-inside-avoid cursor-pointer overflow-hidden bg-transparent active:scale-[0.98] sm:mb-[2px]"
             >
               <SmoothImage
                 src={photo.thumbSrc || photo.src}
                 alt={photo.alt}
-                wrapperClassName="relative min-h-[220px] w-full overflow-hidden"
-                className="block h-auto w-full transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                wrapperClassName="relative aspect-[4/5] w-full overflow-hidden sm:aspect-auto sm:min-h-[220px]"
+                className="block h-full w-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-[1.03] sm:h-auto"
               />
-              <div className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/75 via-transparent to-transparent p-4 opacity-100 transition-opacity duration-300 sm:p-5 sm:opacity-0 sm:group-hover:opacity-100">
+              <div className="pointer-events-none absolute inset-0 hidden flex-col justify-end bg-gradient-to-t from-black/70 via-transparent to-transparent p-4 opacity-0 transition-opacity duration-300 group-hover:opacity-100 sm:flex sm:p-5">
                 <div className="flex items-end justify-between gap-3 text-white">
                   <div className="min-w-0">
                     <div className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-[#FF6B6B]">
                       {photo.frameNumber} · {isSouthframe ? photo.clientOrSeries : photo.category}
                     </div>
-                    <h3 className="mt-1 truncate text-base font-medium leading-tight">
-                      {photo.title}
-                    </h3>
                   </div>
                   <Maximize2 className="h-4 w-4 shrink-0 text-white" />
                 </div>
               </div>
             </article>
           ))}
+          </div>
         </div>
         )}
 

@@ -198,12 +198,12 @@ export function DesignWorksPage() {
 
       {/* Organized Full-Width Moodboard Sections (No crooked Polaroids, zero clutter) */}
       {isLoading && designMoodboards.length === 0 ? (
-        <div className="mx-auto max-w-[1440px] px-6 sm:px-10 lg:px-16">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mx-auto max-w-[1440px] px-0 sm:px-10 lg:px-16">
+          <div className="grid gap-[2px] [grid-template-columns:repeat(auto-fill,minmax(115px,1fr))] sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
             {Array.from({ length: 6 }).map((_, i) => (
               <div
                 key={`dw-skel-${i}`}
-                className="aspect-[4/3] w-full animate-pulse bg-[#181816]"
+                className="aspect-[4/5] w-full animate-pulse bg-[#181816] sm:aspect-[4/3]"
               />
             ))}
           </div>
@@ -262,16 +262,44 @@ export function DesignWorksPage() {
                 </div>
               </div>
 
-              {/* Adaptive Seamless Edge-to-Edge Rectilinear Contact Sheet (Zero orphan slots) */}
-              <div
-                className={`grid w-full grid-cols-1 gap-0 ${
-                  items.length === 1
-                    ? 'sm:grid-cols-1'
-                    : items.length === 2 || items.length === 4
-                      ? 'sm:grid-cols-2'
-                      : 'sm:grid-cols-2 lg:grid-cols-3'
-                }`}
-              >
+              {/* Adaptive Seamless Edge-to-Edge Rectilinear Contact Sheet (Blurred ambient 2px borders) */}
+              <div className="relative overflow-hidden">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 overflow-hidden opacity-90"
+                >
+                  <div
+                    className={`grid w-full scale-[1.03] gap-[2px] p-[2px] blur-[18px] saturate-[1.45] brightness-90 ${
+                      items.length === 1
+                        ? 'grid-cols-1 sm:grid-cols-1'
+                        : items.length === 2 || items.length === 4
+                          ? 'grid-cols-2 sm:grid-cols-2'
+                          : '[grid-template-columns:repeat(auto-fill,minmax(115px,1fr))] sm:grid-cols-2 lg:grid-cols-3'
+                    }`}
+                  >
+                    {items.map((item) => (
+                      <div key={`amb-${item.id}`} className={`${aspectClass} w-full overflow-hidden`}>
+                        <img
+                          src={item.thumbSrc || item.src}
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div
+                  className={`relative z-10 grid w-full gap-[2px] p-[2px] ${
+                    items.length === 1
+                      ? 'grid-cols-1 sm:grid-cols-1'
+                      : items.length === 2 || items.length === 4
+                        ? 'grid-cols-2 sm:grid-cols-2'
+                        : '[grid-template-columns:repeat(auto-fill,minmax(115px,1fr))] sm:grid-cols-2 lg:grid-cols-3'
+                  }`}
+                >
                 {items.map((item) => (
                   <article
                     key={item.id}
@@ -300,7 +328,7 @@ export function DesignWorksPage() {
                     </div>
 
                     {/* High-contrast hover/mobile info scrim */}
-                    <div className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/85 via-black/30 to-transparent p-4 opacity-100 transition-opacity duration-300 sm:p-5 sm:opacity-0 sm:group-hover:opacity-100">
+                    <div className="pointer-events-none absolute inset-0 hidden flex-col justify-end bg-gradient-to-t from-black/85 via-black/30 to-transparent p-4 opacity-0 transition-opacity duration-300 group-hover:opacity-100 sm:flex sm:p-5">
                       <div className="flex items-end justify-between gap-3 text-white">
                         <div className="min-w-0">
                           <div className="font-archivo text-[10px] font-medium tracking-[0.08em] uppercase text-white/75">
@@ -316,6 +344,7 @@ export function DesignWorksPage() {
                     </div>
                   </article>
                 ))}
+                </div>
               </div>
             </section>
           );
