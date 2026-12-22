@@ -5,6 +5,13 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
   base: '/',
   plugins: [react(), tailwindcss()],
+  // @jsquash/avif ships its own WASM; let Vite serve it as-is instead of pre-bundling.
+  optimizeDeps: {
+    exclude: ['@jsquash/avif'],
+  },
+  worker: {
+    format: 'es',
+  },
   build: {
     rollupOptions: {
       output: {

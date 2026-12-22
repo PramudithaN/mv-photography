@@ -31,27 +31,20 @@ export function ExifLightbox({
 }: ExifLightboxProps) {
   const [zoomed, setZoomed] = useState(false);
   const [exifExpanded, setExifExpanded] = useState(false);
-  const [imageLoading, setImageLoading] = useState(true);
+  // URL of the frame that has fully decoded. Loading is derived from this, so the
+  // spinner is shown on the very first render after navigating (no stale frame).
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const touchStartXRef = useRef<number | null>(null);
-  const imgRef = useRef<HTMLImageElement | null>(null);
 
   const isOpen = currentIndex !== null && currentIndex >= 0 && currentIndex < photos.length;
   const current = isOpen ? photos[currentIndex] : null;
+  const imageLoading = Boolean(current && loadedSrc !== current.src);
+  const placeholderSrc = current?.thumbSrc && current.thumbSrc !== current.src ? current.thumbSrc : null;
 
   useEffect(() => {
     setZoomed(false);
     setExifExpanded(false);
-    if (!current) {
-      setImageLoading(false);
-      return;
-    }
-    const imgEl = imgRef.current;
-    if (imgEl && imgEl.complete && imgEl.currentSrc === current.src) {
-      setImageLoading(false);
-    } else {
-      setImageLoading(true);
-    }
-  }, [currentIndex, current?.src]);
+  }, [currentIndex]);
 
   // Preload adjacent frames for smoother switching
   useEffect(() => {
@@ -184,30 +177,47 @@ export function ExifLightbox({
             zoomed ? 'cursor-zoom-out' : 'max-h-full max-w-full cursor-zoom-in'
           }`}
         >
+          {imageLoading && placeholderSrc && (
+            <img
+              key={`ph-${current.id}`}
+              src={placeholderSrc}
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none h-[66vh] w-auto max-h-[66vh] max-w-full border border-[var(--border-subtle)] object-contain blur-[6px] brightness-75 sm:max-w-[82vw]"
+            />
+          )}
           {imageLoading && (
             <div
               role="status"
               aria-label="Loading photograph"
-              className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2.5 bg-[#0D0D0B]/70"
+              className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2.5 bg-[#0D0D0B]/40"
             >
               <Loader2 className="h-7 w-7 animate-spin text-[var(--accent-bright)]" />
-              <span className="font-mono text-[10px] tracking-[0.18em] uppercase text-white/75">
-                Loading frame...
+              <span className="font-mono text-[10px] tracking-[0.18em] uppercase text-white/85">
+                Loading frame {String(currentIndex + 1).padStart(2, '0')}...
               </span>
             </div>
           )}
           <img
-            ref={imgRef}
             key={current.id}
             src={current.src}
             alt={current.alt}
-            onLoad={() => setImageLoading(false)}
-            onError={() => setImageLoading(false)}
+            decoding="async"
+            ref={(el) => {
+              // Cached images may already be complete before onLoad is attached.
+              if (el && el.complete && el.naturalWidth > 0 && loadedSrc !== current.src) {
+                setLoadedSrc(current.src);
+              }
+            }}
+            onLoad={() => setLoadedSrc(current.src)}
+            onError={() => setLoadedSrc(current.src)}
             className={`${
               zoomed
                 ? 'h-auto w-[145vw] max-w-none border border-[var(--border-subtle)] object-contain shadow-2xl sm:w-auto sm:max-h-[92vh]'
                 : 'max-h-[66vh] max-w-full border border-[var(--border-subtle)] object-contain shadow-2xl sm:max-w-[82vw]'
-            } transition-opacity duration-200 ${imageLoading ? 'opacity-0' : 'opacity-100'}`}
+            } transition-opacity duration-200 ${
+              imageLoading ? `opacity-0 ${placeholderSrc ? 'absolute' : ''}` : 'opacity-100'
+            }`}
           />
         </div>
 

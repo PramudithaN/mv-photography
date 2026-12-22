@@ -985,7 +985,7 @@ export function UnifiedCameraHome() {
         if (footerTop >= vh || r.bottom <= 0) {
           return { w: 0, px: 0, py: -1.5, scale: 0.26, footerTop: vh };
         }
-        const enter = smoothstep(clamp01((vh - footerTop) / (vh * 0.56)));
+        const enter = smoothstep(clamp01((vh - footerTop) / (vh * (isMobile ? 0.38 : 0.52))));
         const camZ = 9.6;
         const camX = 0;
         const camY = 0;
@@ -1001,7 +1001,7 @@ export function UnifiedCameraHome() {
         const py =
           (ndcY * halfVisibleH + camY * (0.1 / Math.max(1, camZ - 0.1))) / lookScale;
         const targetScale = isMobile
-          ? Math.min(0.28, Math.max(0.2, (r.height / 72) * 0.24))
+          ? Math.min(0.18, Math.max(0.14, (r.height / 96) * 0.16))
           : Math.min(0.3, Math.max(0.22, (r.height / 112) * 0.25));
         return { w: enter, px, py, scale: targetScale, footerTop };
       })();
@@ -1212,7 +1212,7 @@ export function UnifiedCameraHome() {
         },
         {
           // ACT 05: CONTACT (Dismantled overhead bird's-eye drift transitioning toward footer)
-          w: wContact * 0.85,
+          w: wContact * 0.85 * (1 - footerDock.w),
           p: {
             px: -0.25,
             py: 0.08,
@@ -1231,7 +1231,7 @@ export function UnifiedCameraHome() {
         },
         {
           // ACT 06: FOOTER DOCK (Small assembled camera matching footer scale, grows back up on scroll)
-          w: footerDock.w * 1.65,
+          w: footerDock.w * (isMobile ? 2.4 : 1.65),
           p: {
             px: footerDock.px,
             py: footerDock.py,

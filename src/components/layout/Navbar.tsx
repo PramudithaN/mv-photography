@@ -301,7 +301,7 @@ export function Navbar() {
               to="/photography/minindu"
               className="border-t border-[var(--border-rule)] py-4 text-left text-[clamp(2rem,8vw,2.75rem)] font-medium leading-[1.08] tracking-[-0.02em] text-[var(--text-primary)] transition-colors hover:text-[var(--accent-primary)]"
             >
-              Photography
+              Frames
             </Link>
 
             <button

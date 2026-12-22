@@ -43,8 +43,11 @@ import {
   blobToDataUrl,
   buildStoragePaths,
   compressImageFile,
+  extensionForMime,
   formatBytes,
+  isConvertibleImageUrl,
   optimizeImagePair,
+  tryConvertExistingToSmallerAvif,
 } from '../utils/compressImage';
 import { createUuid, isSupabaseConfigured, supabase, uploadMediaBlob } from '../lib/supabase';
 import { SocialIcon } from '../components/ui/SocialIcon';
@@ -527,6 +530,8 @@ export function AdminPage() {
   const [editingGearIndex, setEditingGearIndex] = useState<number | null>(null);
   const [clientLogoUploading, setClientLogoUploading] = useState(false);
   const [authorUploading, setAuthorUploading] = useState(false);
+  const [avifMigrating, setAvifMigrating] = useState(false);
+  const [avifMigrationStatus, setAvifMigrationStatus] = useState<string>('');
   const clientLogoInputRef = useRef<HTMLInputElement | null>(null);
   const [newGear, setNewGear] = useState({
     code: '',
@@ -780,7 +785,7 @@ export function AdminPage() {
       if (supabase) {
         const result = await optimizeImagePair(file);
         logoUrl = await uploadMediaBlob(
-          `site/client-${Date.now()}.webp`,
+          `site/client-${Date.now()}.${extensionForMime(result.thumb.mimeType)}`,
           result.thumb.blob,
           result.thumb.blob.type || 'image/webp'
         );
@@ -1003,7 +1008,13 @@ export function AdminPage() {
           let thumbUrl: string;
           let displayUrl: string;
           if (supabase) {
-            const { thumbPath, displayPath } = buildStoragePaths(photoDivision, targetAlbumId, photoId, 'webp');
+            const { thumbPath, displayPath } = buildStoragePaths(
+              photoDivision,
+              targetAlbumId,
+              photoId,
+              extensionForMime(result.thumb.mimeType),
+              extensionForMime(result.display.mimeType)
+            );
             [thumbUrl, displayUrl] = await Promise.all([
               uploadMediaBlob(thumbPath, result.thumb.blob, result.thumb.blob.type || 'image/webp'),
               uploadMediaBlob(displayPath, result.display.blob, result.display.blob.type || 'image/webp'),
@@ -1140,7 +1151,13 @@ export function AdminPage() {
         let thumbUrl: string;
         let displayUrl: string;
         if (supabase) {
-          const { thumbPath, displayPath } = buildStoragePaths('design', designCat, itemId, 'webp');
+          const { thumbPath, displayPath } = buildStoragePaths(
+            'design',
+            designCat,
+            itemId,
+            extensionForMime(result.thumb.mimeType),
+            extensionForMime(result.display.mimeType)
+          );
           [thumbUrl, displayUrl] = await Promise.all([
             uploadMediaBlob(thumbPath, result.thumb.blob, result.thumb.blob.type || 'image/webp'),
             uploadMediaBlob(displayPath, result.display.blob, result.display.blob.type || 'image/webp'),
@@ -3146,7 +3163,7 @@ export function AdminPage() {
                                 if (supabase) {
                                   const result = await optimizeImagePair(file);
                                   nextUrl = await uploadMediaBlob(
-                                    `site/author-portrait-${Date.now()}.webp`,
+                                    `site/author-portrait-${Date.now()}.${extensionForMime(result.display.mimeType)}`,
                                     result.display.blob,
                                     result.display.blob.type || 'image/webp'
                                   );
@@ -3991,8 +4008,9 @@ export function AdminPage() {
                                       const { display } = await optimizeImagePair(file);
                                       const url = isSupabaseConfigured
                                         ? await uploadMediaBlob(
-                                            `covers/${card.key}-${Date.now()}.webp`,
-                                            display.blob
+                                            `covers/${card.key}-${Date.now()}.${extensionForMime(display.mimeType)}`,
+                                            display.blob,
+                                            display.mimeType
                                           )
                                         : await blobToDataUrl(display.blob);
                                       const nextCovers = {
@@ -4230,6 +4248,124 @@ export function AdminPage() {
                       );
                     })()}
                   </div>
+                </div>
+
+                {/* Safe Existing Media AVIF Optimizer */}
+                <div className="border-t border-[var(--border-rule)] pt-6">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <h3 className="text-lg font-medium tracking-[-0.015em]">
+                        Optimize Existing Uploads to AVIF
+                      </h3>
+                      <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                        Re-encodes existing WebP/JPEG/PNG uploads in your database and switches any item to AVIF only if the AVIF file is smaller. Nothing is deleted.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={avifMigrating}
+                      onClick={async () => {
+                        const photoJobs = [
+                          ...cms.southframePhotos.map((p) => ({ kind: 'photo' as const, division: 'southframe' as const, item: p })),
+                          ...cms.mininduPhotos.map((p) => ({ kind: 'photo' as const, division: 'minindu' as const, item: p })),
+                        ].filter((j) => isConvertibleImageUrl(j.item.src) || isConvertibleImageUrl(j.item.thumbSrc));
+                        const designJobs = cms.designMoodboards
+                          .map((d) => ({ kind: 'design' as const, item: d }))
+                          .filter((j) => isConvertibleImageUrl(j.item.src) || isConvertibleImageUrl(j.item.thumbSrc));
+                        const allJobs = [...photoJobs, ...designJobs];
+
+                        if (allJobs.length === 0) {
+                          setAvifMigrationStatus('All uploaded database images are already optimized AVIF.');
+                          showToast('All uploaded images are already AVIF.');
+                          return;
+                        }
+
+                        setAvifMigrating(true);
+                        let converted = 0;
+                        let skipped = 0;
+                        let savedTotal = 0;
+
+                        try {
+                          for (let i = 0; i < allJobs.length; i++) {
+                            const job = allJobs[i];
+                            setAvifMigrationStatus(
+                              `Checking ${i + 1} / ${allJobs.length} (${converted} converted, ${formatBytes(savedTotal)} saved)...`
+                            );
+                            try {
+                              const res = await tryConvertExistingToSmallerAvif(job.item.src, job.item.thumbSrc);
+                              if (!res) {
+                                skipped++;
+                                continue;
+                              }
+                              const patch: { src?: string; thumbSrc?: string } = {};
+                              if (job.kind === 'photo') {
+                                const { thumbPath, displayPath } = buildStoragePaths(
+                                  job.division,
+                                  job.item.albumId,
+                                  job.item.id,
+                                  'avif',
+                                  'avif'
+                                );
+                                if (res.display) {
+                                  patch.src = supabase
+                                    ? await uploadMediaBlob(displayPath, res.display.blob, 'image/avif')
+                                    : await blobToDataUrl(res.display.blob);
+                                }
+                                if (res.thumb) {
+                                  patch.thumbSrc = supabase
+                                    ? await uploadMediaBlob(thumbPath, res.thumb.blob, 'image/avif')
+                                    : await blobToDataUrl(res.thumb.blob);
+                                }
+                                if (patch.src || patch.thumbSrc) {
+                                  cms.updatePhoto(job.division, job.item.id, patch);
+                                  converted++;
+                                  savedTotal += res.savedBytes;
+                                }
+                              } else {
+                                const { thumbPath, displayPath } = buildStoragePaths(
+                                  'design',
+                                  job.item.category,
+                                  job.item.id,
+                                  'avif',
+                                  'avif'
+                                );
+                                if (res.display) {
+                                  patch.src = supabase
+                                    ? await uploadMediaBlob(displayPath, res.display.blob, 'image/avif')
+                                    : await blobToDataUrl(res.display.blob);
+                                }
+                                if (res.thumb) {
+                                  patch.thumbSrc = supabase
+                                    ? await uploadMediaBlob(thumbPath, res.thumb.blob, 'image/avif')
+                                    : await blobToDataUrl(res.thumb.blob);
+                                }
+                                if (patch.src || patch.thumbSrc) {
+                                  cms.updateMoodboardItem(job.item.id, patch);
+                                  converted++;
+                                  savedTotal += res.savedBytes;
+                                }
+                              }
+                            } catch {
+                              skipped++;
+                            }
+                          }
+                          const summary = `Done: ${converted} converted to AVIF, ${skipped} kept as-is, ${formatBytes(savedTotal)} saved.`;
+                          setAvifMigrationStatus(summary);
+                          showToast(summary);
+                        } finally {
+                          setAvifMigrating(false);
+                        }
+                      }}
+                      className="inline-flex shrink-0 items-center justify-center gap-2 border border-[var(--text-primary)] bg-[var(--text-primary)] px-4 py-2.5 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[var(--bg-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white disabled:opacity-50"
+                    >
+                      {avifMigrating ? 'Converting...' : 'Convert Existing to AVIF'}
+                    </button>
+                  </div>
+                  {avifMigrationStatus && (
+                    <p className="mt-3 font-mono text-[11px] text-[var(--text-secondary)]">
+                      {avifMigrationStatus}
+                    </p>
+                  )}
                 </div>
               </div>
             )}

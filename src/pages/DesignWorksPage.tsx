@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Loader2, Maximize2, X } from 'lucide-react';
 import {
   MOODBOARD_GROUPS,
   type DesignMoodboardCategory,
@@ -28,6 +28,8 @@ function shuffleItems<T>(items: T[]): T[] {
 export function DesignWorksPage() {
   const { site, designMoodboards, isLoading } = usePortfolio();
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
+  // Fully-decoded inspector image URL; spinner shows until it matches the selected item.
+  const [inspectorLoadedSrc, setInspectorLoadedSrc] = useState<string | null>(null);
   const [boardSubFilters, setBoardSubFilters] = useState<Record<string, string>>({});
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [extractedPalettes, setExtractedPalettes] = useState<Record<string, string[]>>({});
@@ -469,10 +471,33 @@ export function DesignWorksPage() {
               <ChevronLeft className="h-5 w-5" />
             </button>
 
+            {inspectorLoadedSrc !== selectedItem.src && (
+              <div
+                role="status"
+                aria-label="Loading work"
+                className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2.5"
+              >
+                <Loader2 className="h-7 w-7 animate-spin text-[var(--accent-primary)]" />
+                <span className="font-archivo text-[10px] font-medium tracking-[0.18em] uppercase text-white/75">
+                  Loading {String(selectedIndex + 1).padStart(2, '0')}...
+                </span>
+              </div>
+            )}
             <img
+              key={selectedItem.id}
               src={selectedItem.src}
               alt={selectedItem.alt}
-              className="max-h-[68vh] max-w-full object-contain shadow-2xl sm:max-w-[80vw]"
+              decoding="async"
+              ref={(el) => {
+                if (el && el.complete && el.naturalWidth > 0 && inspectorLoadedSrc !== selectedItem.src) {
+                  setInspectorLoadedSrc(selectedItem.src);
+                }
+              }}
+              onLoad={() => setInspectorLoadedSrc(selectedItem.src)}
+              onError={() => setInspectorLoadedSrc(selectedItem.src)}
+              className={`max-h-[68vh] max-w-full object-contain shadow-2xl transition-opacity duration-200 sm:max-w-[80vw] ${
+                inspectorLoadedSrc === selectedItem.src ? 'opacity-100' : 'opacity-0'
+              }`}
             />
 
             <button

@@ -51,20 +51,20 @@ export function Footer() {
                 to="/photography/minindu"
                 className="transition-colors hover:text-[var(--accent-primary)]"
               >
-                Minindu Photography
+                Minindu Vithanage Photography
               </Link>
             </div>
           </div>
 
-          <div className="flex flex-col items-start gap-4 lg:items-end">
-            <div className="flex w-full flex-nowrap items-center justify-between gap-2 lg:w-auto lg:flex-col lg:items-end lg:gap-4">
-              {/* Reserved optical dock where the 3D camera lands at the bottom of the page */}
-              <div
-                id="footer-camera-anchor"
-                aria-hidden="true"
-                className="pointer-events-none order-2 h-12 w-16 shrink-0 sm:h-14 sm:w-20 lg:order-1 lg:h-28 lg:w-48"
-              />
-              <div className="order-1 flex flex-nowrap items-center gap-1.5 sm:gap-2.5 lg:order-2">
+          <div className="flex w-full items-center justify-between gap-4 lg:w-auto lg:flex-col lg:items-end lg:gap-4">
+            {/* Reserved optical dock where the 3D camera lands at the bottom of the page */}
+            <div
+              id="footer-camera-anchor"
+              aria-hidden="true"
+              className="pointer-events-none order-2 h-24 w-28 shrink-0 sm:h-24 sm:w-36 lg:order-1 lg:h-28 lg:w-48"
+            />
+            <div className="order-1 flex flex-col items-start gap-3 lg:order-2 lg:items-end lg:gap-4">
+              <div className="flex flex-nowrap items-center gap-1.5 sm:gap-2.5">
                 {site.socials.map((social, idx) => (
                   <a
                     key={`${social.id}-${social.handle || idx}`}
@@ -79,17 +79,17 @@ export function Footer() {
                   </a>
                 ))}
               </div>
-            </div>
 
-            <button
-              type="button"
-              onClick={scrollToTop}
-              data-cursor="TOP"
-              className="inline-flex items-center gap-2 border border-white/20 px-3.5 py-2 font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-white/90 transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white"
-            >
-              <span>Back to Top</span>
-              <ArrowUp className="h-3.5 w-3.5" />
-            </button>
+              <button
+                type="button"
+                onClick={scrollToTop}
+                data-cursor="TOP"
+                className="inline-flex items-center gap-2 border border-white/20 px-3.5 py-2 font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-white/90 transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white"
+              >
+                <span>Back to Top</span>
+                <ArrowUp className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
         </div>
 
