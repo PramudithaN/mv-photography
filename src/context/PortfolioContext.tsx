@@ -660,6 +660,11 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
                   msg.includes('design_settings')) &&
                 supabase
               ) {
+                const missingFields = [
+                  msg.includes('division_covers') && 'division_covers',
+                  msg.includes('contact_sheet_ids') && 'contact_sheet_ids',
+                  msg.includes('design_settings') && 'design_settings',
+                ].filter(Boolean);
                 const fallbackPayload = { ...payload } as Record<string, unknown>;
                 if (msg.includes('division_covers')) delete fallbackPayload.division_covers;
                 if (msg.includes('contact_sheet_ids')) delete fallbackPayload.contact_sheet_ids;
@@ -668,7 +673,16 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
                   .from('site_settings')
                   .upsert(fallbackPayload)
                   .then(({ error: retryErr }) => {
-                    if (retryErr) reportError('Save site settings', retryErr.message);
+                    if (retryErr) {
+                      reportError('Save site settings', retryErr.message);
+                      return;
+                    }
+                    if (missingFields.length > 0) {
+                      reportError(
+                        'Save site settings',
+                        `The live site_settings table is missing ${missingFields.join(', ')}. Apply supabase/migrations/20261223_add_homepage_settings.sql, then save again. This update was not saved to the database.`
+                      );
+                    }
                   });
                 return;
               }
