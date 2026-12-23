@@ -1,5 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTheme } from '../../context/ThemeContext';
+
+const SNOW_END = new Date(2026, 11, 31).getTime();
 
 interface Snowflake {
   x: number;
@@ -40,8 +42,23 @@ export function SeasonalFrost() {
   const { theme } = useTheme();
   const themeRef = useRef(theme);
   themeRef.current = theme;
+  const [active, setActive] = useState(() => Date.now() < SNOW_END);
 
   useEffect(() => {
+    const now = Date.now();
+    if (now >= SNOW_END) {
+      setActive(false);
+      return;
+    }
+    const timer = window.setTimeout(
+      () => setActive(false),
+      Math.min(SNOW_END - now, 2_147_483_647)
+    );
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!active) return;
     const canvas = snowCanvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -139,7 +156,9 @@ export function SeasonalFrost() {
       window.removeEventListener('resize', resize);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, []);
+  }, [active]);
+
+  if (!active) return null;
 
   return (
     <canvas
