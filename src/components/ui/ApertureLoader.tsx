@@ -78,6 +78,9 @@ export function ApertureLoader() {
     if (site.authorImage) hero.push(site.authorImage);
     else if (mininduPhotos[3]?.src) hero.push(mininduPhotos[3].src);
 
+    // Match UnifiedCameraHome's exact 32-tile hero mosaic pool so EVERY image
+    // visible in the hero grid is already loaded before the loader finishes.
+    const mosaicPool: string[] = [];
     const maxLen = Math.max(
       southframePhotos.length,
       designMoodboards.length,
@@ -91,7 +94,8 @@ export function ApertureLoader() {
       ].filter(Boolean);
 
       for (const src of candidates) {
-        if (hero.length < 10) {
+        if (mosaicPool.length < 32) {
+          mosaicPool.push(src);
           hero.push(src);
         } else {
           deferred.push(src);
@@ -153,11 +157,20 @@ export function ApertureLoader() {
     let revealTimer = 0;
     let doneTimer = 0;
 
-    // Warm just the small hero thumbnails + wait for the 3D camera GLB (on home)
-    // with a short safety cap so the wireframe starts sketching with zero empty gap.
-    const readyTasks: Promise<void>[] = [preloadImages(heroUrlsRef.current, undefined, 2000)];
+    // Preload ALL hero mosaic grid images + wait for the 3D camera GLB (on home)
+    // so every hero image is already rendered and ready the moment the loader finishes.
+    const heroProgressTask = preloadImages(
+      heroUrlsRef.current,
+      (loaded, total) => {
+        if (cancelled || hasRevealedRef.current || total <= 0) return;
+        const pct = 35 + Math.round((loaded / total) * 60);
+        setProgress((prev) => Math.max(prev, Math.min(96, pct)));
+      },
+      6000
+    );
+    const readyTasks: Promise<void>[] = [heroProgressTask];
     if (isHomeRoute) {
-      readyTasks.push(waitForModelReady(2600));
+      readyTasks.push(waitForModelReady(3500));
     }
 
     void Promise.all(readyTasks).then(() => {

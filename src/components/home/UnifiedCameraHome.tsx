@@ -35,6 +35,12 @@ function sineEaseInOut(t: number): number {
   return 0.5 - 0.5 * Math.cos(Math.PI * c);
 }
 
+/** Smooth ease-out curve so motion starts immediately with zero dead zone */
+function easeOutCubic(t: number): number {
+  const c = clamp01(t);
+  return 1 - Math.pow(1 - c, 3);
+}
+
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
@@ -980,9 +986,11 @@ export function UnifiedCameraHome() {
     let introReadyAtMs: number | null = null;
     let loaderRevealed = prefersReduced || hasCompletedCameraIntro || isLoaderRevealed();
     let modelReady = engine.isModelReady;
-    const INTRO_WIRE_DRAW_MS = 720;
-    const INTRO_SOLID_START_MS = 620; // Seamless overlap as wireframe completes
-    const INTRO_SOLID_FADE_MS = 1280; // Graceful, perceptual fade into full textured camera
+    // Single continuous 1.45s flow: wireframe sweeps in immediately while solid
+    // texture starts emerging before the sweep finishes — zero pause or stall.
+    const INTRO_TOTAL_MS = 1450;
+    const INTRO_WIRE_END = 0.54; // Wireframe finishes sweeping at ~780ms
+    const INTRO_SOLID_START = 0.26; // Solid begins emerging smoothly at ~380ms (active overlap!)
 
     const tryStartIntro = () => {
       if (disposed || introReadyAtMs !== null) return;
@@ -1515,30 +1523,35 @@ export function UnifiedCameraHome() {
 
       const isDarkMode = themeRef.current === 'dark';
 
-      // One-time wireframe-first intro -> perceptual sine Easy-Ease crossfade into full textured camera
+      // One-time seamless wireframe -> textured 3D camera flow (zero dead zone / stall)
       const skipIntro = prefersReduced || hasCompletedCameraIntro;
       const nowMs = performance.now();
       const introElapsed = introReadyAtMs === null ? 0 : Math.max(0, nowMs - introReadyAtMs);
-      const totalIntroMs = INTRO_SOLID_START_MS + INTRO_SOLID_FADE_MS;
-      if (introReadyAtMs !== null && introElapsed >= totalIntroMs) {
+      const introU = introReadyAtMs === null ? 0 : clamp01(introElapsed / INTRO_TOTAL_MS);
+      if (introReadyAtMs !== null && introU >= 1) {
         hasCompletedCameraIntro = true;
       }
+
+      // Subtle continuous camera settle (gentle yaw + scale breath) across the entire intro flow
+      if (!skipIntro && introReadyAtMs !== null && introU < 1) {
+        const settle = 1 - easeOutCubic(introU);
+        pivotRoot.rotation.y += settle * -0.09;
+        pivotRoot.scale.setScalar(cur.scale * (1 - settle * 0.035));
+      }
+
       const introWireDraw =
         introReadyAtMs === null
           ? 0
           : skipIntro
             ? 1
-            : sineEaseInOut(introElapsed / INTRO_WIRE_DRAW_MS);
-      const introSolidRaw =
+            : easeOutCubic(introU / INTRO_WIRE_END);
+      const introSolidBlend =
         introReadyAtMs === null
           ? 0
-          : skipIntro || introElapsed >= totalIntroMs
+          : skipIntro || introU >= 1
             ? 1
-            : sineEaseInOut((introElapsed - INTRO_SOLID_START_MS) / INTRO_SOLID_FADE_MS);
-      // Perceptual gamma curve so early opacity emergence (0 -> 0.35) feels ultra-soft, never sudden
-      const introSolidBlend =
-        introSolidRaw >= 0.999 ? 1 : Math.pow(introSolidRaw, 1.35);
-      const wireFadeOut = 1 - introSolidRaw;
+            : sineEaseInOut((introU - INTRO_SOLID_START) / (1 - INTRO_SOLID_START));
+      const wireFadeOut = 1 - introSolidBlend;
       const effectiveWire = Math.max(cur.wireAmount, wireFadeOut * introWireDraw);
       const effectiveSolid = cur.solidAlpha * introSolidBlend;
 
@@ -1546,7 +1559,7 @@ export function UnifiedCameraHome() {
       const drawProgress =
         introReadyAtMs === null
           ? 0
-          : introSolidRaw < 1
+          : introSolidBlend < 1
             ? Math.max(introWireDraw, smoothstep(clamp01(cur.wireAmount * 1.15)))
             : smoothstep(clamp01(cur.wireAmount * 1.15));
       const onDarkCanvas = clamp01(cur.redBlend * 1.6);
