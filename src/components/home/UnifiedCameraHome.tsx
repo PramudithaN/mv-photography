@@ -92,18 +92,19 @@ function getOrCreatePersistentEngine(width: number, height: number): PersistentC
   scene.add(hemiLight);
   const keyLight = new THREE.DirectionalLight(0xffffff, 2.15);
   keyLight.position.set(-4.5, 6.5, 7.5);
-  keyLight.castShadow = true;
-  const shadowSize = IS_WEBKIT ? 512 : 1024;
-  keyLight.shadow.mapSize.width = shadowSize;
-  keyLight.shadow.mapSize.height = shadowSize;
-  keyLight.shadow.camera.near = 1;
-  keyLight.shadow.camera.far = 24;
-  keyLight.shadow.camera.left = -3.5;
-  keyLight.shadow.camera.right = 3.5;
-  keyLight.shadow.camera.top = 3.5;
-  keyLight.shadow.camera.bottom = -3.5;
-  keyLight.shadow.bias = -0.0005;
-  keyLight.shadow.normalBias = 0.025;
+  keyLight.castShadow = !IS_WEBKIT;
+  if (!IS_WEBKIT) {
+    keyLight.shadow.mapSize.width = 1024;
+    keyLight.shadow.mapSize.height = 1024;
+    keyLight.shadow.camera.near = 1;
+    keyLight.shadow.camera.far = 24;
+    keyLight.shadow.camera.left = -3.5;
+    keyLight.shadow.camera.right = 3.5;
+    keyLight.shadow.camera.top = 3.5;
+    keyLight.shadow.camera.bottom = -3.5;
+    keyLight.shadow.bias = -0.0005;
+    keyLight.shadow.normalBias = 0.025;
+  }
   scene.add(keyLight);
 
   const fillLight = new THREE.DirectionalLight(0xf5f3ef, 1.15);
@@ -119,10 +120,11 @@ function getOrCreatePersistentEngine(width: number, height: number): PersistentC
     alpha: true,
     powerPreference: 'high-performance',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_WEBKIT ? 1.5 : 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_WEBKIT ? 1.25 : 2));
   renderer.setSize(width, height);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = IS_WEBKIT ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+  // Skip double-pass shadow map rendering on Safari/WebKit (2x GPU FPS with studio 3-point lights)
+  renderer.shadowMap.enabled = !IS_WEBKIT;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
 
@@ -1394,13 +1396,11 @@ export function UnifiedCameraHome() {
       const mobileStageVisibility = isMobile
         ? lerp(0.55, 1, smoothstep(clamp01(Math.max(wHero, wCraft, footerDock.w) * 1.45)))
         : 1;
-      if (footerDock.w > 0.01 && footerDock.footerTop < vh) {
-        host.style.zIndex = '30';
-        host.style.clipPath = `inset(${Math.max(0, Math.round(footerDock.footerTop))}px 0 0 0)`;
-      } else {
-        host.style.zIndex = '0';
-        host.style.clipPath = 'none';
-      }
+      const nextZ = footerDock.w > 0.01 && footerDock.footerTop < vh ? '30' : '0';
+      const nextClip =
+        nextZ === '30' ? `inset(${Math.max(0, Math.round(footerDock.footerTop))}px 0 0 0)` : 'none';
+      if (host.style.zIndex !== nextZ) host.style.zIndex = nextZ;
+      if (host.style.clipPath !== nextClip) host.style.clipPath = nextClip;
       return {
         pagePct,
         heroMosaicFade,
@@ -1425,6 +1425,9 @@ export function UnifiedCameraHome() {
     let lastCanvasOp = -1;
     let lastCraftOpacity = -1;
     let lastCraftY = -999;
+    let lastPoseScrollY = -1;
+    let lastPoseLayer: CameraLayerId | null = null;
+    let cachedPose: ReturnType<typeof computeTargetPose> | null = null;
 
     const tick = (timeMs: number) => {
       if (document.hidden) {
@@ -1433,7 +1436,24 @@ export function UnifiedCameraHome() {
       }
       const dt = Math.min(0.05, Math.max(0.001, (timeMs - lastTimeMs) * 0.001));
       lastTimeMs = timeMs;
-      const { pose: tgt, pagePct, heroMosaicFade } = computeTargetPose();
+      const curScrollY = window.scrollY;
+      const curLayer = activeLayerRef.current;
+      let poseResult: ReturnType<typeof computeTargetPose>;
+      if (
+        IS_WEBKIT &&
+        cachedPose &&
+        hasSnappedInitialPose &&
+        curScrollY === lastPoseScrollY &&
+        curLayer === lastPoseLayer
+      ) {
+        poseResult = cachedPose;
+      } else {
+        poseResult = computeTargetPose();
+        cachedPose = poseResult;
+        lastPoseScrollY = curScrollY;
+        lastPoseLayer = curLayer;
+      }
+      const { pose: tgt, pagePct, heroMosaicFade } = poseResult;
       const kPos = prefersReduced || !hasSnappedInitialPose ? 1 : 1 - Math.exp(-3.8 * dt);
       const kRot = prefersReduced || !hasSnappedInitialPose ? 1 : 1 - Math.exp(-3.2 * dt);
       const kMorph = prefersReduced || !hasSnappedInitialPose ? 1 : 1 - Math.exp(-3.0 * dt);
@@ -1635,7 +1655,10 @@ export function UnifiedCameraHome() {
       }
     };
 
-    const onResize = () => handleResize(false);
+    const onResize = () => {
+      lastPoseScrollY = -1;
+      handleResize(false);
+    };
     window.addEventListener('resize', onResize);
     document.addEventListener('visibilitychange', onVisibilityChange);
     rafId = requestAnimationFrame(tick);

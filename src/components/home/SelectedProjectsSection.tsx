@@ -157,6 +157,21 @@ function DraggableAutoScrollRow({
     st.dragging = false;
   };
 
+  // On Safari / WebKit, use GPU compositor-thread CSS transform marquee instead of
+  // JS scrollLeft mutation every frame (eliminates main-thread scroll-tree thrashing).
+  if (IS_WEBKIT) {
+    return (
+      <div className="marquee-row group/row w-full overflow-hidden select-none [contain:layout_paint]">
+        <div
+          className={`w-max ${direction === 'left' ? 'marquee-track-left' : 'marquee-track-right'}`}
+          style={{ willChange: 'transform' }}
+        >
+          {children}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       ref={scrollerRef}
@@ -504,6 +519,7 @@ export function SelectedProjectsSection() {
                 <SmoothImage
                   src={portal.image}
                   alt={portal.imageAlt}
+                  loading="eager"
                   className="h-full w-full object-cover object-top transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05]"
                 />
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent opacity-80 transition-opacity duration-300 group-hover:opacity-65" />
@@ -597,6 +613,7 @@ export function SelectedProjectsSection() {
                         <SmoothImage
                           src={tile.src}
                           alt={tile.alt}
+                          loading="eager"
                           draggable={false}
                           className="h-full w-full object-cover object-top transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/row:grayscale group-hover/row:brightness-[0.82] group-hover:!grayscale-0 group-hover:!brightness-100 group-hover:scale-[1.05]"
                         />
@@ -630,6 +647,7 @@ export function SelectedProjectsSection() {
                         <SmoothImage
                           src={tile.src}
                           alt={tile.alt}
+                          loading="eager"
                           draggable={false}
                           className="h-full w-full object-cover transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/row:grayscale group-hover/row:brightness-[0.82] group-hover:!grayscale-0 group-hover:!brightness-100 group-hover:scale-[1.05]"
                         />
