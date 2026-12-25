@@ -3,7 +3,10 @@ import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
 import { usePortfolio } from '../../context/PortfolioContext';
 import { SmoothImage } from '../ui/SmoothImage';
+import { isWebKitEngine } from '../../utils/browser';
 import type { PhotoItem } from '../../types/portfolio';
+
+const IS_WEBKIT = isWebKitEngine();
 
 function DraggableAutoScrollRow({
   direction,
@@ -43,11 +46,11 @@ function DraggableAutoScrollRow({
 
     let rafId = 0;
     let lastTime = performance.now();
-    let isVisible = false;
+    let isVisible = !IS_WEBKIT;
     let running = false;
 
     const step = (now: number) => {
-      if (!isVisible || document.hidden) {
+      if (IS_WEBKIT && (!isVisible || document.hidden)) {
         running = false;
         rafId = 0;
         return;
@@ -71,6 +74,11 @@ function DraggableAutoScrollRow({
 
       rafId = requestAnimationFrame(step);
     };
+
+    if (!IS_WEBKIT) {
+      rafId = requestAnimationFrame(step);
+      return () => cancelAnimationFrame(rafId);
+    }
 
     const syncLoop = () => {
       if (isVisible && !document.hidden) {

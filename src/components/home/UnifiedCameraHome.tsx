@@ -29,18 +29,6 @@ function smoothstep(t: number): number {
   return c * c * (3 - 2 * c);
 }
 
-/** Gentle sinusoidal Easy-Ease (classic smooth in/out without steep mid-jump) */
-function sineEaseInOut(t: number): number {
-  const c = clamp01(t);
-  return 0.5 - 0.5 * Math.cos(Math.PI * c);
-}
-
-/** Smooth ease-out curve so motion starts immediately with zero dead zone */
-function easeOutCubic(t: number): number {
-  const c = clamp01(t);
-  return 1 - Math.pow(1 - c, 3);
-}
-
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
@@ -323,27 +311,6 @@ function getOrCreatePersistentEngine(width: number, height: number): PersistentC
           });
 
           renderer.compile(scene, camera);
-
-          // Pre-upload all GLB textures to the GPU behind the loader so the
-          // wireframe-to-textured crossfade has zero first-frame texture upload hitch.
-          const texKeys = [
-            'map',
-            'normalMap',
-            'roughnessMap',
-            'metalnessMap',
-            'emissiveMap',
-            'aoMap',
-            'envMap',
-          ] as const;
-          trackedMaterials.forEach(({ mat }) => {
-            const rec = mat as unknown as Record<string, unknown>;
-            texKeys.forEach((k) => {
-              const t = rec[k];
-              if (t instanceof THREE.Texture) {
-                renderer.initTexture(t);
-              }
-            });
-          });
 
           let meshCursor = 0;
           const processEdgeBatch = () => {
@@ -837,13 +804,13 @@ export function UnifiedCameraHome() {
     let running = false;
 
     const loop = () => {
-      if (document.hidden) {
+      if (IS_WEBKIT && document.hidden) {
         running = false;
         lensRaf = 0;
         return;
       }
       const keepGoing = updateLensPosition(true);
-      if (keepGoing) {
+      if (!IS_WEBKIT || keepGoing) {
         lensRaf = requestAnimationFrame(loop);
       } else {
         running = false;
@@ -852,7 +819,7 @@ export function UnifiedCameraHome() {
     };
 
     const wake = () => {
-      if (running || document.hidden) return;
+      if (running || (IS_WEBKIT && document.hidden)) return;
       running = true;
       lensRaf = requestAnimationFrame(loop);
     };
@@ -860,13 +827,15 @@ export function UnifiedCameraHome() {
     wakeLensRef.current = wake;
     wake();
 
-    const onScroll = () => wake();
+    const onScroll = () => {
+      if (IS_WEBKIT) wake();
+    };
     const onResize = () => {
       updateLensPosition(false);
-      wake();
+      if (IS_WEBKIT) wake();
     };
     const onVisibility = () => {
-      if (!document.hidden) wake();
+      if (IS_WEBKIT && !document.hidden) wake();
     };
 
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -986,11 +955,9 @@ export function UnifiedCameraHome() {
     let introReadyAtMs: number | null = null;
     let loaderRevealed = prefersReduced || hasCompletedCameraIntro || isLoaderRevealed();
     let modelReady = engine.isModelReady;
-    // Single continuous 1.45s flow: wireframe sweeps in immediately while solid
-    // texture starts emerging before the sweep finishes — zero pause or stall.
-    const INTRO_TOTAL_MS = 1450;
-    const INTRO_WIRE_END = 0.54; // Wireframe finishes sweeping at ~780ms
-    const INTRO_SOLID_START = 0.26; // Solid begins emerging smoothly at ~380ms (active overlap!)
+    const INTRO_WIRE_DRAW_MS = 600;
+    const INTRO_WIRE_HOLD_MS = 320;
+    const INTRO_SOLID_FADE_MS = 1050;
 
     const tryStartIntro = () => {
       if (disposed || introReadyAtMs !== null) return;
@@ -1523,39 +1490,32 @@ export function UnifiedCameraHome() {
 
       const isDarkMode = themeRef.current === 'dark';
 
-      // One-time seamless wireframe -> textured 3D camera flow (zero dead zone / stall)
+      // Exact 15dd909 wireframe-first intro -> smoothstep crossfade into full textured camera
       const skipIntro = prefersReduced || hasCompletedCameraIntro;
       const nowMs = performance.now();
       const introElapsed = introReadyAtMs === null ? 0 : Math.max(0, nowMs - introReadyAtMs);
-      const introU = introReadyAtMs === null ? 0 : clamp01(introElapsed / INTRO_TOTAL_MS);
-      if (introReadyAtMs !== null && introU >= 1) {
+      const totalIntroMs = INTRO_WIRE_DRAW_MS + INTRO_WIRE_HOLD_MS + INTRO_SOLID_FADE_MS;
+      if (introReadyAtMs !== null && introElapsed >= totalIntroMs) {
         hasCompletedCameraIntro = true;
       }
-
-      // Subtle continuous camera settle (gentle yaw + scale breath) across the entire intro flow
-      if (!skipIntro && introReadyAtMs !== null && introU < 1) {
-        const settle = 1 - easeOutCubic(introU);
-        pivotRoot.rotation.y += settle * -0.09;
-        pivotRoot.scale.setScalar(cur.scale * (1 - settle * 0.035));
-      }
-
       const introWireDraw =
         introReadyAtMs === null
           ? 0
           : skipIntro
             ? 1
-            : easeOutCubic(introU / INTRO_WIRE_END);
+            : smoothstep(clamp01(introElapsed / INTRO_WIRE_DRAW_MS));
       const introSolidBlend =
         introReadyAtMs === null
           ? 0
-          : skipIntro || introU >= 1
+          : skipIntro || introElapsed >= totalIntroMs
             ? 1
-            : sineEaseInOut((introU - INTRO_SOLID_START) / (1 - INTRO_SOLID_START));
-      const wireFadeOut = 1 - introSolidBlend;
-      const effectiveWire = Math.max(cur.wireAmount, wireFadeOut * introWireDraw);
+            : smoothstep(
+                clamp01((introElapsed - INTRO_WIRE_DRAW_MS - INTRO_WIRE_HOLD_MS) / INTRO_SOLID_FADE_MS)
+              );
+      const effectiveWire = Math.max(cur.wireAmount, (1 - introSolidBlend) * introWireDraw);
       const effectiveSolid = cur.solidAlpha * introSolidBlend;
 
-      const wireEase = cur.wireAmount > 0.001 ? smoothstep(effectiveWire) : effectiveWire;
+      const wireEase = smoothstep(effectiveWire);
       const drawProgress =
         introReadyAtMs === null
           ? 0
@@ -1569,8 +1529,8 @@ export function UnifiedCameraHome() {
       edgeMat.opacity = lerp(solidEdgeBaseOpacity, 0.92, wireEase);
 
       wireframeMat.color.copy(wireTargetEdge).lerp(whiteEdgeColor, onDarkCanvas);
-      wireframeMat.visible = drawProgress > 0.01 && wireEase > 0.005;
-      wireframeMat.opacity = wireEase * (onDarkCanvas > 0.3 ? 0.24 : 0.36);
+      wireframeMat.visible = drawProgress > 0.01;
+      wireframeMat.opacity = wireEase * (onDarkCanvas > 0.3 ? 0.24 : 0.34);
       if (Math.abs(drawProgress - lastDrawProgress) > 0.001 || wireGeometries.length !== lastWireCount) {
         lastDrawProgress = drawProgress;
         lastWireCount = wireGeometries.length;
@@ -1582,7 +1542,7 @@ export function UnifiedCameraHome() {
 
       const solidVis = clamp01(effectiveSolid);
       const nextSolidState: 'solid' | 'hidden' | number =
-        solidVis >= 0.995 ? 'solid' : solidVis <= 0.005 ? 'hidden' : solidVis;
+        solidVis >= 0.99 ? 'solid' : solidVis <= 0.02 ? 'hidden' : solidVis;
       if (nextSolidState !== lastSolidState || trackedMaterials.length !== lastTrackedCount) {
         lastSolidState = nextSolidState;
         lastTrackedCount = trackedMaterials.length;
@@ -1602,8 +1562,7 @@ export function UnifiedCameraHome() {
             entry.mat.visible = entry.origVisible;
             entry.mat.transparent = true;
             entry.mat.opacity = entry.origOpacity * solidVis;
-            // Preserve original depthWrite throughout the fade to avoid a jarring mid-fade z-order pop
-            entry.mat.depthWrite = entry.origDepthWrite;
+            entry.mat.depthWrite = solidVis > 0.55;
           }
         }
       }
@@ -1625,7 +1584,12 @@ export function UnifiedCameraHome() {
           redLayerRef.current.style.opacity = cur.redBlend.toFixed(3);
         }
         if (designGridRef.current) {
-          designGridRef.current.style.opacity = (cur.redBlend * 0.45).toFixed(3);
+          if (cur.redBlend <= 0.01) {
+            designGridRef.current.style.display = 'none';
+          } else {
+            designGridRef.current.style.display = 'block';
+            designGridRef.current.style.opacity = (cur.redBlend * 0.45).toFixed(3);
+          }
         }
         if (progressNeedleRef.current) {
           progressNeedleRef.current.style.backgroundColor =
@@ -1968,7 +1932,7 @@ export function UnifiedCameraHome() {
         {/* Deep Studio Crimson Layer locked to Act 03 (#craft) */}
         <div
           ref={redLayerRef}
-          className="pointer-events-none absolute inset-0"
+          className="pointer-events-none absolute inset-0 transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
           style={{
             opacity: 0,
             background: 'radial-gradient(circle at 52% 45%, #8d0b14 0%, #68040b 48%, #2e0004 100%)',
@@ -1978,7 +1942,7 @@ export function UnifiedCameraHome() {
           ref={designGridRef}
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-0 h-full w-full"
-          style={{ opacity: 0 }}
+          style={{ display: 'none', opacity: 0 }}
         >
           <DesignGridOverlay />
         </div>

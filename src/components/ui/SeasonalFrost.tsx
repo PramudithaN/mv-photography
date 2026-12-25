@@ -87,12 +87,12 @@ export function SeasonalFrost() {
 
     let width = window.innerWidth;
     let height = window.innerHeight;
-    let dpr = IS_WEBKIT ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
+    let dpr = IS_WEBKIT ? 1 : Math.min(window.devicePixelRatio || 1, 2);
 
     const resize = () => {
       width = window.innerWidth;
       height = window.innerHeight;
-      dpr = IS_WEBKIT ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
+      dpr = IS_WEBKIT ? 1 : Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
       canvas.style.width = `${width}px`;
@@ -102,11 +102,12 @@ export function SeasonalFrost() {
 
     resize();
 
-    const maxFlakes = IS_WEBKIT ? 50 : 80;
-    const count = Math.min(maxFlakes, Math.max(28, Math.round((width * height) / (IS_WEBKIT ? 28000 : 22000))));
+    const maxFlakes = IS_WEBKIT ? 50 : 85;
+    const minFlakes = IS_WEBKIT ? 28 : 36;
+    const count = Math.min(maxFlakes, Math.max(minFlakes, Math.round((width * height) / (IS_WEBKIT ? 28000 : 22000))));
     const flakes: Snowflake[] = Array.from({ length: count }, () => createFlake(width, height, true));
-    const darkSprite = createSoftFlakeSprite('222, 240, 255');
-    const lightSprite = createSoftFlakeSprite('130, 170, 212');
+    const darkSprite = IS_WEBKIT ? createSoftFlakeSprite('222, 240, 255') : null;
+    const lightSprite = IS_WEBKIT ? createSoftFlakeSprite('130, 170, 212') : null;
 
     const drawFrame = (animate: boolean) => {
       ctx.clearRect(0, 0, width, height);
@@ -130,18 +131,35 @@ export function SeasonalFrost() {
           }
         }
 
-        ctx.globalAlpha = f.alpha;
-        if (f.blur) {
-          const d = f.r * 3.8;
-          ctx.drawImage(sprite, f.x - d / 2, f.y - d / 2, d, d);
+        if (IS_WEBKIT) {
+          ctx.globalAlpha = f.alpha;
+          if (f.blur && sprite) {
+            const d = f.r * 3.8;
+            ctx.drawImage(sprite, f.x - d / 2, f.y - d / 2, d, d);
+          } else {
+            ctx.fillStyle = solidColor;
+            ctx.beginPath();
+            ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
         } else {
-          ctx.fillStyle = solidColor;
           ctx.beginPath();
-          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          if (f.blur) {
+            const grad = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r * 1.9);
+            const rgb = isLight ? '130, 170, 212' : '222, 240, 255';
+            grad.addColorStop(0, `rgba(${rgb}, ${f.alpha})`);
+            grad.addColorStop(1, `rgba(${rgb}, 0)`);
+            ctx.fillStyle = grad;
+            ctx.arc(f.x, f.y, f.r * 1.9, 0, Math.PI * 2);
+          } else {
+            const rgb = isLight ? '125, 165, 208' : '236, 246, 255';
+            ctx.fillStyle = `rgba(${rgb}, ${f.alpha})`;
+            ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          }
           ctx.fill();
         }
       }
-      ctx.globalAlpha = 1;
+      if (IS_WEBKIT) ctx.globalAlpha = 1;
     };
 
     if (reducedMotion) {

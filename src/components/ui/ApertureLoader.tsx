@@ -7,50 +7,10 @@ import { preloadImages } from '../../utils/preloadImages';
 const TICK_COUNT = 60;
 const TICKS = Array.from({ length: TICK_COUNT }, (_, i) => (i * 360) / TICK_COUNT);
 
-function preloadInBackground(urls: string[]) {
-  const unique = Array.from(new Set(urls.map((u) => (u || '').trim()).filter(Boolean)));
-  if (unique.length === 0) return;
-
-  const BATCH_SIZE = 4;
-  let cursor = 0;
-
-  const scheduleNext = () => {
-    if (cursor >= unique.length) return;
-    const win = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-    };
-    const runBatch = () => {
-      const batch = unique.slice(cursor, cursor + BATCH_SIZE);
-      cursor += BATCH_SIZE;
-      void preloadImages(batch, undefined, 6000).then(() => {
-        if (cursor < unique.length) {
-          window.setTimeout(scheduleNext, 160);
-        }
-      });
-    };
-
-    if (typeof win.requestIdleCallback === 'function') {
-      win.requestIdleCallback(runBatch, { timeout: 1000 });
-    } else {
-      window.setTimeout(runBatch, 220);
-    }
-  };
-
-  // Start background warming only after the 3D wireframe-to-solid intro has completely settled
-  window.setTimeout(scheduleNext, 2400);
-}
-
 export function ApertureLoader() {
   const { pathname } = useLocation();
   const isHomeRoute = pathname === '/' || pathname === '';
-  const {
-    isLoading,
-    site,
-    southframePhotos,
-    mininduPhotos,
-    designMoodboards,
-    designProjects,
-  } = usePortfolio();
+  const { isLoading, site, southframePhotos, mininduPhotos, designMoodboards } = usePortfolio();
 
   const [exiting, setExiting] = useState(false);
   const [done, setDone] = useState(() => {
@@ -65,91 +25,80 @@ export function ApertureLoader() {
       return false;
     }
   });
-  const [progress, setProgress] = useState(14);
+
   const hasRevealedRef = useRef(false);
+  const progressBarRef = useRef<HTMLDivElement | null>(null);
+  const progressTextRef = useRef<HTMLSpanElement | null>(null);
+  const visualPctRef = useRef(15);
 
-  // Split image URLs into hero-only (fast preload before reveal) vs deferred (silent background load)
-  const { heroUrls, deferredUrls } = useMemo(() => {
-    if (isLoading) return { heroUrls: [] as string[], deferredUrls: [] as string[] };
+  const setBarPercent = (pct: number) => {
+    const clamped = Math.max(visualPctRef.current, Math.min(100, Math.round(pct)));
+    visualPctRef.current = clamped;
+    if (progressBarRef.current) {
+      progressBarRef.current.style.width = `${clamped}%`;
+    }
+    if (progressTextRef.current) {
+      progressTextRef.current.textContent = `LOADING ${clamped}%`;
+    }
+  };
 
-    const hero: string[] = [];
-    const deferred: string[] = [];
+  // Match UnifiedCameraHome's exact 32-tile hero mosaic pool + hero portrait
+  const heroUrls = useMemo(() => {
+    if (isLoading) return [] as string[];
 
-    if (site.authorImage) hero.push(site.authorImage);
-    else if (mininduPhotos[3]?.src) hero.push(mininduPhotos[3].src);
+    const urls: string[] = [];
+    if (site.authorImage) urls.push(site.authorImage);
+    else if (mininduPhotos[3]?.src) urls.push(mininduPhotos[3].src);
 
-    // Match UnifiedCameraHome's exact 32-tile hero mosaic pool so EVERY image
-    // visible in the hero grid is already loaded before the loader finishes.
     const mosaicPool: string[] = [];
     const maxLen = Math.max(
       southframePhotos.length,
       designMoodboards.length,
       mininduPhotos.length
     );
-    for (let i = 0; i < maxLen; i++) {
-      const candidates = [
-        southframePhotos[i] ? southframePhotos[i].thumbSrc || southframePhotos[i].src : '',
-        designMoodboards[i] ? designMoodboards[i].thumbSrc || designMoodboards[i].src : '',
-        mininduPhotos[i] ? mininduPhotos[i].thumbSrc || mininduPhotos[i].src : '',
-      ].filter(Boolean);
-
-      for (const src of candidates) {
-        if (mosaicPool.length < 32) {
+    for (let i = 0; i < maxLen && mosaicPool.length < 32; i++) {
+      if (southframePhotos[i]) {
+        const src = southframePhotos[i].thumbSrc || southframePhotos[i].src;
+        if (src) {
           mosaicPool.push(src);
-          hero.push(src);
-        } else {
-          deferred.push(src);
+          urls.push(src);
+        }
+      }
+      if (designMoodboards[i] && mosaicPool.length < 32) {
+        const src = designMoodboards[i].thumbSrc || designMoodboards[i].src;
+        if (src) {
+          mosaicPool.push(src);
+          urls.push(src);
+        }
+      }
+      if (mininduPhotos[i] && mosaicPool.length < 32) {
+        const src = mininduPhotos[i].thumbSrc || mininduPhotos[i].src;
+        if (src) {
+          mosaicPool.push(src);
+          urls.push(src);
         }
       }
     }
 
-    if (site.divisionCovers?.design) deferred.unshift(site.divisionCovers.design);
-    if (site.divisionCovers?.southframe) deferred.unshift(site.divisionCovers.southframe);
-    if (site.divisionCovers?.minindu) deferred.unshift(site.divisionCovers.minindu);
+    return Array.from(new Set(urls.filter(Boolean)));
+  }, [isLoading, site.authorImage, southframePhotos, mininduPhotos, designMoodboards]);
 
-    designProjects.forEach((proj) => {
-      if (proj.coverImage) deferred.push(proj.coverImage);
-    });
-
-    const contactBg = southframePhotos[2]?.src || southframePhotos[0]?.src;
-    if (contactBg) deferred.push(contactBg);
-
-    const heroSet = new Set(hero);
-    const uniqueDeferred = Array.from(new Set(deferred)).filter((u) => !heroSet.has(u));
-
-    return {
-      heroUrls: Array.from(heroSet),
-      deferredUrls: uniqueDeferred,
-    };
-  }, [
-    isLoading,
-    site.authorImage,
-    site.divisionCovers,
-    southframePhotos,
-    mininduPhotos,
-    designMoodboards,
-    designProjects,
-  ]);
-
-  const deferredRef = useRef<string[]>([]);
-  deferredRef.current = deferredUrls;
   const heroUrlsRef = useRef<string[]>([]);
   heroUrlsRef.current = heroUrls;
 
-  // Smooth continuous trickle progress while loading so the bar never looks frozen
+  // Zero-re-render DOM-only progress nudge while waiting for Supabase
   useEffect(() => {
     if (done || exiting) return;
-    const interval = window.setInterval(() => {
-      setProgress((prev) => {
-        if (prev >= 84) return prev;
-        const step = Math.max(0.7, (84 - prev) * 0.12);
-        return Math.min(84, prev + step);
-      });
-    }, 55);
-    return () => window.clearInterval(interval);
+    const timer = window.setInterval(() => {
+      const cur = visualPctRef.current;
+      if (cur >= 78) return;
+      setBarPercent(cur + Math.max(1, (78 - cur) * 0.14));
+    }, 80);
+    return () => window.clearInterval(timer);
   }, [done, exiting]);
 
-  // StrictMode-safe reveal: only sets hasRevealedRef when actually revealing (never before cleanup)
+  // StrictMode-safe reveal: waits for Supabase + hero mosaic images + 3D GLB (on home),
+  // with zero post-reveal background preload storms.
   useEffect(() => {
     if (done || isLoading || hasRevealedRef.current) return;
 
@@ -157,35 +106,32 @@ export function ApertureLoader() {
     let revealTimer = 0;
     let doneTimer = 0;
 
-    // Preload ALL hero mosaic grid images + wait for the 3D camera GLB (on home)
-    // so every hero image is already rendered and ready the moment the loader finishes.
-    const heroProgressTask = preloadImages(
+    const heroTask = preloadImages(
       heroUrlsRef.current,
       (loaded, total) => {
         if (cancelled || hasRevealedRef.current || total <= 0) return;
-        const pct = 35 + Math.round((loaded / total) * 60);
-        setProgress((prev) => Math.max(prev, Math.min(96, pct)));
+        setBarPercent(30 + (loaded / total) * 66);
       },
-      6000
+      5000
     );
-    const readyTasks: Promise<void>[] = [heroProgressTask];
+
+    const readyTasks: Promise<void>[] = [heroTask];
     if (isHomeRoute) {
-      readyTasks.push(waitForModelReady(3500));
+      readyTasks.push(waitForModelReady(2600));
     }
 
     void Promise.all(readyTasks).then(() => {
       if (cancelled || hasRevealedRef.current) return;
-      setProgress(100);
+      setBarPercent(100);
       revealTimer = window.setTimeout(() => {
         if (cancelled || hasRevealedRef.current) return;
         hasRevealedRef.current = true;
         markLoaderRevealed();
         setExiting(true);
-        preloadInBackground(deferredRef.current);
         doneTimer = window.setTimeout(() => {
           setDone(true);
-        }, 540);
-      }, 180);
+        }, 420);
+      }, 120);
     });
 
     return () => {
@@ -285,15 +231,19 @@ export function ApertureLoader() {
         </svg>
       </div>
 
-      {/* Minimal LOADING micro-label + smooth progress bar */}
+      {/* Zero-re-render DOM-driven LOADING micro-label + hairline bar */}
       <div className="mt-4 flex flex-col items-center gap-2">
-        <span className="font-archivo text-[10px] font-medium tracking-[0.22em] uppercase text-[var(--text-secondary)]">
-          Loading {Math.round(progress)}%
+        <span
+          ref={progressTextRef}
+          className="font-archivo text-[10px] font-medium tracking-[0.22em] uppercase text-[var(--text-secondary)]"
+        >
+          LOADING 15%
         </span>
         <div className="h-[1.5px] w-28 overflow-hidden bg-[var(--border-subtle)]">
           <div
-            className="h-full bg-[#D12424] transition-[width] duration-300 ease-out"
-            style={{ width: `${Math.round(progress)}%` }}
+            ref={progressBarRef}
+            className="h-full bg-[#D12424] transition-[width] duration-200 ease-out"
+            style={{ width: '15%' }}
           />
         </div>
       </div>

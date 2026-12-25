@@ -46,10 +46,12 @@ export function ViewfinderCursor() {
       mouseY = e.clientY;
       setVisible(true);
 
-      if (dotRef.current) {
-        dotRef.current.style.transform = `translate3d(${mouseX}px, ${mouseY}px, 0) translate(-50%, -50%)`;
+      if (IS_WEBKIT) {
+        if (dotRef.current) {
+          dotRef.current.style.transform = `translate3d(${mouseX}px, ${mouseY}px, 0) translate(-50%, -50%)`;
+        }
+        wake();
       }
-      wake();
 
       const target = e.target as HTMLElement | null;
       const inInvertedDark = Boolean(target?.closest('[data-cursor-invert="true"]'));
@@ -83,11 +85,16 @@ export function ViewfinderCursor() {
       ringX += dx * 0.16;
       ringY += dy * 0.16;
 
+      if (!IS_WEBKIT && dotRef.current) {
+        dotRef.current.style.transform = `translate3d(${mouseX}px, ${mouseY}px, 0) translate(-50%, -50%)`;
+      }
       if (reticleRef.current) {
-        reticleRef.current.style.transform = `translate3d(${ringX.toFixed(1)}px, ${ringY.toFixed(1)}px, 0) translate(-50%, -50%)`;
+        reticleRef.current.style.transform = IS_WEBKIT
+          ? `translate3d(${ringX.toFixed(1)}px, ${ringY.toFixed(1)}px, 0) translate(-50%, -50%)`
+          : `translate3d(${ringX}px, ${ringY}px, 0) translate(-50%, -50%)`;
       }
 
-      if (Math.abs(dx) > 0.25 || Math.abs(dy) > 0.25) {
+      if (!IS_WEBKIT || Math.abs(dx) > 0.25 || Math.abs(dy) > 0.25) {
         rafId = requestAnimationFrame(tick);
       } else {
         ringX = mouseX;
@@ -101,6 +108,10 @@ export function ViewfinderCursor() {
     window.addEventListener('mousedown', handleReset, { passive: true });
     window.addEventListener('keydown', handleReset, { passive: true });
     document.addEventListener('mouseleave', handleLeave);
+    if (!IS_WEBKIT) {
+      running = true;
+      rafId = requestAnimationFrame(tick);
+    }
 
     return () => {
       document.body.classList.remove('custom-cursor-enabled');
