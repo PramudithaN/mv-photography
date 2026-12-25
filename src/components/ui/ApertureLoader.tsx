@@ -171,8 +171,8 @@ export function ApertureLoader() {
         preloadInBackground(deferredRef.current);
         doneTimer = window.setTimeout(() => {
           setDone(true);
-        }, 320);
-      }, 100);
+        }, 540);
+      }, 180);
     });
 
     return () => {
@@ -189,12 +189,12 @@ export function ApertureLoader() {
       role="status"
       aria-live="polite"
       aria-label="Loading"
-      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[var(--bg-primary)] transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[var(--bg-primary)] transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
         exiting ? 'pointer-events-none opacity-0' : 'opacity-100'
       }`}
     >
       <div
-        className={`transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           exiting ? 'scale-105' : 'scale-100'
         }`}
       >
@@ -279,7 +279,7 @@ export function ApertureLoader() {
         </span>
         <div className="h-[1.5px] w-28 overflow-hidden bg-[var(--border-subtle)]">
           <div
-            className="h-full bg-[#D12424] transition-[width] duration-150 ease-out"
+            className="h-full bg-[#D12424] transition-[width] duration-300 ease-out"
             style={{ width: `${Math.round(progress)}%` }}
           />
         </div>

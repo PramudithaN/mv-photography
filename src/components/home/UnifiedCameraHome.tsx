@@ -29,10 +29,10 @@ function smoothstep(t: number): number {
   return c * c * (3 - 2 * c);
 }
 
-/** Quintic Easy-Ease (zero velocity & acceleration at both endpoints) */
-function easyEase(t: number): number {
+/** Gentle sinusoidal Easy-Ease (classic smooth in/out without steep mid-jump) */
+function sineEaseInOut(t: number): number {
   const c = clamp01(t);
-  return c * c * c * (c * (c * 6 - 15) + 10);
+  return 0.5 - 0.5 * Math.cos(Math.PI * c);
 }
 
 function lerp(a: number, b: number, t: number): number {
@@ -980,9 +980,9 @@ export function UnifiedCameraHome() {
     let introReadyAtMs: number | null = null;
     let loaderRevealed = prefersReduced || hasCompletedCameraIntro || isLoaderRevealed();
     let modelReady = engine.isModelReady;
-    const INTRO_WIRE_DRAW_MS = 480;
-    const INTRO_SOLID_START_MS = 340; // Gentle overlap so wireframe glides right into solid
-    const INTRO_SOLID_FADE_MS = 720;
+    const INTRO_WIRE_DRAW_MS = 720;
+    const INTRO_SOLID_START_MS = 620; // Seamless overlap as wireframe completes
+    const INTRO_SOLID_FADE_MS = 1280; // Graceful, perceptual fade into full textured camera
 
     const tryStartIntro = () => {
       if (disposed || introReadyAtMs !== null) return;
@@ -1515,7 +1515,7 @@ export function UnifiedCameraHome() {
 
       const isDarkMode = themeRef.current === 'dark';
 
-      // One-time wireframe-first intro -> continuous Easy-Ease crossfade into full textured camera
+      // One-time wireframe-first intro -> perceptual sine Easy-Ease crossfade into full textured camera
       const skipIntro = prefersReduced || hasCompletedCameraIntro;
       const nowMs = performance.now();
       const introElapsed = introReadyAtMs === null ? 0 : Math.max(0, nowMs - introReadyAtMs);
@@ -1528,21 +1528,25 @@ export function UnifiedCameraHome() {
           ? 0
           : skipIntro
             ? 1
-            : easyEase(introElapsed / INTRO_WIRE_DRAW_MS);
-      const introSolidBlend =
+            : sineEaseInOut(introElapsed / INTRO_WIRE_DRAW_MS);
+      const introSolidRaw =
         introReadyAtMs === null
           ? 0
           : skipIntro || introElapsed >= totalIntroMs
             ? 1
-            : easyEase((introElapsed - INTRO_SOLID_START_MS) / INTRO_SOLID_FADE_MS);
-      const effectiveWire = Math.max(cur.wireAmount, (1 - introSolidBlend) * introWireDraw);
+            : sineEaseInOut((introElapsed - INTRO_SOLID_START_MS) / INTRO_SOLID_FADE_MS);
+      // Perceptual gamma curve so early opacity emergence (0 -> 0.35) feels ultra-soft, never sudden
+      const introSolidBlend =
+        introSolidRaw >= 0.999 ? 1 : Math.pow(introSolidRaw, 1.35);
+      const wireFadeOut = 1 - introSolidRaw;
+      const effectiveWire = Math.max(cur.wireAmount, wireFadeOut * introWireDraw);
       const effectiveSolid = cur.solidAlpha * introSolidBlend;
 
       const wireEase = cur.wireAmount > 0.001 ? smoothstep(effectiveWire) : effectiveWire;
       const drawProgress =
         introReadyAtMs === null
           ? 0
-          : introSolidBlend < 1
+          : introSolidRaw < 1
             ? Math.max(introWireDraw, smoothstep(clamp01(cur.wireAmount * 1.15)))
             : smoothstep(clamp01(cur.wireAmount * 1.15));
       const onDarkCanvas = clamp01(cur.redBlend * 1.6);
