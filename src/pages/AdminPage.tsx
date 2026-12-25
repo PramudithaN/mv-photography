@@ -462,7 +462,10 @@ export function AdminPage() {
   const [emailInput, setEmailInput] = useState(isSupabaseConfigured ? '' : DEMO_EMAIL);
   const [passInput, setPassInput] = useState('');
   const [authError, setAuthError] = useState('');
+  const [authMessage, setAuthMessage] = useState('');
   const [authSubmitting, setAuthSubmitting] = useState(false);
+  const [recoveryMode, setRecoveryMode] = useState(false);
+  const [newPassInput, setNewPassInput] = useState('');
 
   useEffect(() => {
     if (!supabase) return;
@@ -470,8 +473,16 @@ export function AdminPage() {
     void supabase.auth.getSession().then(({ data }) => {
       if (active) setAuthed(Boolean(data.session));
     });
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (active) setAuthed(Boolean(session));
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!active) return;
+      if (event === 'PASSWORD_RECOVERY') {
+        setRecoveryMode(true);
+        setAuthed(false);
+        setAuthError('');
+        setAuthMessage('');
+        return;
+      }
+      setAuthed(Boolean(session));
     });
     return () => {
       active = false;
@@ -634,6 +645,7 @@ export function AdminPage() {
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
     setAuthError('');
+    setAuthMessage('');
     if (supabase) {
       setAuthSubmitting(true);
       try {
@@ -672,10 +684,63 @@ export function AdminPage() {
       await supabase.auth.signOut();
     }
     setAuthed(false);
+    setRecoveryMode(false);
     try {
       window.sessionStorage.removeItem(AUTH_STORAGE_KEY);
     } catch {
       // Ignore
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    setAuthError('');
+    setAuthMessage('');
+    const email = emailInput.trim();
+    if (!email) {
+      setAuthError('Enter your admin email above first.');
+      return;
+    }
+    if (!supabase) {
+      setAuthError('Password reset is only available in Live Studio Manager mode.');
+      return;
+    }
+    setAuthSubmitting(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/admin`,
+      });
+      if (error) {
+        setAuthError(error.message);
+      } else {
+        setAuthMessage('Password reset email sent. Check your inbox.');
+      }
+    } finally {
+      setAuthSubmitting(false);
+    }
+  };
+
+  const handleUpdatePassword = async (e: FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    setAuthMessage('');
+    if (!supabase) return;
+    if (newPassInput.length < 6) {
+      setAuthError('Password must be at least 6 characters.');
+      return;
+    }
+    setAuthSubmitting(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassInput });
+      if (error) {
+        setAuthError(error.message);
+      } else {
+        setNewPassInput('');
+        setRecoveryMode(false);
+        setAuthed(true);
+        setSiteDraft(cms.site);
+      }
+    } finally {
+      setAuthSubmitting(false);
     }
   };
 
@@ -1390,45 +1455,89 @@ export function AdminPage() {
             Sign in to upload albums, organize gallery sections, and update your website.
           </p>
 
-          <form onSubmit={handleLogin} className="mt-8 space-y-5">
-            <div>
-              <label className="block font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)]">
-                Email
-              </label>
-              <input
-                type="email"
-                required
-                value={emailInput}
-                onChange={(e) => setEmailInput(e.target.value)}
-                className="mt-1.5 w-full border-b border-[var(--border-rule)] bg-transparent py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)]">
-                Password
-              </label>
-              <input
-                type="password"
-                required
-                value={passInput}
-                onChange={(e) => setPassInput(e.target.value)}
-                placeholder="Enter password"
-                className="mt-1.5 w-full border-b border-[var(--border-rule)] bg-transparent py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
-              />
-            </div>
+          {recoveryMode ? (
+            <form onSubmit={handleUpdatePassword} className="mt-8 space-y-5">
+              <div>
+                <label className="block font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)]">
+                  New Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={newPassInput}
+                  onChange={(e) => setNewPassInput(e.target.value)}
+                  placeholder="Enter new password (min 6 chars)"
+                  className="mt-1.5 w-full border-b border-[var(--border-rule)] bg-transparent py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                />
+              </div>
 
-            {authError && <p className="text-xs font-medium text-[var(--accent-primary)]">{authError}</p>}
+              {authError && <p className="text-xs font-medium text-[var(--accent-primary)]">{authError}</p>}
 
-            <button
-              type="submit"
-              disabled={authSubmitting}
-              className="inline-flex w-full items-center justify-center gap-2 border border-[var(--text-primary)] bg-[var(--text-primary)] px-4 py-2.5 text-sm font-medium text-[var(--bg-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white disabled:opacity-60"
-            >
-              {authSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              <span>{authSubmitting ? 'Signing in...' : 'Open Studio Manager'}</span>
-              {!authSubmitting && <ArrowRight className="pamidor-arrow h-4 w-4" />}
-            </button>
-          </form>
+              <button
+                type="submit"
+                disabled={authSubmitting}
+                className="inline-flex w-full items-center justify-center gap-2 border border-[var(--text-primary)] bg-[var(--text-primary)] px-4 py-2.5 text-sm font-medium text-[var(--bg-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white disabled:opacity-60"
+              >
+                {authSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                <span>{authSubmitting ? 'Updating...' : 'Update Password'}</span>
+                {!authSubmitting && <ArrowRight className="pamidor-arrow h-4 w-4" />}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleLogin} className="mt-8 space-y-5">
+              <div>
+                <label className="block font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)]">
+                  Email
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
+                  className="mt-1.5 w-full border-b border-[var(--border-rule)] bg-transparent py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                />
+              </div>
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block font-archivo text-[10px] font-medium tracking-[0.1em] uppercase text-[var(--text-secondary)]">
+                    Password
+                  </label>
+                  {isSupabaseConfigured && (
+                    <button
+                      type="button"
+                      disabled={authSubmitting}
+                      onClick={handleForgotPassword}
+                      className="font-archivo text-[10px] font-medium tracking-[0.06em] uppercase text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)] disabled:opacity-60"
+                    >
+                      Forgot password?
+                    </button>
+                  )}
+                </div>
+                <input
+                  type="password"
+                  required
+                  value={passInput}
+                  onChange={(e) => setPassInput(e.target.value)}
+                  placeholder="Enter password"
+                  className="mt-1.5 w-full border-b border-[var(--border-rule)] bg-transparent py-2 text-sm text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                />
+              </div>
+
+              {authError && <p className="text-xs font-medium text-[var(--accent-primary)]">{authError}</p>}
+              {authMessage && <p className="text-xs font-medium text-emerald-500">{authMessage}</p>}
+
+              <button
+                type="submit"
+                disabled={authSubmitting}
+                className="inline-flex w-full items-center justify-center gap-2 border border-[var(--text-primary)] bg-[var(--text-primary)] px-4 py-2.5 text-sm font-medium text-[var(--bg-primary)] transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white disabled:opacity-60"
+              >
+                {authSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                <span>{authSubmitting ? 'Signing in...' : 'Open Studio Manager'}</span>
+                {!authSubmitting && <ArrowRight className="pamidor-arrow h-4 w-4" />}
+              </button>
+            </form>
+          )}
 
           {!isSupabaseConfigured && (
             <div className="mt-6 border-t border-[var(--border-rule)] pt-4 font-archivo text-[11px] text-[var(--text-secondary)]">
