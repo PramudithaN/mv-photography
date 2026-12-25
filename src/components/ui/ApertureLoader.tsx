@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { usePortfolio } from '../../context/PortfolioContext';
-import { markLoaderRevealed } from '../../utils/loaderGate';
+import { markLoaderRevealed, waitForModelReady } from '../../utils/loaderGate';
 import { preloadImages } from '../../utils/preloadImages';
 
 const TICK_COUNT = 60;
@@ -23,7 +24,7 @@ function preloadInBackground(urls: string[]) {
       cursor += BATCH_SIZE;
       void preloadImages(batch, undefined, 6000).then(() => {
         if (cursor < unique.length) {
-          window.setTimeout(scheduleNext, 120);
+          window.setTimeout(scheduleNext, 160);
         }
       });
     };
@@ -31,15 +32,17 @@ function preloadInBackground(urls: string[]) {
     if (typeof win.requestIdleCallback === 'function') {
       win.requestIdleCallback(runBatch, { timeout: 1000 });
     } else {
-      window.setTimeout(runBatch, 180);
+      window.setTimeout(runBatch, 220);
     }
   };
 
-  // Let the 3D wireframe-to-textured intro finish completely before background fetches
-  window.setTimeout(scheduleNext, 3200);
+  // Start background warming only after the 3D wireframe-to-solid intro has completely settled
+  window.setTimeout(scheduleNext, 2400);
 }
 
 export function ApertureLoader() {
+  const { pathname } = useLocation();
+  const isHomeRoute = pathname === '/' || pathname === '';
   const {
     isLoading,
     site,
@@ -62,24 +65,10 @@ export function ApertureLoader() {
       return false;
     }
   });
-  const [progress, setProgress] = useState(12);
-  const startedPreloadRef = useRef(false);
+  const [progress, setProgress] = useState(14);
+  const hasRevealedRef = useRef(false);
 
-  // Smooth continuous trickle progress while waiting for data so the bar never
-  // looks frozen at the start: moves briskly to ~78%, then finalizes cleanly to 100%.
-  useEffect(() => {
-    if (done || exiting) return;
-    const interval = window.setInterval(() => {
-      setProgress((prev) => {
-        if (prev >= 82) return prev;
-        const step = Math.max(0.6, (82 - prev) * 0.11);
-        return Math.min(82, prev + step);
-      });
-    }, 55);
-    return () => window.clearInterval(interval);
-  }, [done, exiting]);
-
-  // Phase 1: ONLY hero-visible images block the loader so the site opens fast.
+  // Split image URLs into hero-only (fast preload before reveal) vs deferred (silent background load)
   const { heroUrls, deferredUrls } = useMemo(() => {
     if (isLoading) return { heroUrls: [] as string[], deferredUrls: [] as string[] };
 
@@ -89,7 +78,6 @@ export function ApertureLoader() {
     if (site.authorImage) hero.push(site.authorImage);
     else if (mininduPhotos[3]?.src) hero.push(mininduPhotos[3].src);
 
-    // First 12 interleaved thumbnails for the hero mosaic above the fold
     const maxLen = Math.max(
       southframePhotos.length,
       designMoodboards.length,
@@ -103,7 +91,7 @@ export function ApertureLoader() {
       ].filter(Boolean);
 
       for (const src of candidates) {
-        if (hero.length < 12) {
+        if (hero.length < 10) {
           hero.push(src);
         } else {
           deferred.push(src);
@@ -111,7 +99,6 @@ export function ApertureLoader() {
       }
     }
 
-    // Division covers, contact backdrop, and project covers load in background after reveal
     if (site.divisionCovers?.design) deferred.unshift(site.divisionCovers.design);
     if (site.divisionCovers?.southframe) deferred.unshift(site.divisionCovers.southframe);
     if (site.divisionCovers?.minindu) deferred.unshift(site.divisionCovers.minindu);
@@ -140,32 +127,60 @@ export function ApertureLoader() {
     designProjects,
   ]);
 
+  const deferredRef = useRef<string[]>([]);
+  deferredRef.current = deferredUrls;
+  const heroUrlsRef = useRef<string[]>([]);
+  heroUrlsRef.current = heroUrls;
+
+  // Smooth continuous trickle progress while loading so the bar never looks frozen
   useEffect(() => {
-    if (done || isLoading || startedPreloadRef.current) return;
-    startedPreloadRef.current = true;
+    if (done || exiting) return;
+    const interval = window.setInterval(() => {
+      setProgress((prev) => {
+        if (prev >= 84) return prev;
+        const step = Math.max(0.7, (84 - prev) * 0.12);
+        return Math.min(84, prev + step);
+      });
+    }, 55);
+    return () => window.clearInterval(interval);
+  }, [done, exiting]);
+
+  // StrictMode-safe reveal: only sets hasRevealedRef when actually revealing (never before cleanup)
+  useEffect(() => {
+    if (done || isLoading || hasRevealedRef.current) return;
 
     let cancelled = false;
     let revealTimer = 0;
     let doneTimer = 0;
 
-    // Glide to 100% smoothly once data is ready, then reveal straight into the 3D wireframe intro
-    setProgress(100);
-    revealTimer = window.setTimeout(() => {
-      if (cancelled) return;
-      markLoaderRevealed();
-      setExiting(true);
-      preloadInBackground([...heroUrls, ...deferredUrls]);
-      doneTimer = window.setTimeout(() => {
-        if (!cancelled) setDone(true);
-      }, 340);
-    }, 120);
+    // Warm just the small hero thumbnails + wait for the 3D camera GLB (on home)
+    // with a short safety cap so the wireframe starts sketching with zero empty gap.
+    const readyTasks: Promise<void>[] = [preloadImages(heroUrlsRef.current, undefined, 2000)];
+    if (isHomeRoute) {
+      readyTasks.push(waitForModelReady(2600));
+    }
+
+    void Promise.all(readyTasks).then(() => {
+      if (cancelled || hasRevealedRef.current) return;
+      setProgress(100);
+      revealTimer = window.setTimeout(() => {
+        if (cancelled || hasRevealedRef.current) return;
+        hasRevealedRef.current = true;
+        markLoaderRevealed();
+        setExiting(true);
+        preloadInBackground(deferredRef.current);
+        doneTimer = window.setTimeout(() => {
+          setDone(true);
+        }, 320);
+      }, 100);
+    });
 
     return () => {
       cancelled = true;
       window.clearTimeout(revealTimer);
       if (doneTimer) window.clearTimeout(doneTimer);
     };
-  }, [done, isLoading, heroUrls, deferredUrls]);
+  }, [done, isLoading, isHomeRoute]);
 
   if (done) return null;
 
@@ -179,7 +194,7 @@ export function ApertureLoader() {
       }`}
     >
       <div
-        className={`transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           exiting ? 'scale-105' : 'scale-100'
         }`}
       >

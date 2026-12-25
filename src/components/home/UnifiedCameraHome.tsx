@@ -11,9 +11,8 @@ import { MININDU_PHOTOS } from '../../data/minindu';
 import { SOUTHFRAME_PHOTOS } from '../../data/southframe';
 import { assetUrl } from '../../utils/assetPath';
 import { isWebKitEngine } from '../../utils/browser';
-import { isLoaderRevealed, onLoaderRevealed } from '../../utils/loaderGate';
+import { isLoaderRevealed, markModelReady, onLoaderRevealed } from '../../utils/loaderGate';
 import { scrollToHomeSection } from '../../utils/scrollToSection';
-import { SmoothImage } from '../ui/SmoothImage';
 
 const IS_WEBKIT = isWebKitEngine();
 
@@ -355,6 +354,7 @@ function getOrCreatePersistentEngine(width: number, height: number): PersistentC
             } else {
               engine.isModelReady = true;
               dracoLoader.dispose();
+              markModelReady();
               onReadyCallbacks.forEach((cb) => cb());
               onReadyCallbacks.clear();
             }
@@ -980,9 +980,9 @@ export function UnifiedCameraHome() {
     let introReadyAtMs: number | null = null;
     let loaderRevealed = prefersReduced || hasCompletedCameraIntro || isLoaderRevealed();
     let modelReady = engine.isModelReady;
-    const INTRO_WIRE_DRAW_MS = 380;
-    const INTRO_SOLID_START_MS = 260; // Smooth overlap so wireframe glides right into solid
-    const INTRO_SOLID_FADE_MS = 560;
+    const INTRO_WIRE_DRAW_MS = 480;
+    const INTRO_SOLID_START_MS = 340; // Gentle overlap so wireframe glides right into solid
+    const INTRO_SOLID_FADE_MS = 720;
 
     const tryStartIntro = () => {
       if (disposed || introReadyAtMs !== null) return;
@@ -1829,10 +1829,11 @@ export function UnifiedCameraHome() {
                   >
                     {heroMosaicItems.map((item, idx) => (
                       <div key={`bg-mob-${item.id}-${idx}`} className="h-full w-full overflow-hidden">
-                        <SmoothImage
+                        <img
                           src={item.src}
                           alt=""
                           loading="eager"
+                          decoding="async"
                           className="h-full w-full object-cover object-top"
                         />
                       </div>
@@ -1867,10 +1868,11 @@ export function UnifiedCameraHome() {
                   >
                     {heroMosaicItems.map((item, idx) => (
                       <div key={`bg-${item.id}-${idx}`} className="h-full w-full overflow-hidden">
-                        <SmoothImage
+                        <img
                           src={item.src}
                           alt=""
                           loading="eager"
+                          decoding="async"
                           className="h-full w-full object-cover object-top"
                         />
                       </div>
