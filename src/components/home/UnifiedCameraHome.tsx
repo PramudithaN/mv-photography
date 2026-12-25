@@ -319,6 +319,27 @@ function getOrCreatePersistentEngine(width: number, height: number): PersistentC
 
           renderer.compile(scene, camera);
 
+          // Pre-upload all GLB textures to the GPU behind the loader so the
+          // wireframe-to-textured crossfade has zero first-frame texture upload hitch.
+          const texKeys = [
+            'map',
+            'normalMap',
+            'roughnessMap',
+            'metalnessMap',
+            'emissiveMap',
+            'aoMap',
+            'envMap',
+          ] as const;
+          trackedMaterials.forEach(({ mat }) => {
+            const rec = mat as unknown as Record<string, unknown>;
+            texKeys.forEach((k) => {
+              const t = rec[k];
+              if (t instanceof THREE.Texture) {
+                renderer.initTexture(t);
+              }
+            });
+          });
+
           let meshCursor = 0;
           const processEdgeBatch = () => {
             const batchEnd = Math.min(pendingMeshes.length, meshCursor + 4);
@@ -959,9 +980,9 @@ export function UnifiedCameraHome() {
     let introReadyAtMs: number | null = null;
     let loaderRevealed = prefersReduced || hasCompletedCameraIntro || isLoaderRevealed();
     let modelReady = engine.isModelReady;
-    const INTRO_WIRE_DRAW_MS = 520;
-    const INTRO_SOLID_START_MS = 400; // Slight overlap so motion never pauses/stalls
-    const INTRO_SOLID_FADE_MS = 820;
+    const INTRO_WIRE_DRAW_MS = 380;
+    const INTRO_SOLID_START_MS = 260; // Smooth overlap so wireframe glides right into solid
+    const INTRO_SOLID_FADE_MS = 560;
 
     const tryStartIntro = () => {
       if (disposed || introReadyAtMs !== null) return;

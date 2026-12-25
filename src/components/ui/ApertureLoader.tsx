@@ -157,8 +157,8 @@ export function ApertureLoader() {
       preloadInBackground([...heroUrls, ...deferredUrls]);
       doneTimer = window.setTimeout(() => {
         if (!cancelled) setDone(true);
-      }, 420);
-    }, 240);
+      }, 340);
+    }, 120);
 
     return () => {
       cancelled = true;
@@ -174,7 +174,7 @@ export function ApertureLoader() {
       role="status"
       aria-live="polite"
       aria-label="Loading"
-      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[var(--bg-primary)] transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[var(--bg-primary)] transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
         exiting ? 'pointer-events-none opacity-0' : 'opacity-100'
       }`}
     >
