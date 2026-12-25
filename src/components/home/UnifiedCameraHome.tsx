@@ -1488,7 +1488,12 @@ export function UnifiedCameraHome() {
 
       // One-time wireframe-first intro on initial load -> smooth crossfade into full textured camera
       const skipIntro = prefersReduced || hasCompletedCameraIntro;
-      const introElapsed = introReadyAtMs === null ? 0 : Math.max(0, timeMs - introReadyAtMs);
+      const nowMs = performance.now();
+      const introElapsed = introReadyAtMs === null ? 0 : Math.max(0, nowMs - introReadyAtMs);
+      const totalIntroMs = INTRO_WIRE_DRAW_MS + INTRO_WIRE_HOLD_MS + INTRO_SOLID_FADE_MS;
+      if (introReadyAtMs !== null && introElapsed >= totalIntroMs) {
+        hasCompletedCameraIntro = true;
+      }
       const introWireDraw =
         introReadyAtMs === null
           ? 0
@@ -1498,14 +1503,11 @@ export function UnifiedCameraHome() {
       const introSolidBlend =
         introReadyAtMs === null
           ? 0
-          : skipIntro
+          : skipIntro || introElapsed >= totalIntroMs
             ? 1
             : smoothstep(
                 clamp01((introElapsed - INTRO_WIRE_DRAW_MS - INTRO_WIRE_HOLD_MS) / INTRO_SOLID_FADE_MS)
               );
-      if (introReadyAtMs !== null && introSolidBlend >= 0.999) {
-        hasCompletedCameraIntro = true;
-      }
       const effectiveWire = Math.max(cur.wireAmount, (1 - introSolidBlend) * introWireDraw);
       const effectiveSolid = cur.solidAlpha * introSolidBlend;
 

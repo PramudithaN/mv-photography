@@ -101,20 +101,46 @@ html.is-webkit .webkit-no-heavy-blur {
 }
 
 html.is-webkit .webkit-archive-bg {
-  background-color: rgba(20, 20, 18, 0.94) !important;
+  background-color: rgba(20, 20, 18, 0.88) !important;
+  background-image: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.03) 0%,
+      rgba(255, 255, 255, 0) 100%
+    ),
+    var(--film-grain-tile, none) !important;
+  background-repeat: no-repeat, repeat !important;
+  background-size: 100% 100%, 128px 128px !important;
 }
 
 :root[data-theme='light'] html.is-webkit .webkit-archive-bg,
 html.is-webkit[data-theme='light'] .webkit-archive-bg {
-  background-color: rgba(244, 243, 240, 0.95) !important;
+  background-color: rgba(244, 243, 240, 0.9) !important;
+  background-image: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.4) 0%,
+      rgba(255, 255, 255, 0) 100%
+    ),
+    var(--film-grain-tile, none) !important;
+  background-repeat: no-repeat, repeat !important;
+  background-size: 100% 100%, 128px 128px !important;
 }
 
 html.is-webkit .webkit-bio-bg {
-  background-color: rgba(21, 21, 19, 0.92) !important;
+  background-color: rgba(21, 21, 19, 0.86) !important;
+  background-image: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.04) 0%,
+    rgba(255, 255, 255, 0) 60%
+  ) !important;
 }
 
 html.is-webkit[data-theme='light'] .webkit-bio-bg {
-  background-color: rgba(239, 238, 235, 0.94) !important;
+  background-color: rgba(239, 238, 235, 0.88) !important;
+  background-image: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.45) 0%,
+    rgba(255, 255, 255, 0) 60%
+  ) !important;
 }
 
 /* Soft dark charcoal studio radial */
