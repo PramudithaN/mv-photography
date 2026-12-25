@@ -4,7 +4,7 @@ export const SITE_INFO = {
   role: 'Designer & Photographer',
   tagline: 'Precision design systems & atmospheric visual storytelling.',
   location: 'Galle & Colombo, Sri Lanka · Available Worldwide',
-  email: 'minindusathsara111@gmail.com',
+  email: 'contact@minindu.work',
   phone: '+94 76 369 1002',
   studioName: 'Southframes',
   personalPhotoName: 'Minindu Vithanage Photography',
