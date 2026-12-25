@@ -1,41 +1,112 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { usePortfolio } from '../../context/PortfolioContext';
+import { preloadImages } from '../../utils/preloadImages';
 
 const TICK_COUNT = 60;
 const TICKS = Array.from({ length: TICK_COUNT }, (_, i) => (i * 360) / TICK_COUNT);
-const SESSION_KEY = 'mv_aperture_intro_seen';
 
 export function ApertureLoader() {
+  const {
+    isLoading,
+    site,
+    southframePhotos,
+    mininduPhotos,
+    designMoodboards,
+    designProjects,
+  } = usePortfolio();
+
   const [exiting, setExiting] = useState(false);
   const [done, setDone] = useState(() => {
     try {
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return true;
-      return window.sessionStorage.getItem(SESSION_KEY) === '1';
+      return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     } catch {
       return false;
     }
   });
+  const [progress, setProgress] = useState(0);
+  const startedPreloadRef = useRef(false);
 
-  useEffect(() => {
-    if (done) return;
-    try {
-      window.sessionStorage.setItem(SESSION_KEY, '1');
-    } catch {
-      // Ignore storage restrictions
+  // Collect all critical images visible across the homepage so they are fully
+  // downloaded & decoded before the loader reveals the site.
+  const criticalUrls = useMemo(() => {
+    if (isLoading) return [];
+    const urls: string[] = [];
+
+    if (site.authorImage) urls.push(site.authorImage);
+    if (site.divisionCovers?.design) urls.push(site.divisionCovers.design);
+    if (site.divisionCovers?.southframe) urls.push(site.divisionCovers.southframe);
+    if (site.divisionCovers?.minindu) urls.push(site.divisionCovers.minindu);
+
+    // Hero mosaic + contact sheet tiles + division leads
+    const maxLen = Math.max(
+      southframePhotos.length,
+      designMoodboards.length,
+      mininduPhotos.length
+    );
+    for (let i = 0; i < maxLen && i < 16; i++) {
+      if (southframePhotos[i]) {
+        urls.push(southframePhotos[i].thumbSrc || southframePhotos[i].src);
+      }
+      if (designMoodboards[i]) {
+        urls.push(designMoodboards[i].thumbSrc || designMoodboards[i].src);
+      }
+      if (mininduPhotos[i]) {
+        urls.push(mininduPhotos[i].thumbSrc || mininduPhotos[i].src);
+      }
     }
 
-    const exitTimer = window.setTimeout(() => {
-      setExiting(true);
-    }, 320);
+    if (designProjects[0]?.coverImage) {
+      urls.push(designProjects[0].coverImage);
+    }
 
-    const doneTimer = window.setTimeout(() => {
-      setDone(true);
-    }, 640);
+    // Contact section full background image
+    const contactBg = southframePhotos[2]?.src || southframePhotos[0]?.src;
+    if (contactBg) urls.push(contactBg);
+
+    // Bio portrait fallback
+    if (!site.authorImage && mininduPhotos[3]?.src) {
+      urls.push(mininduPhotos[3].src);
+    }
+
+    return Array.from(new Set(urls.filter(Boolean)));
+  }, [
+    isLoading,
+    site.authorImage,
+    site.divisionCovers,
+    southframePhotos,
+    mininduPhotos,
+    designMoodboards,
+    designProjects,
+  ]);
+
+  useEffect(() => {
+    if (done || isLoading || startedPreloadRef.current) return;
+    startedPreloadRef.current = true;
+
+    let cancelled = false;
+    let doneTimer = 0;
+
+    void preloadImages(
+      criticalUrls,
+      (loaded, total) => {
+        if (cancelled) return;
+        setProgress(total > 0 ? Math.round((loaded / total) * 100) : 100);
+      },
+      9000
+    ).then(() => {
+      if (cancelled) return;
+      setProgress(100);
+      setExiting(true);
+      doneTimer = window.setTimeout(() => {
+        if (!cancelled) setDone(true);
+      }, 460);
+    });
 
     return () => {
-      window.clearTimeout(exitTimer);
-      window.clearTimeout(doneTimer);
+      cancelled = true;
+      if (doneTimer) window.clearTimeout(doneTimer);
     };
-  }, [done]);
+  }, [done, isLoading, criticalUrls]);
 
   if (done) return null;
 
@@ -127,10 +198,18 @@ export function ApertureLoader() {
         </svg>
       </div>
 
-      {/* Plain minimal LOADING micro-label */}
-      <span className="mt-4 font-archivo text-[10px] font-medium tracking-[0.22em] uppercase text-[var(--text-secondary)]">
-        Loading
-      </span>
+      {/* Minimal LOADING micro-label + real image preload progress */}
+      <div className="mt-4 flex flex-col items-center gap-2">
+        <span className="font-archivo text-[10px] font-medium tracking-[0.22em] uppercase text-[var(--text-secondary)]">
+          {isLoading ? 'Loading' : `Loading ${progress}%`}
+        </span>
+        <div className="h-[1.5px] w-28 overflow-hidden bg-[var(--border-subtle)]">
+          <div
+            className="h-full bg-[#D12424] transition-[width] duration-200 ease-out"
+            style={{ width: `${isLoading ? 8 : Math.max(8, progress)}%` }}
+          />
+        </div>
+      </div>
     </div>
   );
 }

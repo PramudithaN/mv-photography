@@ -43,8 +43,15 @@ function DraggableAutoScrollRow({
 
     let rafId = 0;
     let lastTime = performance.now();
+    let isVisible = false;
+    let running = false;
 
     const step = (now: number) => {
+      if (!isVisible || document.hidden) {
+        running = false;
+        rafId = 0;
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
       lastTime = now;
 
@@ -65,8 +72,35 @@ function DraggableAutoScrollRow({
       rafId = requestAnimationFrame(step);
     };
 
-    rafId = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(rafId);
+    const syncLoop = () => {
+      if (isVisible && !document.hidden) {
+        if (!running) {
+          running = true;
+          lastTime = performance.now();
+          rafId = requestAnimationFrame(step);
+        }
+      } else if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+        running = false;
+      }
+    };
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        isVisible = Boolean(entry?.isIntersecting);
+        syncLoop();
+      },
+      { rootMargin: '120px 0px' }
+    );
+    observer.observe(el);
+    document.addEventListener('visibilitychange', syncLoop);
+
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', syncLoop);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, [direction, speedPxPerSec]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -420,7 +454,7 @@ export function SelectedProjectsSection() {
   return (
     <section
       id="projects"
-      className="relative overflow-hidden border-t-[3px] border-[#D12424] py-20 text-[var(--text-primary)] backdrop-blur-[6px] transition-colors duration-300 lg:py-28"
+      className="webkit-no-heavy-blur webkit-archive-bg relative overflow-hidden border-t-[3px] border-[#D12424] py-20 text-[var(--text-primary)] backdrop-blur-[6px] transition-colors duration-300 lg:py-28"
       style={{ backgroundColor: 'var(--bg-archive)' }}
     >
       {/* Section Header */}

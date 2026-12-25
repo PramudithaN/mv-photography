@@ -22,6 +22,9 @@ import '@fontsource/jetbrains-mono/500.css';
 
 import './index.css';
 import { App } from './App';
+import { initBrowserPerfHints } from './utils/browser';
+
+initBrowserPerfHints();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

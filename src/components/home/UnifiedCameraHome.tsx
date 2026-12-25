@@ -10,8 +10,11 @@ import { useTheme } from '../../context/ThemeContext';
 import { MININDU_PHOTOS } from '../../data/minindu';
 import { SOUTHFRAME_PHOTOS } from '../../data/southframe';
 import { assetUrl } from '../../utils/assetPath';
+import { isWebKitEngine } from '../../utils/browser';
 import { scrollToHomeSection } from '../../utils/scrollToSection';
 import { SmoothImage } from '../ui/SmoothImage';
+
+const IS_WEBKIT = isWebKitEngine();
 
 const SelectedProjectsSection = lazy(() =>
   import('./SelectedProjectsSection').then((m) => ({ default: m.SelectedProjectsSection }))
@@ -90,8 +93,9 @@ function getOrCreatePersistentEngine(width: number, height: number): PersistentC
   const keyLight = new THREE.DirectionalLight(0xffffff, 2.15);
   keyLight.position.set(-4.5, 6.5, 7.5);
   keyLight.castShadow = true;
-  keyLight.shadow.mapSize.width = 1024;
-  keyLight.shadow.mapSize.height = 1024;
+  const shadowSize = IS_WEBKIT ? 512 : 1024;
+  keyLight.shadow.mapSize.width = shadowSize;
+  keyLight.shadow.mapSize.height = shadowSize;
   keyLight.shadow.camera.near = 1;
   keyLight.shadow.camera.far = 24;
   keyLight.shadow.camera.left = -3.5;
@@ -115,10 +119,10 @@ function getOrCreatePersistentEngine(width: number, height: number): PersistentC
     alpha: true,
     powerPreference: 'high-performance',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_WEBKIT ? 1.5 : 2));
   renderer.setSize(width, height);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = IS_WEBKIT ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
 
@@ -342,16 +346,13 @@ function getOrCreatePersistentEngine(width: number, height: number): PersistentC
   return engine;
 }
 
-function DesignGridOverlay({ opacity }: { opacity: number }) {
-  if (opacity <= 0.01) return null;
-
+function DesignGridOverlay() {
   return (
     <svg
       aria-hidden="true"
       viewBox="0 0 1440 900"
       preserveAspectRatio="xMidYMid slice"
-      className="pointer-events-none absolute inset-0 z-0 h-full w-full"
-      style={{ opacity: opacity * 0.45 }}
+      className="pointer-events-none h-full w-full"
     >
       <line x1="720" y1="0" x2="720" y2="900" stroke="rgba(255,255,255,0.22)" strokeWidth="1" strokeDasharray="4 4" />
       <line x1="0" y1="450" x2="1440" y2="450" stroke="rgba(255,255,255,0.22)" strokeWidth="1" strokeDasharray="4 4" />
@@ -577,8 +578,32 @@ export function UnifiedCameraHome() {
   });
   const [lensWarpUrl, setLensWarpUrl] = useState<string>('');
   const [fisheyeWarpUrl, setFisheyeWarpUrl] = useState<string>('');
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
+
+  // Direct DOM refs for scroll-driven visual layers (avoids 60fps React re-renders)
+  const stageBackdropRef = useRef<HTMLDivElement | null>(null);
+  const redLayerRef = useRef<HTMLDivElement | null>(null);
+  const designGridRef = useRef<HTMLDivElement | null>(null);
+  const progressNeedleRef = useRef<HTMLDivElement | null>(null);
+  const craftContentRef = useRef<HTMLDivElement | null>(null);
+  const wakeLensRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = () => setIsDesktop(mq.matches);
+    onChange();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  useEffect(() => {
+    // Live SVG feDisplacementMap over transformed/blurred DOM grids causes severe
+    // frame drops in Safari/WebKit. Skip generating maps on WebKit and use clean
+    // GPU-composited optical magnification & glass highlights instead.
+    if (IS_WEBKIT) return;
+
     try {
       const size = 384;
       const canvas = document.createElement('canvas');
@@ -651,7 +676,7 @@ export function UnifiedCameraHome() {
     }
   }, []);
 
-  const updateLensPosition = (smoothStep = false) => {
+  const updateLensPosition = (smoothStep = false): boolean => {
     const dome = lensDomeRef.current;
     const inner = lensInnerGridRef.current;
     const container = lensContainerRef.current;
@@ -661,23 +686,34 @@ export function UnifiedCameraHome() {
 
     const vh = window.innerHeight || 900;
     const vw = window.innerWidth || 1440;
-    const isDesktop = vw >= 1024;
+    const desktop = vw >= 1024;
     const LENS_HALF = 140;
     const heroRect = heroEl?.getBoundingClientRect();
     const heroBottom = heroRect ? heroRect.bottom : vh;
 
+    let needsMoreFrames = false;
+
     if (container) {
       const bottomInset = Math.max(0, vh - heroBottom);
-      container.style.clipPath = `inset(0px 0px ${bottomInset}px 0px)`;
+      const nextClip = `inset(0px 0px ${bottomInset}px 0px)`;
+      if (container.style.clipPath !== nextClip) {
+        container.style.clipPath = nextClip;
+      }
     }
 
     // Smooth, slow scroll-driven parallax inside the mobile fisheye lens window
     const mobGrid = mobileMosaicGridRef.current;
-    if (!isDesktop && mobGrid && heroBottom > 0) {
+    if (!desktop && mobGrid && heroBottom > 0) {
       const targetDriftY = Math.max(-160, Math.min(0, -window.scrollY * 0.24));
+      const prevDrift = mobileMosaicDriftRef.current;
       mobileMosaicDriftRef.current = smoothStep
-        ? lerp(mobileMosaicDriftRef.current, targetDriftY, 0.08)
+        ? lerp(prevDrift, targetDriftY, 0.08)
         : targetDriftY;
+      if (Math.abs(mobileMosaicDriftRef.current - targetDriftY) > 0.25) {
+        needsMoreFrames = true;
+      } else {
+        mobileMosaicDriftRef.current = targetDriftY;
+      }
       mobGrid.style.transform = `translate3d(0, ${mobileMosaicDriftRef.current.toFixed(1)}px, 0) scale(1.22)`;
 
       const mobMask = mobileFisheyeMaskRef.current;
@@ -691,23 +727,29 @@ export function UnifiedCameraHome() {
 
     // Smooth, slow scroll-driven parallax on desktop background grid (synced with liquid-glass lens)
     const deskGrid = desktopMosaicGridRef.current;
-    if (isDesktop && deskGrid && heroBottom > 0) {
+    if (desktop && deskGrid && heroBottom > 0) {
       const targetDriftY = Math.max(-180, Math.min(0, -window.scrollY * 0.22));
+      const prevDrift = desktopMosaicDriftRef.current;
       desktopMosaicDriftRef.current = smoothStep
-        ? lerp(desktopMosaicDriftRef.current, targetDriftY, 0.08)
+        ? lerp(prevDrift, targetDriftY, 0.08)
         : targetDriftY;
+      if (Math.abs(desktopMosaicDriftRef.current - targetDriftY) > 0.25) {
+        needsMoreFrames = true;
+      } else {
+        desktopMosaicDriftRef.current = targetDriftY;
+      }
       deskGrid.style.transform = `translate3d(0, ${desktopMosaicDriftRef.current.toFixed(1)}px, 0) scale(1.08)`;
     }
 
-    if (!dome) return;
+    if (!dome) return needsMoreFrames && heroBottom > 0;
 
     // Skip GPU work entirely when hero is scrolled out of view
     if (heroBottom <= 0) {
       if (dome.style.opacity !== '0') dome.style.opacity = '0';
-      return;
+      return false;
     }
 
-    const targetOpacity = !isDesktop || !ptr.active ? 0 : ptr.overCopy ? 0.08 : 1;
+    const targetOpacity = !desktop || !ptr.active ? 0 : ptr.overCopy ? 0.08 : 1;
     if (!sm.initialized && ptr.active) {
       sm.x = ptr.x;
       sm.y = ptr.y;
@@ -718,13 +760,24 @@ export function UnifiedCameraHome() {
       sm.x = lerp(sm.x, ptr.x, 0.24);
       sm.y = lerp(sm.y, ptr.y, 0.24);
       sm.opacity = lerp(sm.opacity, targetOpacity, ptr.active ? 0.2 : 0.14);
+      if (
+        Math.abs(sm.x - ptr.x) > 0.35 ||
+        Math.abs(sm.y - ptr.y) > 0.35 ||
+        Math.abs(sm.opacity - targetOpacity) > 0.008
+      ) {
+        needsMoreFrames = true;
+      } else {
+        sm.x = ptr.x;
+        sm.y = ptr.y;
+        sm.opacity = targetOpacity;
+      }
     } else {
       sm.opacity = targetOpacity;
     }
 
-    if (!isDesktop || (!ptr.active && sm.opacity <= 0.01)) {
-      dome.style.opacity = '0';
-      return;
+    if (!desktop || (!ptr.active && sm.opacity <= 0.01)) {
+      if (dome.style.opacity !== '0') dome.style.opacity = '0';
+      return needsMoreFrames;
     }
 
     const x = sm.x;
@@ -741,20 +794,56 @@ export function UnifiedCameraHome() {
       inner.style.transformOrigin = '0 0';
       inner.style.transform = `translate3d(${offsetX.toFixed(1)}px, ${offsetY.toFixed(1)}px, 0) scale(${zoom})`;
     }
+
+    return needsMoreFrames;
   };
 
   useEffect(() => {
     let lensRaf = 0;
+    let running = false;
+
     const loop = () => {
-      updateLensPosition(true);
+      if (document.hidden) {
+        running = false;
+        lensRaf = 0;
+        return;
+      }
+      const keepGoing = updateLensPosition(true);
+      if (keepGoing) {
+        lensRaf = requestAnimationFrame(loop);
+      } else {
+        running = false;
+        lensRaf = 0;
+      }
+    };
+
+    const wake = () => {
+      if (running || document.hidden) return;
+      running = true;
       lensRaf = requestAnimationFrame(loop);
     };
-    lensRaf = requestAnimationFrame(loop);
-    const onResize = () => updateLensPosition(false);
+
+    wakeLensRef.current = wake;
+    wake();
+
+    const onScroll = () => wake();
+    const onResize = () => {
+      updateLensPosition(false);
+      wake();
+    };
+    const onVisibility = () => {
+      if (!document.hidden) wake();
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onResize, { passive: true });
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
+      wakeLensRef.current = null;
       cancelAnimationFrame(lensRaf);
+      window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -770,10 +859,12 @@ export function UnifiedCameraHome() {
       overCopy,
       active: true,
     };
+    wakeLensRef.current?.();
   };
 
   const handleHeroMouseLeave = () => {
     lastLensPointerRef.current.active = false;
+    wakeLensRef.current?.();
   };
 
   const storyRef = useRef<HTMLDivElement | null>(null);
@@ -792,11 +883,6 @@ export function UnifiedCameraHome() {
   const [activeLayer, setActiveLayer] = useState<CameraLayerId | null>(null);
   const activeLayerRef = useRef<CameraLayerId | null>(null);
   activeLayerRef.current = activeLayer;
-
-  const [progress, setProgress] = useState(0);
-  const [redBlend, setRedBlend] = useState(0);
-  const [heroGridOpacity, setHeroGridOpacity] = useState(1);
-  const [canvasOpacity, setCanvasOpacity] = useState(1);
 
   const [copied, setCopied] = useState(false);
   const [bioInView, setBioInView] = useState(false);
@@ -1324,7 +1410,20 @@ export function UnifiedCameraHome() {
     let hasSnappedInitialPose = false;
     let lastTimeMs = performance.now();
     let rafId = 0;
+    let lastDrawProgress = -1;
+    let lastSolidState: 'solid' | 'hidden' | number = -1;
+    let lastPct = -1;
+    let lastRed = -1;
+    let lastHeroFade = -1;
+    let lastCanvasOp = -1;
+    let lastCraftOpacity = -1;
+    let lastCraftY = -999;
+
     const tick = (timeMs: number) => {
+      if (document.hidden) {
+        rafId = 0;
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0.001, (timeMs - lastTimeMs) * 0.001));
       lastTimeMs = timeMs;
       const { pose: tgt, pagePct, heroMosaicFade } = computeTargetPose();
@@ -1423,29 +1522,37 @@ export function UnifiedCameraHome() {
       wireframeMat.color.copy(wireTargetEdge).lerp(whiteEdgeColor, onDarkCanvas);
       wireframeMat.visible = drawProgress > 0.01;
       wireframeMat.opacity = wireEase * (onDarkCanvas > 0.3 ? 0.24 : 0.34);
-      for (let i = 0; i < wireGeometries.length; i++) {
-        const wg = wireGeometries[i];
-        wg.geo.setDrawRange(0, Math.floor((wg.maxCount / 2) * drawProgress) * 2);
+      if (Math.abs(drawProgress - lastDrawProgress) > 0.001) {
+        lastDrawProgress = drawProgress;
+        for (let i = 0; i < wireGeometries.length; i++) {
+          const wg = wireGeometries[i];
+          wg.geo.setDrawRange(0, Math.floor((wg.maxCount / 2) * drawProgress) * 2);
+        }
       }
 
       const solidVis = clamp01(effectiveSolid);
-      for (let i = 0; i < trackedMaterials.length; i++) {
-        const entry = trackedMaterials[i];
-        if (solidVis >= 0.99) {
-          entry.mat.visible = entry.origVisible;
-          entry.mat.opacity = entry.origOpacity;
-          entry.mat.transparent = entry.origTransparent;
-          entry.mat.depthWrite = entry.origDepthWrite;
-        } else if (solidVis <= 0.02) {
-          entry.mat.visible = false;
-          entry.mat.opacity = 0;
-          entry.mat.transparent = true;
-          entry.mat.depthWrite = false;
-        } else {
-          entry.mat.visible = entry.origVisible;
-          entry.mat.transparent = true;
-          entry.mat.opacity = entry.origOpacity * solidVis;
-          entry.mat.depthWrite = solidVis > 0.55;
+      const nextSolidState: 'solid' | 'hidden' | number =
+        solidVis >= 0.99 ? 'solid' : solidVis <= 0.02 ? 'hidden' : Math.round(solidVis * 200) / 200;
+      if (nextSolidState !== lastSolidState) {
+        lastSolidState = nextSolidState;
+        for (let i = 0; i < trackedMaterials.length; i++) {
+          const entry = trackedMaterials[i];
+          if (nextSolidState === 'solid') {
+            entry.mat.visible = entry.origVisible;
+            entry.mat.opacity = entry.origOpacity;
+            entry.mat.transparent = entry.origTransparent;
+            entry.mat.depthWrite = entry.origDepthWrite;
+          } else if (nextSolidState === 'hidden') {
+            entry.mat.visible = false;
+            entry.mat.opacity = 0;
+            entry.mat.transparent = true;
+            entry.mat.depthWrite = false;
+          } else {
+            entry.mat.visible = entry.origVisible;
+            entry.mat.transparent = true;
+            entry.mat.opacity = entry.origOpacity * solidVis;
+            entry.mat.depthWrite = solidVis > 0.55;
+          }
         }
       }
 
@@ -1453,16 +1560,68 @@ export function UnifiedCameraHome() {
       camera.lookAt(0, cur.py * 0.25, 0.1);
       renderer.render(scene, camera);
 
-      setProgress((prev) => (Math.abs(prev - pagePct) < 0.002 ? prev : pagePct));
-      setRedBlend((prev) => (Math.abs(prev - cur.redBlend) < 0.005 ? prev : cur.redBlend));
-      setHeroGridOpacity((prev) => (Math.abs(prev - heroMosaicFade) < 0.01 ? prev : heroMosaicFade));
-      setCanvasOpacity((prev) => (Math.abs(prev - cur.canvasOpacity) < 0.01 ? prev : cur.canvasOpacity));
+      // Direct DOM updates — zero React re-renders during scroll/animation
+      if (Math.abs(pagePct - lastPct) >= 0.002) {
+        lastPct = pagePct;
+        if (progressNeedleRef.current) {
+          progressNeedleRef.current.style.width = `${(pagePct * 100).toFixed(2)}%`;
+        }
+      }
+      if (Math.abs(cur.redBlend - lastRed) >= 0.004) {
+        lastRed = cur.redBlend;
+        if (redLayerRef.current) {
+          redLayerRef.current.style.opacity = cur.redBlend.toFixed(3);
+        }
+        if (designGridRef.current) {
+          designGridRef.current.style.opacity = (cur.redBlend * 0.45).toFixed(3);
+        }
+        if (progressNeedleRef.current) {
+          progressNeedleRef.current.style.backgroundColor =
+            cur.redBlend > 0.45 ? '#FFFFFF' : 'var(--accent-primary)';
+        }
+        const craftOp = Math.max(0.15, Math.min(1, (cur.redBlend - 0.05) / 0.4));
+        const craftY = Math.round((1 - Math.min(1, (cur.redBlend - 0.04) / 0.45)) * 20);
+        if (
+          craftContentRef.current &&
+          (Math.abs(craftOp - lastCraftOpacity) >= 0.01 || craftY !== lastCraftY)
+        ) {
+          lastCraftOpacity = craftOp;
+          lastCraftY = craftY;
+          craftContentRef.current.style.opacity = craftOp.toFixed(3);
+          craftContentRef.current.style.transform = `translate3d(0, ${craftY}px, 0)`;
+        }
+      }
+      if (Math.abs(heroMosaicFade - lastHeroFade) >= 0.008) {
+        lastHeroFade = heroMosaicFade;
+        if (lensContainerRef.current) {
+          lensContainerRef.current.style.opacity = heroMosaicFade.toFixed(3);
+        }
+      }
+      if (Math.abs(cur.canvasOpacity - lastCanvasOp) >= 0.008) {
+        lastCanvasOp = cur.canvasOpacity;
+        if (stageBackdropRef.current) {
+          stageBackdropRef.current.style.opacity = cur.canvasOpacity.toFixed(3);
+        }
+      }
 
       rafId = requestAnimationFrame(tick);
     };
 
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (!disposed && !rafId) {
+        lastTimeMs = performance.now();
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
     const onResize = () => handleResize(false);
     window.addEventListener('resize', onResize);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     rafId = requestAnimationFrame(tick);
 
     return () => {
@@ -1474,8 +1633,9 @@ export function UnifiedCameraHome() {
         win.cancelIdleCallback?.(idleHandle);
       }
       if (delayTimer) window.clearTimeout(delayTimer);
-      cancelAnimationFrame(rafId);
+      if (rafId) cancelAnimationFrame(rafId);
       window.removeEventListener('resize', onResize);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerEnd);
       window.removeEventListener('pointercancel', onPointerEnd);
@@ -1529,9 +1689,10 @@ export function UnifiedCameraHome() {
     <div id="camera-blueprint" ref={storyRef} className="relative w-full">
       {/* FIXED CONTINUOUS 3D CAMERA STAGE */}
       <div
+        ref={stageBackdropRef}
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[var(--bg-primary)] transition-colors duration-300"
-        style={{ opacity: canvasOpacity }}
+        style={{ opacity: 1 }}
       >
         <div className="pointer-events-none absolute inset-0 burgundy-radial" />
 
@@ -1603,157 +1764,178 @@ export function UnifiedCameraHome() {
           <div
             ref={lensContainerRef}
             aria-hidden="true"
-            className="pointer-events-none fixed inset-0 z-[1] overflow-hidden transition-opacity duration-300"
-            style={{ opacity: heroGridOpacity }}
+            className="pointer-events-none fixed inset-0 z-[1] overflow-hidden"
+            style={{ opacity: 1 }}
           >
-            {/* Mobile: Subtle fisheye-curved frosted glass backdrop dissolving seamlessly into black */}
-            <div
-              ref={mobileFisheyeMaskRef}
-              className="relative h-full w-full lg:hidden"
-              style={{
-                maskImage:
-                  'radial-gradient(ellipse 88% 38% at 50% var(--mob-stage-y, 62%), rgba(0,0,0,1) 0%, rgba(0,0,0,0.72) 45%, rgba(0,0,0,0.18) 74%, transparent 96%)',
-                WebkitMaskImage:
-                  'radial-gradient(ellipse 88% 38% at 50% var(--mob-stage-y, 62%), rgba(0,0,0,1) 0%, rgba(0,0,0,0.72) 45%, rgba(0,0,0,0.18) 74%, transparent 96%)',
-              }}
-            >
+            {/* Mobile: Render only on < 1024px to avoid loading duplicate eager images */}
+            {!isDesktop && (
               <div
-                className={`h-full w-full ${
-                  fisheyeWarpUrl ? '[filter:url(#mobile-fisheye-warp)]' : ''
-                }`}
+                ref={mobileFisheyeMaskRef}
+                className="relative h-full w-full"
+                style={{
+                  maskImage:
+                    'radial-gradient(ellipse 88% 38% at 50% var(--mob-stage-y, 62%), rgba(0,0,0,1) 0%, rgba(0,0,0,0.72) 45%, rgba(0,0,0,0.18) 74%, transparent 96%)',
+                  WebkitMaskImage:
+                    'radial-gradient(ellipse 88% 38% at 50% var(--mob-stage-y, 62%), rgba(0,0,0,1) 0%, rgba(0,0,0,0.72) 45%, rgba(0,0,0,0.18) 74%, transparent 96%)',
+                }}
               >
                 <div
-                  ref={mobileMosaicGridRef}
-                  className="grid h-full w-full grid-cols-3 gap-0 opacity-[0.66] blur-[4px] saturate-[0.95] will-change-transform sm:grid-cols-5"
-                  style={{ transform: 'translate3d(0, 0, 0) scale(1.22)' }}
+                  className={`h-full w-full ${
+                    fisheyeWarpUrl ? '[filter:url(#mobile-fisheye-warp)]' : ''
+                  }`}
                 >
-                  {heroMosaicItems.map((item, idx) => (
-                    <div key={`bg-mob-${item.id}-${idx}`} className="h-full w-full overflow-hidden">
-                      <SmoothImage
-                        src={item.src}
-                        alt=""
-                        loading="eager"
-                        className="h-full w-full object-cover object-top"
-                      />
-                    </div>
-                  ))}
+                  <div
+                    ref={mobileMosaicGridRef}
+                    className={`grid h-full w-full grid-cols-3 gap-0 opacity-[0.66] saturate-[0.95] will-change-transform sm:grid-cols-5 ${
+                      IS_WEBKIT ? 'blur-[2px]' : 'blur-[4px]'
+                    }`}
+                    style={{ transform: 'translate3d(0, 0, 0) scale(1.22)' }}
+                  >
+                    {heroMosaicItems.map((item, idx) => (
+                      <div key={`bg-mob-${item.id}-${idx}`} className="h-full w-full overflow-hidden">
+                        <SmoothImage
+                          src={item.src}
+                          alt=""
+                          loading="eager"
+                          className="h-full w-full object-cover object-top"
+                        />
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              </div>
 
-              {/* Soft frosted glass depth veil so the 3D camera pops cleanly */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0"
-                style={{
-                  background:
-                    theme === 'dark'
-                      ? 'radial-gradient(ellipse 85% 40% at 50% var(--mob-stage-y, 62%), rgba(13,13,11,0.12) 0%, rgba(13,13,11,0.48) 58%, rgba(13,13,11,0.9) 100%)'
-                      : 'radial-gradient(ellipse 85% 40% at 50% var(--mob-stage-y, 62%), rgba(239,238,235,0.14) 0%, rgba(239,238,235,0.5) 58%, rgba(239,238,235,0.9) 100%)',
-                }}
-              />
-            </div>
+                {/* Soft frosted glass depth veil so the 3D camera pops cleanly */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0"
+                  style={{
+                    background:
+                      theme === 'dark'
+                        ? 'radial-gradient(ellipse 85% 40% at 50% var(--mob-stage-y, 62%), rgba(13,13,11,0.12) 0%, rgba(13,13,11,0.48) 58%, rgba(13,13,11,0.9) 100%)'
+                        : 'radial-gradient(ellipse 85% 40% at 50% var(--mob-stage-y, 62%), rgba(239,238,235,0.14) 0%, rgba(239,238,235,0.5) 58%, rgba(239,238,235,0.9) 100%)',
+                  }}
+                />
+              </div>
+            )}
 
             {/* Desktop: Full-bleed blurred mosaic behind interactive liquid-glass lens */}
-            <div className="hidden h-full w-full lg:block">
-              <div
-                ref={desktopMosaicGridRef}
-                className="grid h-full w-full grid-cols-8 gap-0 opacity-[0.24] blur-[9px] saturate-[0.65] will-change-transform"
-                style={{ transform: 'translate3d(0, 0, 0) scale(1.08)' }}
-              >
-                {heroMosaicItems.map((item, idx) => (
-                  <div key={`bg-${item.id}-${idx}`} className="h-full w-full overflow-hidden">
-                    <SmoothImage
-                      src={item.src}
-                      alt=""
-                      loading="eager"
-                      className="h-full w-full object-cover object-top"
-                    />
+            {isDesktop && (
+              <>
+                <div className="h-full w-full">
+                  <div
+                    ref={desktopMosaicGridRef}
+                    className={`grid h-full w-full grid-cols-8 gap-0 opacity-[0.24] saturate-[0.65] will-change-transform ${
+                      IS_WEBKIT ? 'blur-[5px]' : 'blur-[9px]'
+                    }`}
+                    style={{ transform: 'translate3d(0, 0, 0) scale(1.08)' }}
+                  >
+                    {heroMosaicItems.map((item, idx) => (
+                      <div key={`bg-${item.id}-${idx}`} className="h-full w-full overflow-hidden">
+                        <SmoothImage
+                          src={item.src}
+                          alt=""
+                          loading="eager"
+                          className="h-full w-full object-cover object-top"
+                        />
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-              <div
-                className="absolute inset-0 transition-colors duration-300"
-                style={{ backgroundColor: 'var(--bg-mosaic-scrim)' }}
-              />
-            </div>
-
-            <div
-              ref={lensDomeRef}
-              className="pointer-events-none fixed left-0 top-0 hidden h-[280px] w-[280px] overflow-hidden rounded-full opacity-0 transition-opacity duration-300 lg:block"
-              style={{
-                willChange: 'transform, opacity',
-                boxShadow:
-                  theme === 'dark'
-                    ? '0 40px 84px -8px rgba(0,0,0,0.85), 0 16px 36px -6px rgba(0,0,0,0.65), 0 0 32px -12px rgba(209,36,36,0.2)'
-                    : '0 36px 76px -10px rgba(10,10,10,0.42), 0 14px 30px -6px rgba(10,10,10,0.22)',
-              }}
-            >
-              <div
-                className="h-full w-full overflow-hidden rounded-full"
-                style={{
-                  filter: lensWarpUrl
-                    ? 'url(#liquid-lens-warp) saturate(1.22) contrast(1.08)'
-                    : 'saturate(1.22) contrast(1.08)',
-                }}
-              >
-                <div
-                  ref={lensInnerGridRef}
-                  className="grid grid-cols-4 gap-0 opacity-100 sm:grid-cols-6 lg:grid-cols-8"
-                >
-                  {heroMosaicItems.map((item, idx) => (
-                    <div key={`lens-${item.id}-${idx}`} className="h-full w-full overflow-hidden">
-                      <img
-                        src={item.src}
-                        alt=""
-                        loading="eager"
-                        decoding="async"
-                        className="h-full w-full object-cover object-top"
-                      />
-                    </div>
-                  ))}
+                  <div
+                    className="absolute inset-0 transition-colors duration-300"
+                    style={{ backgroundColor: 'var(--bg-mosaic-scrim)' }}
+                  />
                 </div>
-              </div>
-              <div
-                className="pointer-events-none absolute inset-0 rounded-full"
-                style={{
-                  backdropFilter: 'blur(7px) saturate(1.3)',
-                  WebkitBackdropFilter: 'blur(7px) saturate(1.3)',
-                  maskImage:
-                    'radial-gradient(circle, transparent 0%, transparent 56%, rgba(0,0,0,0.65) 78%, rgba(0,0,0,1) 100%)',
-                  WebkitMaskImage:
-                    'radial-gradient(circle, transparent 0%, transparent 56%, rgba(0,0,0,0.65) 78%, rgba(0,0,0,1) 100%)',
-                }}
-              />
-              <div
-                className="pointer-events-none absolute inset-0 rounded-full"
-                style={{
-                  boxShadow:
-                    theme === 'dark'
-                      ? 'inset 2px 1px 8px rgba(209,36,36,0.28), inset -2px -1px 8px rgba(120,190,255,0.18), inset 0 1px 10px rgba(239,238,235,0.26), inset 0 -18px 36px rgba(0,0,0,0.68)'
-                      : 'inset 2px 1px 6px rgba(255,95,95,0.22), inset -2px -1px 6px rgba(70,210,255,0.22), inset 0 3px 16px rgba(255,255,255,0.9), inset 0 -16px 32px rgba(0,0,0,0.32)',
-                }}
-              />
-            </div>
+
+                <div
+                  ref={lensDomeRef}
+                  className="pointer-events-none fixed left-0 top-0 h-[280px] w-[280px] overflow-hidden rounded-full opacity-0 transition-opacity duration-300"
+                  style={{
+                    willChange: 'transform, opacity',
+                    boxShadow:
+                      theme === 'dark'
+                        ? '0 40px 84px -8px rgba(0,0,0,0.85), 0 16px 36px -6px rgba(0,0,0,0.65), 0 0 32px -12px rgba(209,36,36,0.2)'
+                        : '0 36px 76px -10px rgba(10,10,10,0.42), 0 14px 30px -6px rgba(10,10,10,0.22)',
+                  }}
+                >
+                  <div
+                    className="h-full w-full overflow-hidden rounded-full"
+                    style={{
+                      filter: lensWarpUrl
+                        ? 'url(#liquid-lens-warp) saturate(1.22) contrast(1.08)'
+                        : 'saturate(1.22) contrast(1.08)',
+                    }}
+                  >
+                    <div
+                      ref={lensInnerGridRef}
+                      className="grid grid-cols-8 gap-0 opacity-100"
+                    >
+                      {heroMosaicItems.map((item, idx) => (
+                        <div key={`lens-${item.id}-${idx}`} className="h-full w-full overflow-hidden">
+                          <img
+                            src={item.src}
+                            alt=""
+                            loading="eager"
+                            decoding="async"
+                            className="h-full w-full object-cover object-top"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  {!IS_WEBKIT && (
+                    <div
+                      className="pointer-events-none absolute inset-0 rounded-full"
+                      style={{
+                        backdropFilter: 'blur(7px) saturate(1.3)',
+                        WebkitBackdropFilter: 'blur(7px) saturate(1.3)',
+                        maskImage:
+                          'radial-gradient(circle, transparent 0%, transparent 56%, rgba(0,0,0,0.65) 78%, rgba(0,0,0,1) 100%)',
+                        WebkitMaskImage:
+                          'radial-gradient(circle, transparent 0%, transparent 56%, rgba(0,0,0,0.65) 78%, rgba(0,0,0,1) 100%)',
+                      }}
+                    />
+                  )}
+                  <div
+                    className="pointer-events-none absolute inset-0 rounded-full"
+                    style={{
+                      boxShadow:
+                        theme === 'dark'
+                          ? 'inset 2px 1px 8px rgba(209,36,36,0.28), inset -2px -1px 8px rgba(120,190,255,0.18), inset 0 1px 10px rgba(239,238,235,0.26), inset 0 -18px 36px rgba(0,0,0,0.68)'
+                          : 'inset 2px 1px 6px rgba(255,95,95,0.22), inset -2px -1px 6px rgba(70,210,255,0.22), inset 0 3px 16px rgba(255,255,255,0.9), inset 0 -16px 32px rgba(0,0,0,0.32)',
+                    }}
+                  />
+                </div>
+              </>
+            )}
           </div>
         )}
 
         {/* Deep Studio Crimson Layer locked to Act 03 (#craft) */}
         <div
-          className="pointer-events-none absolute inset-0 transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+          ref={redLayerRef}
+          className="pointer-events-none absolute inset-0"
           style={{
-            opacity: redBlend,
+            opacity: 0,
             background: 'radial-gradient(circle at 52% 45%, #8d0b14 0%, #68040b 48%, #2e0004 100%)',
           }}
         />
-        <DesignGridOverlay opacity={redBlend} />
+        <div
+          ref={designGridRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-0 h-full w-full"
+          style={{ opacity: 0 }}
+        >
+          <DesignGridOverlay />
+        </div>
 
         {/* Minimal persistent scroll progress needle */}
         <div className="absolute inset-x-0 bottom-0 z-20 h-[3px] bg-[var(--border-subtle)]">
           <div
-            className="h-full transition-colors duration-300"
+            ref={progressNeedleRef}
+            className="h-full"
             style={{
-              width: `${(progress * 100).toFixed(2)}%`,
-              backgroundColor: redBlend > 0.45 ? '#FFFFFF' : 'var(--accent-primary)',
+              width: '0%',
+              backgroundColor: 'var(--accent-primary)',
             }}
           />
         </div>
@@ -1921,11 +2103,11 @@ export function UnifiedCameraHome() {
             <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-start">
               {/* Left 6 Cols on Desktop: Editorial Craft Statement + Tools + Interactive Kit Cards */}
               <div
+                ref={craftContentRef}
                 className="lg:col-span-6"
                 style={{
-                  opacity: Math.max(0.15, Math.min(1, (redBlend - 0.05) / 0.4)),
-                  transform: `translate3d(0, ${Math.round((1 - Math.min(1, (redBlend - 0.04) / 0.45)) * 20)}px, 0)`,
-                  transition: 'opacity 400ms ease, transform 500ms cubic-bezier(0.22,1,0.36,1)',
+                  opacity: 0.15,
+                  transform: 'translate3d(0, 20px, 0)',
                 }}
               >
                 <span className="inline-flex items-center gap-2 border border-white/30 bg-[#0D0D0B]/85 px-2.5 py-1 font-archivo text-[10px] font-medium tracking-[0.12em] uppercase text-white backdrop-blur-sm">
@@ -2134,7 +2316,7 @@ export function UnifiedCameraHome() {
 
             {/* Right: Theme-Aware Frosted Manifesto revealing 3D camera behind it */}
             <div
-              className="flex flex-col justify-between px-6 py-12 backdrop-blur-[6px] transition-colors duration-300 sm:px-10 sm:py-14 lg:col-span-7 lg:px-14 lg:py-14 xl:px-20"
+              className="webkit-no-heavy-blur webkit-bio-bg flex flex-col justify-between px-6 py-12 backdrop-blur-[6px] transition-colors duration-300 sm:px-10 sm:py-14 lg:col-span-7 lg:px-14 lg:py-14 xl:px-20"
               style={{
                 backgroundColor:
                   theme === 'dark' ? 'rgba(21, 21, 19, 0.72)' : 'rgba(239, 238, 235, 0.76)',
