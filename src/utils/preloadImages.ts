@@ -51,13 +51,7 @@ export function preloadImages(
         markDone();
       };
 
-      img.onload = () => {
-        if (typeof img.decode === 'function') {
-          img.decode().catch(() => undefined).finally(once);
-        } else {
-          once();
-        }
-      };
+      img.onload = once;
       img.onerror = once;
       img.src = url;
 

@@ -953,8 +953,8 @@ export function UnifiedCameraHome() {
     let introReadyAtMs: number | null = null;
     let loaderRevealed = prefersReduced || hasCompletedCameraIntro || isLoaderRevealed();
     let modelReady = engine.isModelReady;
-    const INTRO_WIRE_DRAW_MS = 650;
-    const INTRO_WIRE_HOLD_MS = 450;
+    const INTRO_WIRE_DRAW_MS = 600;
+    const INTRO_WIRE_HOLD_MS = 320;
     const INTRO_SOLID_FADE_MS = 1050;
 
     const tryStartIntro = () => {
@@ -1537,7 +1537,7 @@ export function UnifiedCameraHome() {
 
       const solidVis = clamp01(effectiveSolid);
       const nextSolidState: 'solid' | 'hidden' | number =
-        solidVis >= 0.99 ? 'solid' : solidVis <= 0.02 ? 'hidden' : Math.round(solidVis * 200) / 200;
+        solidVis >= 0.99 ? 'solid' : solidVis <= 0.02 ? 'hidden' : solidVis;
       if (nextSolidState !== lastSolidState) {
         lastSolidState = nextSolidState;
         for (let i = 0; i < trackedMaterials.length; i++) {

@@ -35,8 +35,8 @@ function preloadInBackground(urls: string[]) {
     }
   };
 
-  // Let the 3D wireframe intro play smoothly before starting background fetches
-  window.setTimeout(scheduleNext, 1400);
+  // Let the 3D wireframe-to-textured intro finish completely before background fetches
+  window.setTimeout(scheduleNext, 3200);
 }
 
 export function ApertureLoader() {
@@ -133,28 +133,21 @@ export function ApertureLoader() {
     let cancelled = false;
     let doneTimer = 0;
 
-    void preloadImages(
-      heroUrls,
-      (loaded, total) => {
-        if (cancelled) return;
-        setProgress(total > 0 ? Math.round((loaded / total) * 100) : 100);
-      },
-      3500
-    ).then(() => {
+    // Fast, smooth reveal once data is ready (no blocking image decode during spinner)
+    const revealTimer = window.setTimeout(() => {
       if (cancelled) return;
       setProgress(100);
-      // Reveal the page and trigger the 3D camera wireframe-first intro NOW
       markLoaderRevealed();
       setExiting(true);
-      // Phase 2: Silently preload grids, albums, and covers in background
-      preloadInBackground(deferredUrls);
+      preloadInBackground([...heroUrls, ...deferredUrls]);
       doneTimer = window.setTimeout(() => {
         if (!cancelled) setDone(true);
-      }, 460);
-    });
+      }, 420);
+    }, 360);
 
     return () => {
       cancelled = true;
+      window.clearTimeout(revealTimer);
       if (doneTimer) window.clearTimeout(doneTimer);
     };
   }, [done, isLoading, heroUrls, deferredUrls]);
