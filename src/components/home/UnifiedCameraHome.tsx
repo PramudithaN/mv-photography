@@ -11,6 +11,7 @@ import { MININDU_PHOTOS } from '../../data/minindu';
 import { SOUTHFRAME_PHOTOS } from '../../data/southframe';
 import { assetUrl } from '../../utils/assetPath';
 import { isWebKitEngine } from '../../utils/browser';
+import { isLoaderRevealed, onLoaderRevealed } from '../../utils/loaderGate';
 import { scrollToHomeSection } from '../../utils/scrollToSection';
 import { SmoothImage } from '../ui/SmoothImage';
 
@@ -949,40 +950,42 @@ export function UnifiedCameraHome() {
     const lightThemeEdgeColor = new THREE.Color(0x141412);
     const whiteEdgeColor = new THREE.Color(0xffffff);
 
-    const mountTimeMs = performance.now();
-    let introReadyAtMs: number | null = engine.isModelReady ? mountTimeMs : null;
-    const INTRO_WIRE_DRAW_MS = 600;
-    const INTRO_WIRE_HOLD_MS = 320;
+    let introReadyAtMs: number | null = null;
+    let loaderRevealed = prefersReduced || hasCompletedCameraIntro || isLoaderRevealed();
+    let modelReady = engine.isModelReady;
+    const INTRO_WIRE_DRAW_MS = 650;
+    const INTRO_WIRE_HOLD_MS = 450;
     const INTRO_SOLID_FADE_MS = 1050;
+
+    const tryStartIntro = () => {
+      if (disposed || introReadyAtMs !== null) return;
+      if (modelReady && loaderRevealed) {
+        introReadyAtMs = performance.now();
+      }
+    };
+
+    const unsubscribeLoader = onLoaderRevealed(() => {
+      loaderRevealed = true;
+      tryStartIntro();
+    });
 
     const onModelReady = () => {
       if (disposed) return;
-      introReadyAtMs = hasCompletedCameraIntro
-        ? performance.now()
-        : Math.max(performance.now(), mountTimeMs + 320);
+      modelReady = true;
+      tryStartIntro();
     };
 
-    let idleHandle = 0;
-    let delayTimer = 0;
-    let rafLoad = 0;
+    // Start GLB loading immediately behind the loader so the wireframe is ready the instant we reveal
     if (!engine.isModelReady) {
       engine.onReadyCallbacks.add(onModelReady);
-      if (engine.modelLoadStarted || hasCompletedCameraIntro) {
-        engine.startModelLoad();
-      } else {
-        rafLoad = requestAnimationFrame(() => {
-          if (disposed) return;
-          const win = window as Window & {
-            requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-          };
-          if (typeof win.requestIdleCallback === 'function') {
-            idleHandle = win.requestIdleCallback(() => engine.startModelLoad(), { timeout: 220 });
-          } else {
-            delayTimer = window.setTimeout(() => engine.startModelLoad(), 60);
-          }
-        });
-      }
+      engine.startModelLoad();
+    } else {
+      tryStartIntro();
     }
+
+    const idleHandle = 0;
+    const delayTimer = 0;
+    const rafLoad = 0;
 
     let lastResizeW = window.innerWidth;
     const handleResize = (force = false) => {
@@ -1626,6 +1629,7 @@ export function UnifiedCameraHome() {
 
     return () => {
       disposed = true;
+      unsubscribeLoader();
       engine.onReadyCallbacks.delete(onModelReady);
       if (rafLoad) cancelAnimationFrame(rafLoad);
       if (idleHandle) {

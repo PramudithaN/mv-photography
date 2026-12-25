@@ -1,9 +1,43 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePortfolio } from '../../context/PortfolioContext';
+import { markLoaderRevealed } from '../../utils/loaderGate';
 import { preloadImages } from '../../utils/preloadImages';
 
 const TICK_COUNT = 60;
 const TICKS = Array.from({ length: TICK_COUNT }, (_, i) => (i * 360) / TICK_COUNT);
+
+function preloadInBackground(urls: string[]) {
+  const unique = Array.from(new Set(urls.map((u) => (u || '').trim()).filter(Boolean)));
+  if (unique.length === 0) return;
+
+  const BATCH_SIZE = 4;
+  let cursor = 0;
+
+  const scheduleNext = () => {
+    if (cursor >= unique.length) return;
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+    };
+    const runBatch = () => {
+      const batch = unique.slice(cursor, cursor + BATCH_SIZE);
+      cursor += BATCH_SIZE;
+      void preloadImages(batch, undefined, 6000).then(() => {
+        if (cursor < unique.length) {
+          window.setTimeout(scheduleNext, 120);
+        }
+      });
+    };
+
+    if (typeof win.requestIdleCallback === 'function') {
+      win.requestIdleCallback(runBatch, { timeout: 1000 });
+    } else {
+      window.setTimeout(runBatch, 180);
+    }
+  };
+
+  // Let the 3D wireframe intro play smoothly before starting background fetches
+  window.setTimeout(scheduleNext, 1400);
+}
 
 export function ApertureLoader() {
   const {
@@ -18,7 +52,12 @@ export function ApertureLoader() {
   const [exiting, setExiting] = useState(false);
   const [done, setDone] = useState(() => {
     try {
-      return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduced) {
+        markLoaderRevealed();
+        return true;
+      }
+      return false;
     } catch {
       return false;
     }
@@ -26,49 +65,57 @@ export function ApertureLoader() {
   const [progress, setProgress] = useState(0);
   const startedPreloadRef = useRef(false);
 
-  // Collect all critical images visible across the homepage so they are fully
-  // downloaded & decoded before the loader reveals the site.
-  const criticalUrls = useMemo(() => {
-    if (isLoading) return [];
-    const urls: string[] = [];
+  // Phase 1: ONLY hero-visible images block the loader so the site opens fast.
+  const { heroUrls, deferredUrls } = useMemo(() => {
+    if (isLoading) return { heroUrls: [] as string[], deferredUrls: [] as string[] };
 
-    if (site.authorImage) urls.push(site.authorImage);
-    if (site.divisionCovers?.design) urls.push(site.divisionCovers.design);
-    if (site.divisionCovers?.southframe) urls.push(site.divisionCovers.southframe);
-    if (site.divisionCovers?.minindu) urls.push(site.divisionCovers.minindu);
+    const hero: string[] = [];
+    const deferred: string[] = [];
 
-    // Hero mosaic + contact sheet tiles + division leads
+    if (site.authorImage) hero.push(site.authorImage);
+    else if (mininduPhotos[3]?.src) hero.push(mininduPhotos[3].src);
+
+    // First 12 interleaved thumbnails for the hero mosaic above the fold
     const maxLen = Math.max(
       southframePhotos.length,
       designMoodboards.length,
       mininduPhotos.length
     );
-    for (let i = 0; i < maxLen && i < 16; i++) {
-      if (southframePhotos[i]) {
-        urls.push(southframePhotos[i].thumbSrc || southframePhotos[i].src);
-      }
-      if (designMoodboards[i]) {
-        urls.push(designMoodboards[i].thumbSrc || designMoodboards[i].src);
-      }
-      if (mininduPhotos[i]) {
-        urls.push(mininduPhotos[i].thumbSrc || mininduPhotos[i].src);
+    for (let i = 0; i < maxLen; i++) {
+      const candidates = [
+        southframePhotos[i] ? southframePhotos[i].thumbSrc || southframePhotos[i].src : '',
+        designMoodboards[i] ? designMoodboards[i].thumbSrc || designMoodboards[i].src : '',
+        mininduPhotos[i] ? mininduPhotos[i].thumbSrc || mininduPhotos[i].src : '',
+      ].filter(Boolean);
+
+      for (const src of candidates) {
+        if (hero.length < 12) {
+          hero.push(src);
+        } else {
+          deferred.push(src);
+        }
       }
     }
 
-    if (designProjects[0]?.coverImage) {
-      urls.push(designProjects[0].coverImage);
-    }
+    // Division covers, contact backdrop, and project covers load in background after reveal
+    if (site.divisionCovers?.design) deferred.unshift(site.divisionCovers.design);
+    if (site.divisionCovers?.southframe) deferred.unshift(site.divisionCovers.southframe);
+    if (site.divisionCovers?.minindu) deferred.unshift(site.divisionCovers.minindu);
 
-    // Contact section full background image
+    designProjects.forEach((proj) => {
+      if (proj.coverImage) deferred.push(proj.coverImage);
+    });
+
     const contactBg = southframePhotos[2]?.src || southframePhotos[0]?.src;
-    if (contactBg) urls.push(contactBg);
+    if (contactBg) deferred.push(contactBg);
 
-    // Bio portrait fallback
-    if (!site.authorImage && mininduPhotos[3]?.src) {
-      urls.push(mininduPhotos[3].src);
-    }
+    const heroSet = new Set(hero);
+    const uniqueDeferred = Array.from(new Set(deferred)).filter((u) => !heroSet.has(u));
 
-    return Array.from(new Set(urls.filter(Boolean)));
+    return {
+      heroUrls: Array.from(heroSet),
+      deferredUrls: uniqueDeferred,
+    };
   }, [
     isLoading,
     site.authorImage,
@@ -87,16 +134,20 @@ export function ApertureLoader() {
     let doneTimer = 0;
 
     void preloadImages(
-      criticalUrls,
+      heroUrls,
       (loaded, total) => {
         if (cancelled) return;
         setProgress(total > 0 ? Math.round((loaded / total) * 100) : 100);
       },
-      9000
+      3500
     ).then(() => {
       if (cancelled) return;
       setProgress(100);
+      // Reveal the page and trigger the 3D camera wireframe-first intro NOW
+      markLoaderRevealed();
       setExiting(true);
+      // Phase 2: Silently preload grids, albums, and covers in background
+      preloadInBackground(deferredUrls);
       doneTimer = window.setTimeout(() => {
         if (!cancelled) setDone(true);
       }, 460);
@@ -106,7 +157,7 @@ export function ApertureLoader() {
       cancelled = true;
       if (doneTimer) window.clearTimeout(doneTimer);
     };
-  }, [done, isLoading, criticalUrls]);
+  }, [done, isLoading, heroUrls, deferredUrls]);
 
   if (done) return null;
 
@@ -198,7 +249,7 @@ export function ApertureLoader() {
         </svg>
       </div>
 
-      {/* Minimal LOADING micro-label + real image preload progress */}
+      {/* Minimal LOADING micro-label + real hero image preload progress */}
       <div className="mt-4 flex flex-col items-center gap-2">
         <span className="font-archivo text-[10px] font-medium tracking-[0.22em] uppercase text-[var(--text-secondary)]">
           {isLoading ? 'Loading' : `Loading ${progress}%`}
