@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState, type ImgHTMLAttributes, type SyntheticEvent } from 'react';
+import { isWebKitEngine } from '../../utils/browser';
+
+const IS_WEBKIT = isWebKitEngine();
 
 interface SmoothImageProps extends ImgHTMLAttributes<HTMLImageElement> {
   wrapperClassName?: string;
@@ -42,7 +45,7 @@ export function SmoothImage({
 
   const handleImageLoad = (e: SyntheticEvent<HTMLImageElement>) => {
     const img = e.currentTarget;
-    if (typeof img.decode === 'function') {
+    if (!IS_WEBKIT && typeof img.decode === 'function') {
       img
         .decode()
         .catch(() => undefined)

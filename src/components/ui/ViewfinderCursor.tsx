@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useTheme } from '../../context/ThemeContext';
+import { isWebKitEngine } from '../../utils/browser';
+
+const IS_WEBKIT = isWebKitEngine();
 
 export function ViewfinderCursor() {
   const { pathname } = useLocation();
@@ -29,11 +32,26 @@ export function ViewfinderCursor() {
     let ringX = mouseX;
     let ringY = mouseY;
     let rafId = 0;
+    let running = false;
+
+    const wake = () => {
+      if (!running) {
+        running = true;
+        rafId = requestAnimationFrame(tick);
+      }
+    };
 
     const handleMove = (e: MouseEvent) => {
       mouseX = e.clientX;
       mouseY = e.clientY;
       setVisible(true);
+
+      if (IS_WEBKIT) {
+        if (dotRef.current) {
+          dotRef.current.style.transform = `translate3d(${mouseX}px, ${mouseY}px, 0) translate(-50%, -50%)`;
+        }
+        wake();
+      }
 
       const target = e.target as HTMLElement | null;
       const inInvertedDark = Boolean(target?.closest('[data-cursor-invert="true"]'));
@@ -62,24 +80,38 @@ export function ViewfinderCursor() {
     const handleLeave = () => setVisible(false);
 
     const tick = () => {
-      ringX += (mouseX - ringX) * 0.16;
-      ringY += (mouseY - ringY) * 0.16;
+      const dx = mouseX - ringX;
+      const dy = mouseY - ringY;
+      ringX += dx * 0.16;
+      ringY += dy * 0.16;
 
-      if (dotRef.current) {
+      if (!IS_WEBKIT && dotRef.current) {
         dotRef.current.style.transform = `translate3d(${mouseX}px, ${mouseY}px, 0) translate(-50%, -50%)`;
       }
       if (reticleRef.current) {
-        reticleRef.current.style.transform = `translate3d(${ringX}px, ${ringY}px, 0) translate(-50%, -50%)`;
+        reticleRef.current.style.transform = IS_WEBKIT
+          ? `translate3d(${ringX.toFixed(1)}px, ${ringY.toFixed(1)}px, 0) translate(-50%, -50%)`
+          : `translate3d(${ringX}px, ${ringY}px, 0) translate(-50%, -50%)`;
       }
 
-      rafId = requestAnimationFrame(tick);
+      if (!IS_WEBKIT || Math.abs(dx) > 0.25 || Math.abs(dy) > 0.25) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        ringX = mouseX;
+        ringY = mouseY;
+        running = false;
+        rafId = 0;
+      }
     };
 
     window.addEventListener('mousemove', handleMove, { passive: true });
     window.addEventListener('mousedown', handleReset, { passive: true });
     window.addEventListener('keydown', handleReset, { passive: true });
     document.addEventListener('mouseleave', handleLeave);
-    rafId = requestAnimationFrame(tick);
+    if (!IS_WEBKIT) {
+      running = true;
+      rafId = requestAnimationFrame(tick);
+    }
 
     return () => {
       document.body.classList.remove('custom-cursor-enabled');
@@ -87,7 +119,7 @@ export function ViewfinderCursor() {
       window.removeEventListener('mousedown', handleReset);
       window.removeEventListener('keydown', handleReset);
       document.removeEventListener('mouseleave', handleLeave);
-      cancelAnimationFrame(rafId);
+      if (rafId) cancelAnimationFrame(rafId);
     };
   }, [pathname, theme]);
 
@@ -112,9 +144,13 @@ export function ViewfinderCursor() {
           style={{
             width: hasLabel ? 92 : active ? 38 : 26,
             height: hasLabel ? 30 : active ? 38 : 26,
-            backgroundColor: hasLabel ? 'rgba(209, 36, 36, 0.28)' : 'transparent',
-            backdropFilter: hasLabel ? 'blur(8px)' : 'none',
-            WebkitBackdropFilter: hasLabel ? 'blur(8px)' : 'none',
+            backgroundColor: hasLabel
+              ? IS_WEBKIT
+                ? 'rgba(209, 36, 36, 0.88)'
+                : 'rgba(209, 36, 36, 0.28)'
+              : 'transparent',
+            backdropFilter: hasLabel && !IS_WEBKIT ? 'blur(8px)' : 'none',
+            WebkitBackdropFilter: hasLabel && !IS_WEBKIT ? 'blur(8px)' : 'none',
             borderRadius: '0px',
           }}
         >

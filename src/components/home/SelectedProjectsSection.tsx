@@ -3,7 +3,10 @@ import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
 import { usePortfolio } from '../../context/PortfolioContext';
 import { SmoothImage } from '../ui/SmoothImage';
+import { isWebKitEngine } from '../../utils/browser';
 import type { PhotoItem } from '../../types/portfolio';
+
+const IS_WEBKIT = isWebKitEngine();
 
 function DraggableAutoScrollRow({
   direction,
@@ -43,8 +46,15 @@ function DraggableAutoScrollRow({
 
     let rafId = 0;
     let lastTime = performance.now();
+    let isVisible = !IS_WEBKIT;
+    let running = false;
 
     const step = (now: number) => {
+      if (IS_WEBKIT && (!isVisible || document.hidden)) {
+        running = false;
+        rafId = 0;
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
       lastTime = now;
 
@@ -65,8 +75,40 @@ function DraggableAutoScrollRow({
       rafId = requestAnimationFrame(step);
     };
 
-    rafId = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(rafId);
+    if (!IS_WEBKIT) {
+      rafId = requestAnimationFrame(step);
+      return () => cancelAnimationFrame(rafId);
+    }
+
+    const syncLoop = () => {
+      if (isVisible && !document.hidden) {
+        if (!running) {
+          running = true;
+          lastTime = performance.now();
+          rafId = requestAnimationFrame(step);
+        }
+      } else if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+        running = false;
+      }
+    };
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        isVisible = Boolean(entry?.isIntersecting);
+        syncLoop();
+      },
+      { rootMargin: '120px 0px' }
+    );
+    observer.observe(el);
+    document.addEventListener('visibilitychange', syncLoop);
+
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', syncLoop);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, [direction, speedPxPerSec]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -114,6 +156,21 @@ function DraggableAutoScrollRow({
     st.down = false;
     st.dragging = false;
   };
+
+  // On Safari / WebKit, use GPU compositor-thread CSS transform marquee instead of
+  // JS scrollLeft mutation every frame (eliminates main-thread scroll-tree thrashing).
+  if (IS_WEBKIT) {
+    return (
+      <div className="marquee-row group/row w-full overflow-hidden select-none [contain:layout_paint]">
+        <div
+          className={`w-max ${direction === 'left' ? 'marquee-track-left' : 'marquee-track-right'}`}
+          style={{ willChange: 'transform' }}
+        >
+          {children}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -420,7 +477,7 @@ export function SelectedProjectsSection() {
   return (
     <section
       id="projects"
-      className="relative overflow-hidden border-t-[3px] border-[#D12424] py-20 text-[var(--text-primary)] backdrop-blur-[6px] transition-colors duration-300 lg:py-28"
+      className="webkit-no-heavy-blur webkit-archive-bg relative overflow-hidden border-t-[3px] border-[#D12424] py-20 text-[var(--text-primary)] backdrop-blur-[6px] transition-colors duration-300 lg:py-28"
       style={{ backgroundColor: 'var(--bg-archive)' }}
     >
       {/* Section Header */}
@@ -462,6 +519,7 @@ export function SelectedProjectsSection() {
                 <SmoothImage
                   src={portal.image}
                   alt={portal.imageAlt}
+                  loading={IS_WEBKIT ? 'eager' : undefined}
                   className="h-full w-full object-cover object-top transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05]"
                 />
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent opacity-80 transition-opacity duration-300 group-hover:opacity-65" />
@@ -555,6 +613,7 @@ export function SelectedProjectsSection() {
                         <SmoothImage
                           src={tile.src}
                           alt={tile.alt}
+                          loading={IS_WEBKIT ? 'eager' : undefined}
                           draggable={false}
                           className="h-full w-full object-cover object-top transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/row:grayscale group-hover/row:brightness-[0.82] group-hover:!grayscale-0 group-hover:!brightness-100 group-hover:scale-[1.05]"
                         />
@@ -588,6 +647,7 @@ export function SelectedProjectsSection() {
                         <SmoothImage
                           src={tile.src}
                           alt={tile.alt}
+                          loading={IS_WEBKIT ? 'eager' : undefined}
                           draggable={false}
                           className="h-full w-full object-cover transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/row:grayscale group-hover/row:brightness-[0.82] group-hover:!grayscale-0 group-hover:!brightness-100 group-hover:scale-[1.05]"
                         />

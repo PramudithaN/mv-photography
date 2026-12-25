@@ -1,12 +1,15 @@
 import { useEffect, useRef } from 'react';
 import Lenis from 'lenis';
+import { isWebKitEngine } from '../utils/browser';
 
 export function useLenis(disabled = false) {
   const lenisRef = useRef<Lenis | null>(null);
 
   useEffect(() => {
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (disabled || prefersReduced) {
+    // Safari / iOS WebKit already has hardware-composited inertial scrolling;
+    // hijacking wheel/touch events with Lenis fights WebKit's compositor and causes scroll jank.
+    if (disabled || prefersReduced || isWebKitEngine()) {
       return;
     }
 
