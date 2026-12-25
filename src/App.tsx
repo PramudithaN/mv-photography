@@ -3,7 +3,7 @@ import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { useLenis } from './hooks/useLenis';
 import { PortfolioProvider } from './context/PortfolioContext';
 import { ThemeProvider } from './context/ThemeContext';
-import { ApertureLoader } from './components/ui/ApertureLoader';
+import { ApertureLoader, ApertureOverlay, RouteTransitionLoader } from './components/ui/ApertureLoader';
 import { BackToTopButton } from './components/ui/BackToTopButton';
 import { SeasonalFrost } from './components/ui/SeasonalFrost';
 import { ViewfinderCursor } from './components/ui/ViewfinderCursor';
@@ -45,11 +45,12 @@ function AppShell() {
   return (
     <div className="film-grain min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)]">
       {!isAdmin && <ApertureLoader />}
+      {!isAdmin && <RouteTransitionLoader />}
       {!isAdmin && <SeasonalFrost />}
       <ScrollReset />
       <ViewfinderCursor />
       {!isAdmin && <Navbar />}
-      <Suspense fallback={<div className="min-h-screen bg-[var(--bg-primary)]" />}>
+      <Suspense fallback={<ApertureOverlay />}>
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/design" element={<DesignWorksPage />} />

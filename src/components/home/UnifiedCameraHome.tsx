@@ -13,6 +13,7 @@ import { assetUrl } from '../../utils/assetPath';
 import { isWebKitEngine } from '../../utils/browser';
 import { isLoaderRevealed, markModelReady, onLoaderRevealed } from '../../utils/loaderGate';
 import { scrollToHomeSection } from '../../utils/scrollToSection';
+import { SmoothImage } from '../ui/SmoothImage';
 
 const IS_WEBKIT = isWebKitEngine();
 
@@ -954,8 +955,9 @@ export function UnifiedCameraHome() {
     const lightThemeEdgeColor = new THREE.Color(0x141412);
     const whiteEdgeColor = new THREE.Color(0xffffff);
 
-    let introReadyAtMs: number | null = null;
-    let loaderRevealed = prefersReduced || hasCompletedCameraIntro || isLoaderRevealed();
+    const mountTimeMs = performance.now();
+    let introReadyAtMs: number | null = !IS_WEBKIT && engine.isModelReady ? mountTimeMs : null;
+    let loaderRevealed = !IS_WEBKIT || prefersReduced || hasCompletedCameraIntro || isLoaderRevealed();
     let modelReady = engine.isModelReady;
     const INTRO_WIRE_DRAW_MS = 600;
     const INTRO_WIRE_HOLD_MS = 320;
@@ -964,14 +966,20 @@ export function UnifiedCameraHome() {
     const tryStartIntro = () => {
       if (disposed || introReadyAtMs !== null) return;
       if (modelReady && loaderRevealed) {
-        introReadyAtMs = performance.now();
+        introReadyAtMs = IS_WEBKIT
+          ? performance.now()
+          : hasCompletedCameraIntro
+            ? performance.now()
+            : Math.max(performance.now(), mountTimeMs + 320);
       }
     };
 
-    const unsubscribeLoader = onLoaderRevealed(() => {
-      loaderRevealed = true;
-      tryStartIntro();
-    });
+    const unsubscribeLoader = IS_WEBKIT
+      ? onLoaderRevealed(() => {
+          loaderRevealed = true;
+          tryStartIntro();
+        })
+      : () => undefined;
 
     const onModelReady = () => {
       if (disposed) return;
@@ -979,17 +987,29 @@ export function UnifiedCameraHome() {
       tryStartIntro();
     };
 
-    // Start GLB loading immediately behind the loader so the wireframe is ready the instant we reveal
+    let idleHandle = 0;
+    let delayTimer = 0;
+    let rafLoad = 0;
     if (!engine.isModelReady) {
       engine.onReadyCallbacks.add(onModelReady);
-      engine.startModelLoad();
+      if (IS_WEBKIT || engine.modelLoadStarted || hasCompletedCameraIntro) {
+        engine.startModelLoad();
+      } else {
+        rafLoad = requestAnimationFrame(() => {
+          if (disposed) return;
+          const win = window as Window & {
+            requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+          };
+          if (typeof win.requestIdleCallback === 'function') {
+            idleHandle = win.requestIdleCallback(() => engine.startModelLoad(), { timeout: 220 });
+          } else {
+            delayTimer = window.setTimeout(() => engine.startModelLoad(), 60);
+          }
+        });
+      }
     } else {
       tryStartIntro();
     }
-
-    const idleHandle = 0;
-    const delayTimer = 0;
-    const rafLoad = 0;
 
     let lastResizeW = window.innerWidth;
     const handleResize = (force = false) => {
@@ -1833,13 +1853,22 @@ export function UnifiedCameraHome() {
                   >
                     {heroMosaicItems.map((item, idx) => (
                       <div key={`bg-mob-${item.id}-${idx}`} className="h-full w-full overflow-hidden">
-                        <img
-                          src={item.src}
-                          alt=""
-                          loading="eager"
-                          decoding="async"
-                          className="h-full w-full object-cover object-top"
-                        />
+                        {IS_WEBKIT ? (
+                          <img
+                            src={item.src}
+                            alt=""
+                            loading="eager"
+                            decoding="async"
+                            className="h-full w-full object-cover object-top"
+                          />
+                        ) : (
+                          <SmoothImage
+                            src={item.src}
+                            alt=""
+                            loading="eager"
+                            className="h-full w-full object-cover object-top"
+                          />
+                        )}
                       </div>
                     ))}
                   </div>
@@ -1872,13 +1901,22 @@ export function UnifiedCameraHome() {
                   >
                     {heroMosaicItems.map((item, idx) => (
                       <div key={`bg-${item.id}-${idx}`} className="h-full w-full overflow-hidden">
-                        <img
-                          src={item.src}
-                          alt=""
-                          loading="eager"
-                          decoding="async"
-                          className="h-full w-full object-cover object-top"
-                        />
+                        {IS_WEBKIT ? (
+                          <img
+                            src={item.src}
+                            alt=""
+                            loading="eager"
+                            decoding="async"
+                            className="h-full w-full object-cover object-top"
+                          />
+                        ) : (
+                          <SmoothImage
+                            src={item.src}
+                            alt=""
+                            loading="eager"
+                            className="h-full w-full object-cover object-top"
+                          />
+                        )}
                       </div>
                     ))}
                   </div>

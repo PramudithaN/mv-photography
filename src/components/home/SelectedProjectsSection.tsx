@@ -519,7 +519,7 @@ export function SelectedProjectsSection() {
                 <SmoothImage
                   src={portal.image}
                   alt={portal.imageAlt}
-                  loading="eager"
+                  loading={IS_WEBKIT ? 'eager' : undefined}
                   className="h-full w-full object-cover object-top transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05]"
                 />
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent opacity-80 transition-opacity duration-300 group-hover:opacity-65" />
@@ -613,7 +613,7 @@ export function SelectedProjectsSection() {
                         <SmoothImage
                           src={tile.src}
                           alt={tile.alt}
-                          loading="eager"
+                          loading={IS_WEBKIT ? 'eager' : undefined}
                           draggable={false}
                           className="h-full w-full object-cover object-top transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/row:grayscale group-hover/row:brightness-[0.82] group-hover:!grayscale-0 group-hover:!brightness-100 group-hover:scale-[1.05]"
                         />
@@ -647,7 +647,7 @@ export function SelectedProjectsSection() {
                         <SmoothImage
                           src={tile.src}
                           alt={tile.alt}
-                          loading="eager"
+                          loading={IS_WEBKIT ? 'eager' : undefined}
                           draggable={false}
                           className="h-full w-full object-cover transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/row:grayscale group-hover/row:brightness-[0.82] group-hover:!grayscale-0 group-hover:!brightness-100 group-hover:scale-[1.05]"
                         />
