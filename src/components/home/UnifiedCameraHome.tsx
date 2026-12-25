@@ -1414,7 +1414,9 @@ export function UnifiedCameraHome() {
     let lastTimeMs = performance.now();
     let rafId = 0;
     let lastDrawProgress = -1;
+    let lastWireCount = -1;
     let lastSolidState: 'solid' | 'hidden' | number = -1;
+    let lastTrackedCount = -1;
     let lastPct = -1;
     let lastRed = -1;
     let lastHeroFade = -1;
@@ -1527,8 +1529,9 @@ export function UnifiedCameraHome() {
       wireframeMat.color.copy(wireTargetEdge).lerp(whiteEdgeColor, onDarkCanvas);
       wireframeMat.visible = drawProgress > 0.01;
       wireframeMat.opacity = wireEase * (onDarkCanvas > 0.3 ? 0.24 : 0.34);
-      if (Math.abs(drawProgress - lastDrawProgress) > 0.001) {
+      if (Math.abs(drawProgress - lastDrawProgress) > 0.001 || wireGeometries.length !== lastWireCount) {
         lastDrawProgress = drawProgress;
+        lastWireCount = wireGeometries.length;
         for (let i = 0; i < wireGeometries.length; i++) {
           const wg = wireGeometries[i];
           wg.geo.setDrawRange(0, Math.floor((wg.maxCount / 2) * drawProgress) * 2);
@@ -1538,8 +1541,9 @@ export function UnifiedCameraHome() {
       const solidVis = clamp01(effectiveSolid);
       const nextSolidState: 'solid' | 'hidden' | number =
         solidVis >= 0.99 ? 'solid' : solidVis <= 0.02 ? 'hidden' : solidVis;
-      if (nextSolidState !== lastSolidState) {
+      if (nextSolidState !== lastSolidState || trackedMaterials.length !== lastTrackedCount) {
         lastSolidState = nextSolidState;
+        lastTrackedCount = trackedMaterials.length;
         for (let i = 0; i < trackedMaterials.length; i++) {
           const entry = trackedMaterials[i];
           if (nextSolidState === 'solid') {

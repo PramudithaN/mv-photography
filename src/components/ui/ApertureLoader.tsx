@@ -62,8 +62,22 @@ export function ApertureLoader() {
       return false;
     }
   });
-  const [progress, setProgress] = useState(0);
+  const [progress, setProgress] = useState(12);
   const startedPreloadRef = useRef(false);
+
+  // Smooth continuous trickle progress while waiting for data so the bar never
+  // looks frozen at the start: moves briskly to ~78%, then finalizes cleanly to 100%.
+  useEffect(() => {
+    if (done || exiting) return;
+    const interval = window.setInterval(() => {
+      setProgress((prev) => {
+        if (prev >= 82) return prev;
+        const step = Math.max(0.6, (82 - prev) * 0.11);
+        return Math.min(82, prev + step);
+      });
+    }, 55);
+    return () => window.clearInterval(interval);
+  }, [done, exiting]);
 
   // Phase 1: ONLY hero-visible images block the loader so the site opens fast.
   const { heroUrls, deferredUrls } = useMemo(() => {
@@ -131,19 +145,20 @@ export function ApertureLoader() {
     startedPreloadRef.current = true;
 
     let cancelled = false;
+    let revealTimer = 0;
     let doneTimer = 0;
 
-    // Fast, smooth reveal once data is ready (no blocking image decode during spinner)
-    const revealTimer = window.setTimeout(() => {
+    // Glide to 100% smoothly once data is ready, then reveal straight into the 3D wireframe intro
+    setProgress(100);
+    revealTimer = window.setTimeout(() => {
       if (cancelled) return;
-      setProgress(100);
       markLoaderRevealed();
       setExiting(true);
       preloadInBackground([...heroUrls, ...deferredUrls]);
       doneTimer = window.setTimeout(() => {
         if (!cancelled) setDone(true);
       }, 420);
-    }, 360);
+    }, 240);
 
     return () => {
       cancelled = true;
@@ -242,15 +257,15 @@ export function ApertureLoader() {
         </svg>
       </div>
 
-      {/* Minimal LOADING micro-label + real hero image preload progress */}
+      {/* Minimal LOADING micro-label + smooth progress bar */}
       <div className="mt-4 flex flex-col items-center gap-2">
         <span className="font-archivo text-[10px] font-medium tracking-[0.22em] uppercase text-[var(--text-secondary)]">
-          {isLoading ? 'Loading' : `Loading ${progress}%`}
+          Loading {Math.round(progress)}%
         </span>
         <div className="h-[1.5px] w-28 overflow-hidden bg-[var(--border-subtle)]">
           <div
-            className="h-full bg-[#D12424] transition-[width] duration-200 ease-out"
-            style={{ width: `${isLoading ? 8 : Math.max(8, progress)}%` }}
+            className="h-full bg-[#D12424] transition-[width] duration-150 ease-out"
+            style={{ width: `${Math.round(progress)}%` }}
           />
         </div>
       </div>
