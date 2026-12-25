@@ -6,6 +6,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { ApertureLoader } from './components/ui/ApertureLoader';
 import { BackToTopButton } from './components/ui/BackToTopButton';
 import { SeasonalFrost } from './components/ui/SeasonalFrost';
+import { NewYearCelebration } from './components/ui/NewYearCelebration';
 import { ViewfinderCursor } from './components/ui/ViewfinderCursor';
 import { Navbar } from './components/layout/Navbar';
 import { Footer } from './components/layout/Footer';
@@ -46,6 +47,7 @@ function AppShell() {
     <div className="film-grain min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)]">
       {!isAdmin && <ApertureLoader />}
       {!isAdmin && <SeasonalFrost />}
+      {!isAdmin && <NewYearCelebration />}
       <ScrollReset />
       <ViewfinderCursor />
       {!isAdmin && <Navbar />}
