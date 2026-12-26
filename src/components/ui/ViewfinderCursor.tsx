@@ -10,6 +10,8 @@ export function ViewfinderCursor() {
   const { theme } = useTheme();
   const reticleRef = useRef<HTMLDivElement | null>(null);
   const dotRef = useRef<HTMLDivElement | null>(null);
+  const lastPosRef = useRef<{ x: number; y: number } | null>(null);
+  const visibleRef = useRef(false);
   const [label, setLabel] = useState<string>('');
   const [active, setActive] = useState(false);
   const [isLightSurface, setIsLightSurface] = useState(false);
@@ -27,8 +29,8 @@ export function ViewfinderCursor() {
 
     document.body.classList.add('custom-cursor-enabled');
 
-    let mouseX = window.innerWidth / 2;
-    let mouseY = window.innerHeight / 2;
+    let mouseX = lastPosRef.current?.x ?? window.innerWidth / 2;
+    let mouseY = lastPosRef.current?.y ?? window.innerHeight / 2;
     let ringX = mouseX;
     let ringY = mouseY;
     let rafId = 0;
@@ -44,7 +46,17 @@ export function ViewfinderCursor() {
     const handleMove = (e: MouseEvent) => {
       mouseX = e.clientX;
       mouseY = e.clientY;
-      setVisible(true);
+      lastPosRef.current = { x: mouseX, y: mouseY };
+
+      if (!visibleRef.current) {
+        visibleRef.current = true;
+        ringX = mouseX;
+        ringY = mouseY;
+        if (reticleRef.current) {
+          reticleRef.current.style.transform = `translate3d(${ringX.toFixed(1)}px, ${ringY.toFixed(1)}px, 0) translate(-50%, -50%)`;
+        }
+        setVisible(true);
+      }
 
       if (dotRef.current) {
         dotRef.current.style.transform = `translate3d(${mouseX}px, ${mouseY}px, 0) translate(-50%, -50%)`;
@@ -75,7 +87,10 @@ export function ViewfinderCursor() {
       setActive(false);
     };
 
-    const handleLeave = () => setVisible(false);
+    const handleLeave = () => {
+      visibleRef.current = false;
+      setVisible(false);
+    };
 
     const tick = () => {
       const dx = mouseX - ringX;
