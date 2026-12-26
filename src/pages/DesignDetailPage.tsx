@@ -1,10 +1,15 @@
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { usePortfolio } from '../context/PortfolioContext';
+import { SmoothImage } from '../components/ui/SmoothImage';
 
 export function DesignDetailPage() {
-  const { designProjects, site } = usePortfolio();
+  const { designProjects, site, isLoading } = usePortfolio();
   const { slug } = useParams<{ slug: string }>();
+
+  if (isLoading && designProjects.length === 0) {
+    return <main className="min-h-screen bg-[var(--bg-primary)] pt-24 pb-24" />;
+  }
 
   if (designProjects.length === 0) {
     return (
@@ -117,10 +122,12 @@ export function DesignDetailPage() {
 
         {/* Hero Visual Plate */}
         <div className="mt-12 overflow-hidden border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-          <img
+          <SmoothImage
             src={project.coverImage}
             alt={project.title}
-            className="aspect-[16/10] w-full object-cover"
+            priority
+            wrapperClassName="relative aspect-[16/10] w-full overflow-hidden"
+            className="h-full w-full object-cover"
           />
         </div>
 
@@ -205,11 +212,12 @@ export function DesignDetailPage() {
                 </div>
 
                 <div className="mt-8 overflow-hidden bg-[#141417]">
-                  <img
+                  <SmoothImage
                     src={plate.src}
                     alt={plate.caption}
-                    loading="lazy"
-                    className="aspect-[16/10] w-full object-cover"
+                    priority={index < 2}
+                    wrapperClassName="relative aspect-[16/10] w-full overflow-hidden"
+                    className="h-full w-full object-cover"
                   />
                 </div>
 

@@ -47,6 +47,9 @@ export function PhotoGalleryView({
   const [viewMode, setViewMode] = useState<'grid' | 'albums'>('grid');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [visibleCount, setVisibleCount] = useState(GRID_BATCH_SIZE);
+  const [isMobileGrid, setIsMobileGrid] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 640 : false
+  );
   const [desktopCols, setDesktopCols] = useState(() =>
     typeof window === 'undefined' ? 3 : getDesktopColCount(window.innerWidth)
   );
@@ -55,6 +58,8 @@ export function PhotoGalleryView({
 
   useEffect(() => {
     const onResize = () => {
+      const mobile = window.innerWidth < 640;
+      setIsMobileGrid((prev) => (prev === mobile ? prev : mobile));
       const next = getDesktopColCount(window.innerWidth);
       setDesktopCols((prev) => (prev === next ? prev : next));
     };
@@ -225,6 +230,9 @@ export function PhotoGalleryView({
                     : 'images/southframe/southframes-logo.avif',
                 )}
                 alt="Southframes by Minindu"
+                loading="eager"
+                fetchPriority="high"
+                decoding="sync"
                 className="h-14 w-auto max-w-[85vw] object-contain sm:h-20"
               />
               <span
@@ -276,6 +284,9 @@ export function PhotoGalleryView({
                       : 'images/minindu/minindu-logo.avif',
                   )}
                   alt="Minindu Vithanage Photography"
+                  loading="eager"
+                  fetchPriority="high"
+                  decoding="sync"
                   className="h-12 w-auto max-w-[80vw] object-contain sm:h-16"
                 />
 
@@ -494,10 +505,10 @@ export function PhotoGalleryView({
           key={`${selectedCategory}-${selectedAlbumId ?? 'all'}-${viewMode}`}
           className="bg-[#0D0D0B] sm:bg-transparent"
         >
-          {/* Mobile (< sm): Instagram-style multi-column grid with 2px black bars */}
+          {isMobileGrid ? (
           <div
             ref={gridRef}
-            className="grid w-full gap-[2px] bg-[#0D0D0B] p-[2px] [grid-template-columns:repeat(auto-fill,minmax(115px,1fr))] sm:hidden"
+            className="grid w-full gap-[2px] bg-[#0D0D0B] p-[2px] [grid-template-columns:repeat(auto-fill,minmax(115px,1fr))]"
           >
             {filtered.slice(0, visibleCount).map((photo, realIdx) => (
               <article
@@ -512,25 +523,28 @@ export function PhotoGalleryView({
                   }
                 }}
                 data-cursor="INSPECT"
-                style={{
-                  contentVisibility: 'auto',
-                  containIntrinsicSize: '140px 175px',
-                }}
+                style={
+                  realIdx < GRID_BATCH_SIZE
+                    ? undefined
+                    : {
+                        contentVisibility: 'auto',
+                        containIntrinsicSize: '140px 175px',
+                      }
+                }
                 className="gallery-plate group relative block w-full cursor-pointer overflow-hidden bg-transparent active:scale-[0.98]"
               >
                 <SmoothImage
                   src={photo.thumbSrc || photo.src}
                   alt={photo.alt}
-                  priority={realIdx < 9}
+                  priority={realIdx < GRID_BATCH_SIZE}
                   wrapperClassName="relative aspect-[4/5] w-full overflow-hidden"
                   className="block h-full w-full object-cover object-top"
                 />
               </article>
             ))}
           </div>
-
-          {/* Desktop / Tablet (sm+): Stable explicit masonry columns (appending batches never reflows existing photos) */}
-          <div className="hidden w-full items-start sm:flex">
+          ) : (
+          <div className="flex w-full items-start">
             {Array.from({ length: desktopCols }).map((_, colIdx) => (
               <div key={`col-${colIdx}`} className="flex min-w-0 flex-1 flex-col">
                 {filtered
@@ -550,16 +564,20 @@ export function PhotoGalleryView({
                         }
                       }}
                       data-cursor="INSPECT"
-                      style={{
-                        contentVisibility: 'auto',
-                        containIntrinsicSize: '340px 380px',
-                      }}
+                      style={
+                        realIdx < GRID_BATCH_SIZE
+                          ? undefined
+                          : {
+                              contentVisibility: 'auto',
+                              containIntrinsicSize: '340px 380px',
+                            }
+                      }
                       className="gallery-plate group relative block w-full cursor-pointer overflow-hidden bg-transparent"
                     >
                       <SmoothImage
                         src={photo.thumbSrc || photo.src}
                         alt={photo.alt}
-                        priority={realIdx < 8}
+                        priority={realIdx < GRID_BATCH_SIZE}
                         loadingMinHeightClass="min-h-[220px]"
                         wrapperClassName="relative w-full overflow-hidden"
                         className="block h-auto w-full transition-transform duration-700 ease-out group-hover:scale-[1.03]"
@@ -579,6 +597,7 @@ export function PhotoGalleryView({
               </div>
             ))}
           </div>
+          )}
           {visibleCount < filtered.length && (
             <div ref={sentinelRef} className="h-6 w-full" aria-hidden="true" />
           )}

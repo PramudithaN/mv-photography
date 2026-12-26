@@ -101,6 +101,40 @@ interface PortfolioContextValue extends PortfolioStoreData {
 }
 
 const STORAGE_KEY = 'mv_portfolio_cms_v1';
+const REMOTE_CACHE_KEY = 'mv_portfolio_swr_v1';
+
+function readRemoteCache(): PortfolioStoreData | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(REMOTE_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PortfolioStoreData>;
+    if (!parsed || !parsed.site || !Array.isArray(parsed.southframePhotos)) return null;
+    return {
+      site: {
+        ...DEFAULT_DATA.site,
+        ...parsed.site,
+        socials: normalizeSocials(parsed.site.socials ?? []),
+      },
+      albums: Array.isArray(parsed.albums) ? parsed.albums : [],
+      southframePhotos: Array.isArray(parsed.southframePhotos) ? parsed.southframePhotos : [],
+      mininduPhotos: Array.isArray(parsed.mininduPhotos) ? parsed.mininduPhotos : [],
+      designMoodboards: Array.isArray(parsed.designMoodboards) ? parsed.designMoodboards : [],
+      designProjects: Array.isArray(parsed.designProjects) ? parsed.designProjects : [],
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeRemoteCache(next: PortfolioStoreData): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(REMOTE_CACHE_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 const DEFAULT_DATA: PortfolioStoreData = {
   site: {
@@ -525,10 +559,13 @@ function mapProjectFromDb(row: Record<string, unknown>): DesignProject {
 const PortfolioContext = createContext<PortfolioContextValue | null>(null);
 
 export function PortfolioProvider({ children }: { children: ReactNode }) {
+  const initialRemoteCache = isSupabaseConfigured ? readRemoteCache() : null;
   const [data, setData] = useState<PortfolioStoreData>(() =>
-    isSupabaseConfigured ? REMOTE_LOADING_DATA : loadLocalData()
+    isSupabaseConfigured ? (initialRemoteCache ?? REMOTE_LOADING_DATA) : loadLocalData()
   );
-  const [isLoading, setIsLoading] = useState<boolean>(isSupabaseConfigured);
+  const [isLoading, setIsLoading] = useState<boolean>(
+    isSupabaseConfigured && !initialRemoteCache
+  );
   const [syncError, setSyncError] = useState<string>('');
 
   // Persist locally only when running in mock mode
@@ -548,7 +585,9 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
 
     async function loadFromSupabase() {
-      setIsLoading(true);
+      if (!readRemoteCache()) {
+        setIsLoading(true);
+      }
       setSyncError('');
       try {
         const [siteRes, albumsOrderedRes, photosRes, moodboardsRes, projectsRes] = await Promise.all([
@@ -600,14 +639,16 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
           mapProjectFromDb(r as Record<string, unknown>)
         );
 
-        setData({
+        const nextStore: PortfolioStoreData = {
           site: resolvedSite,
           albums: remoteAlbums,
           southframePhotos: remoteSouthframe,
           mininduPhotos: remoteMinindu,
           designMoodboards: remoteMoodboards,
           designProjects: remoteProjects,
-        });
+        };
+        setData(nextStore);
+        writeRemoteCache(nextStore);
       } catch (err) {
         if (!cancelled) {
           setSyncError(err instanceof Error ? err.message : 'Failed to load data from Supabase.');

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   X,
   ChevronLeft,
@@ -10,9 +10,9 @@ import {
   Aperture,
   MapPin,
   Calendar,
-  Loader2,
 } from 'lucide-react';
 import type { PhotoItem } from '../../types/portfolio';
+import { DiffusionLightboxImage } from '../ui/DiffusionLightboxImage';
 
 interface ExifLightboxProps {
   photos: PhotoItem[];
@@ -31,29 +31,41 @@ export function ExifLightbox({
 }: ExifLightboxProps) {
   const [zoomed, setZoomed] = useState(false);
   const [exifExpanded, setExifExpanded] = useState(false);
-  // URL of the frame that has fully decoded. Loading is derived from this, so the
-  // spinner is shown on the very first render after navigating (no stale frame).
-  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+  const [navDirection, setNavDirection] = useState<-1 | 0 | 1>(0);
   const touchStartXRef = useRef<number | null>(null);
 
   const isOpen = currentIndex !== null && currentIndex >= 0 && currentIndex < photos.length;
   const current = isOpen ? photos[currentIndex] : null;
-  const imageLoading = Boolean(current && loadedSrc !== current.src);
-  const placeholderSrc = current?.thumbSrc && current.thumbSrc !== current.src ? current.thumbSrc : null;
 
   useEffect(() => {
     setZoomed(false);
     setExifExpanded(false);
-  }, [currentIndex]);
+    if (!isOpen) {
+      setNavDirection(0);
+    }
+  }, [currentIndex, isOpen]);
 
-  // Preload adjacent frames for smoother switching
-  useEffect(() => {
+  const goPrev = useCallback(() => {
+    if (currentIndex === null || photos.length === 0) return;
+    setNavDirection(-1);
+    onNavigate((currentIndex - 1 + photos.length) % photos.length);
+  }, [currentIndex, photos.length, onNavigate]);
+
+  const goNext = useCallback(() => {
+    if (currentIndex === null || photos.length === 0) return;
+    setNavDirection(1);
+    onNavigate((currentIndex + 1) % photos.length);
+  }, [currentIndex, photos.length, onNavigate]);
+
+  // Warm adjacent frames only after the active frame reveals so bandwidth isn't split
+  const preloadNeighbors = useCallback(() => {
     if (!isOpen || currentIndex === null || photos.length <= 1) return;
     const prev = photos[(currentIndex - 1 + photos.length) % photos.length];
     const next = photos[(currentIndex + 1) % photos.length];
     [prev?.src, next?.src].forEach((url) => {
       if (!url) return;
       const preload = new Image();
+      preload.decoding = 'async';
       preload.src = url;
     });
   }, [isOpen, currentIndex, photos]);
@@ -70,9 +82,9 @@ export function ExifLightbox({
       if (e.key === 'Escape') {
         onClose();
       } else if (e.key === 'ArrowRight') {
-        onNavigate((currentIndex + 1) % photos.length);
+        goNext();
       } else if (e.key === 'ArrowLeft') {
-        onNavigate((currentIndex - 1 + photos.length) % photos.length);
+        goPrev();
       } else if (e.key.toLowerCase() === 'z') {
         setZoomed((z) => !z);
       }
@@ -84,12 +96,9 @@ export function ExifLightbox({
       document.documentElement.style.overflow = prevHtmlOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [isOpen, currentIndex, photos.length, onClose, onNavigate]);
+  }, [isOpen, currentIndex, onClose, goNext, goPrev]);
 
   if (!isOpen || !current || currentIndex === null) return null;
-
-  const goPrev = () => onNavigate((currentIndex - 1 + photos.length) % photos.length);
-  const goNext = () => onNavigate((currentIndex + 1) % photos.length);
 
   return (
     <div
@@ -170,56 +179,24 @@ export function ExifLightbox({
           <ChevronLeft className="h-5 w-5" />
         </button>
 
-        {/* Photo Canvas */}
-        <div
-          onClick={() => setZoomed((z) => !z)}
-          className={`relative flex min-h-[160px] min-w-[160px] items-center justify-center transition-all duration-300 ease-out ${
-            zoomed ? 'cursor-zoom-out' : 'max-h-full max-w-full cursor-zoom-in'
-          }`}
-        >
-          {imageLoading && placeholderSrc && (
-            <img
-              key={`ph-${current.id}`}
-              src={placeholderSrc}
-              alt=""
-              aria-hidden="true"
-              className="pointer-events-none h-[66vh] w-auto max-h-[66vh] max-w-full border border-[var(--border-subtle)] object-contain blur-[6px] brightness-75 sm:max-w-[82vw]"
-            />
-          )}
-          {imageLoading && (
-            <div
-              role="status"
-              aria-label="Loading photograph"
-              className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2.5 bg-[#0D0D0B]/40"
-            >
-              <Loader2 className="h-7 w-7 animate-spin text-[var(--accent-bright)]" />
-              <span className="font-mono text-[10px] tracking-[0.18em] uppercase text-white/85">
-                Loading frame {String(currentIndex + 1).padStart(2, '0')}...
-              </span>
-            </div>
-          )}
-          <img
-            key={current.id}
-            src={current.src}
-            alt={current.alt}
-            decoding="async"
-            ref={(el) => {
-              // Cached images may already be complete before onLoad is attached.
-              if (el && el.complete && el.naturalWidth > 0 && loadedSrc !== current.src) {
-                setLoadedSrc(current.src);
-              }
-            }}
-            onLoad={() => setLoadedSrc(current.src)}
-            onError={() => setLoadedSrc(current.src)}
-            className={`${
-              zoomed
-                ? 'h-auto w-[145vw] max-w-none border border-[var(--border-subtle)] object-contain shadow-2xl sm:w-auto sm:max-h-[92vh]'
-                : 'max-h-[66vh] max-w-full border border-[var(--border-subtle)] object-contain shadow-2xl sm:max-w-[82vw]'
-            } transition-opacity duration-200 ${
-              imageLoading ? `opacity-0 ${placeholderSrc ? 'absolute' : ''}` : 'opacity-100'
-            }`}
-          />
-        </div>
+        {/* Gemini Diffusion Photo Canvas */}
+        <DiffusionLightboxImage
+          itemKey={current.id}
+          src={current.src}
+          thumbSrc={current.thumbSrc}
+          alt={current.alt}
+          aspect={current.aspect}
+          direction={navDirection}
+          loadingLabel={`Developing frame ${String(currentIndex + 1).padStart(2, '0')}`}
+          zoomed={zoomed}
+          onStageClick={() => setZoomed((z) => !z)}
+          onReady={preloadNeighbors}
+          imgClassName={
+            zoomed
+              ? 'h-auto w-[145vw] max-w-none border border-[var(--border-subtle)] object-contain shadow-2xl sm:w-auto sm:max-h-[92vh]'
+              : 'max-h-[66vh] max-w-full border border-[var(--border-subtle)] object-contain shadow-2xl sm:max-w-[82vw]'
+          }
+        />
 
         {/* Next Arrow (Desktop) */}
         <button

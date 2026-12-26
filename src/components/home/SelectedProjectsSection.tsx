@@ -46,11 +46,11 @@ function DraggableAutoScrollRow({
 
     let rafId = 0;
     let lastTime = performance.now();
-    let isVisible = !IS_WEBKIT;
+    let isVisible = false;
     let running = false;
 
     const step = (now: number) => {
-      if (IS_WEBKIT && (!isVisible || document.hidden)) {
+      if (!isVisible || document.hidden) {
         running = false;
         rafId = 0;
         return;
@@ -74,11 +74,6 @@ function DraggableAutoScrollRow({
 
       rafId = requestAnimationFrame(step);
     };
-
-    if (!IS_WEBKIT) {
-      rafId = requestAnimationFrame(step);
-      return () => cancelAnimationFrame(rafId);
-    }
 
     const syncLoop = () => {
       if (isVisible && !document.hidden) {

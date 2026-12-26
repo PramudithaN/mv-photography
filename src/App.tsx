@@ -11,19 +11,11 @@ import { ViewfinderCursor } from './components/ui/ViewfinderCursor';
 import { Navbar } from './components/layout/Navbar';
 import { Footer } from './components/layout/Footer';
 import { HomePage } from './pages/HomePage';
+import { DesignWorksPage } from './pages/DesignWorksPage';
+import { DesignDetailPage } from './pages/DesignDetailPage';
+import { SouthframePage } from './pages/SouthframePage';
+import { MininduPhotoPage } from './pages/MininduPhotoPage';
 
-const SouthframePage = lazy(() =>
-  import('./pages/SouthframePage').then((m) => ({ default: m.SouthframePage }))
-);
-const MininduPhotoPage = lazy(() =>
-  import('./pages/MininduPhotoPage').then((m) => ({ default: m.MininduPhotoPage }))
-);
-const DesignDetailPage = lazy(() =>
-  import('./pages/DesignDetailPage').then((m) => ({ default: m.DesignDetailPage }))
-);
-const DesignWorksPage = lazy(() =>
-  import('./pages/DesignWorksPage').then((m) => ({ default: m.DesignWorksPage }))
-);
 const AdminPage = lazy(() =>
   import('./pages/AdminPage').then((m) => ({ default: m.AdminPage }))
 );

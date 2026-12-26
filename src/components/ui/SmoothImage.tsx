@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ImgHTMLAttributes, type SyntheticEvent } from 'react';
 import { isWebKitEngine } from '../../utils/browser';
+import { isImagePreloaded, markImagePreloaded } from '../../utils/preloadImages';
 
 const IS_WEBKIT = isWebKitEngine();
 
@@ -14,7 +15,7 @@ interface SmoothImageProps extends ImgHTMLAttributes<HTMLImageElement> {
 /**
  * Renders an image with an editorial pulse placeholder, off-thread decode(),
  * and a smooth opacity fade-in once ready, preventing pop-in or scroll jank.
- * Cached images (`img.complete`) appear immediately with zero flicker.
+ * Preloaded or cached images appear immediately at full opacity with zero flicker.
  */
 export function SmoothImage({
   src,
@@ -24,7 +25,7 @@ export function SmoothImage({
   shimmerClassName = 'bg-[#161614]',
   priority = false,
   loadingMinHeightClass = '',
-  loading = priority ? 'eager' : 'lazy',
+  loading,
   decoding = 'async',
   fetchPriority,
   onLoad,
@@ -32,11 +33,19 @@ export function SmoothImage({
   ...rest
 }: SmoothImageProps) {
   const imgRef = useRef<HTMLImageElement | null>(null);
-  const [loaded, setLoaded] = useState(false);
+  const preloadedNow = isImagePreloaded(src);
+  const [warmInitially] = useState<boolean>(() => preloadedNow);
+  const [loaded, setLoaded] = useState<boolean>(() => preloadedNow);
+  const isReady = loaded || preloadedNow;
 
   useEffect(() => {
+    if (isImagePreloaded(src)) {
+      setLoaded(true);
+      return;
+    }
     const img = imgRef.current;
     if (img && img.complete && img.naturalWidth > 0) {
+      markImagePreloaded(src);
       setLoaded(true);
     } else {
       setLoaded(false);
@@ -45,6 +54,7 @@ export function SmoothImage({
 
   const handleImageLoad = (e: SyntheticEvent<HTMLImageElement>) => {
     const img = e.currentTarget;
+    markImagePreloaded(src);
     if (!IS_WEBKIT && typeof img.decode === 'function') {
       img
         .decode()
@@ -56,9 +66,11 @@ export function SmoothImage({
     onLoad?.(e);
   };
 
+  const resolvedLoading = loading ?? (priority || preloadedNow ? 'eager' : 'lazy');
+
   return (
-    <div className={`${wrapperClassName} ${!loaded && loadingMinHeightClass ? loadingMinHeightClass : ''}`}>
-      {!loaded && (
+    <div className={`${wrapperClassName} ${!isReady && loadingMinHeightClass ? loadingMinHeightClass : ''}`}>
+      {!isReady && (
         <div
           aria-hidden="true"
           className={`pointer-events-none absolute inset-0 animate-pulse ${shimmerClassName}`}
@@ -68,7 +80,7 @@ export function SmoothImage({
         ref={imgRef}
         src={src}
         alt={alt}
-        loading={loading}
+        loading={resolvedLoading}
         decoding={decoding}
         fetchPriority={fetchPriority ?? (priority ? 'high' : 'auto')}
         onLoad={handleImageLoad}
@@ -76,8 +88,12 @@ export function SmoothImage({
           setLoaded(true);
           onError?.(e);
         }}
-        className={`${className} transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          loaded ? 'opacity-100' : 'opacity-0'
+        className={`${className} ${
+          warmInitially || preloadedNow
+            ? 'opacity-100'
+            : `transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                isReady ? 'opacity-100' : 'opacity-0'
+              }`
         }`}
         {...rest}
       />

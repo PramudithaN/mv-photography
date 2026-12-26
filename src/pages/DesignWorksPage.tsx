@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ChevronLeft, ChevronRight, Loader2, Maximize2, X } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react';
 import {
   MOODBOARD_GROUPS,
   type DesignMoodboardCategory,
   type MoodboardItem,
 } from '../data/designMoodboards';
 import { usePortfolio } from '../context/PortfolioContext';
+import { DiffusionLightboxImage } from '../components/ui/DiffusionLightboxImage';
 import { SmoothImage } from '../components/ui/SmoothImage';
 import {
   extractPaletteFromUrl,
@@ -15,6 +16,8 @@ import {
 } from '../utils/extractPalette';
 
 type FilterTab = 'all' | DesignMoodboardCategory;
+
+const DESIGN_BATCH_SIZE = 16;
 
 function shuffleItems<T>(items: T[]): T[] {
   const copy = [...items];
@@ -28,12 +31,13 @@ function shuffleItems<T>(items: T[]): T[] {
 export function DesignWorksPage() {
   const { site, designMoodboards, isLoading } = usePortfolio();
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
-  // Fully-decoded inspector image URL; spinner shows until it matches the selected item.
-  const [inspectorLoadedSrc, setInspectorLoadedSrc] = useState<string | null>(null);
   const [boardSubFilters, setBoardSubFilters] = useState<Record<string, string>>({});
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [inspectorDirection, setInspectorDirection] = useState<-1 | 0 | 1>(0);
+  const [visibleCount, setVisibleCount] = useState(DESIGN_BATCH_SIZE);
   const [extractedPalettes, setExtractedPalettes] = useState<Record<string, string[]>>({});
   const touchStartXRef = useRef<number | null>(null);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   const randomizeOrder = Boolean(site.designSettings?.randomizeOrder);
 
@@ -109,24 +113,77 @@ export function DesignWorksPage() {
   };
 
   const visibleItems = useMemo(() => {
-    const base =
-      activeTab === 'all'
-        ? orderedMoodboards
-        : orderedMoodboards.filter((item) => item.category === activeTab);
-    return base.filter((item) => {
+    const groupedBase = visibleGroups.flatMap((group) =>
+      orderedMoodboards.filter((item) => item.category === group.id)
+    );
+    return groupedBase.filter((item) => {
       const subFilter = boardSubFilters[item.category] ?? 'all';
       if (subFilter === 'all') return true;
       return (item.subCategory || '').trim().toLowerCase() === subFilter.toLowerCase();
     });
-  }, [activeTab, orderedMoodboards, boardSubFilters]);
+  }, [visibleGroups, orderedMoodboards, boardSubFilters]);
 
   useEffect(() => {
     setSelectedId(null);
+    setInspectorDirection(0);
+    setVisibleCount(DESIGN_BATCH_SIZE);
   }, [activeTab]);
+
+  useEffect(() => {
+    setVisibleCount(DESIGN_BATCH_SIZE);
+  }, [boardSubFilters]);
+
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (!sentinel || visibleCount >= visibleItems.length) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisibleCount((prev) => Math.min(visibleItems.length, prev + DESIGN_BATCH_SIZE));
+        }
+      },
+      { rootMargin: '1200px 0px' }
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [visibleCount, visibleItems.length]);
 
   const selectedIndex = selectedId ? visibleItems.findIndex((i) => i.id === selectedId) : -1;
   const selectedItem: MoodboardItem | null =
     selectedIndex >= 0 ? visibleItems[selectedIndex] : null;
+
+  const openInspectorItem = useCallback((id: string) => {
+    setInspectorDirection(0);
+    setSelectedId(id);
+  }, []);
+
+  const goPrevWork = useCallback(() => {
+    if (selectedIndex < 0 || visibleItems.length === 0) return;
+    setInspectorDirection(-1);
+    setSelectedId(
+      visibleItems[(selectedIndex - 1 + visibleItems.length) % visibleItems.length].id
+    );
+  }, [selectedIndex, visibleItems]);
+
+  const goNextWork = useCallback(() => {
+    if (selectedIndex < 0 || visibleItems.length === 0) return;
+    setInspectorDirection(1);
+    setSelectedId(visibleItems[(selectedIndex + 1) % visibleItems.length].id);
+  }, [selectedIndex, visibleItems]);
+
+  const preloadAdjacentWorks = useCallback(() => {
+    if (selectedIndex < 0 || visibleItems.length <= 1) return;
+    const prev = visibleItems[(selectedIndex - 1 + visibleItems.length) % visibleItems.length];
+    const next = visibleItems[(selectedIndex + 1) % visibleItems.length];
+    [prev?.src, next?.src].forEach((url) => {
+      if (!url) return;
+      const preload = new Image();
+      preload.decoding = 'async';
+      preload.src = url;
+    });
+  }, [selectedIndex, visibleItems]);
 
   useEffect(() => {
     if (!selectedItem) return;
@@ -137,14 +194,8 @@ export function DesignWorksPage() {
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setSelectedId(null);
-      if (e.key === 'ArrowRight') {
-        setSelectedId(visibleItems[(selectedIndex + 1) % visibleItems.length].id);
-      }
-      if (e.key === 'ArrowLeft') {
-        setSelectedId(
-          visibleItems[(selectedIndex - 1 + visibleItems.length) % visibleItems.length].id
-        );
-      }
+      if (e.key === 'ArrowRight') goNextWork();
+      if (e.key === 'ArrowLeft') goPrevWork();
     };
     window.addEventListener('keydown', onKey);
     return () => {
@@ -152,7 +203,7 @@ export function DesignWorksPage() {
       document.documentElement.style.overflow = prevHtmlOverflow;
       window.removeEventListener('keydown', onKey);
     };
-  }, [selectedItem, selectedIndex, visibleItems]);
+  }, [selectedItem, goNextWork, goPrevWork]);
 
   const aspectClassFor = (category: DesignMoodboardCategory) => {
     const custom = allGroups.find((g) => g.id === category);
@@ -235,7 +286,9 @@ export function DesignWorksPage() {
         </div>
       ) : (
       <div className="space-y-20">
-        {visibleGroups.map((group, visibleIdx) => {
+        {(() => {
+          let cumulativeRendered = 0;
+          return visibleGroups.map((group, visibleIdx) => {
           const allBoardItems = orderedMoodboards.filter((i) => i.category === group.id);
           if (allBoardItems.length === 0) return null;
           const boardSubCategories = Array.from(
@@ -252,6 +305,9 @@ export function DesignWorksPage() {
               : allBoardItems.filter(
                   (i) => (i.subCategory || '').trim().toLowerCase() === activeSubFilter.toLowerCase()
                 );
+          const remainingSlots = Math.max(0, visibleCount - cumulativeRendered);
+          if (remainingSlots === 0) return null;
+          const renderedItems = items.slice(0, remainingSlots);
           const aspectClass = aspectClassFor(group.id);
           const dynamicBoardPalette = mergeDistinctSwatches(
             allBoardItems.map((item) => getItemSwatches(item)),
@@ -352,23 +408,31 @@ export function DesignWorksPage() {
                         : '[grid-template-columns:repeat(auto-fill,minmax(115px,1fr))] sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
                   }`}
                 >
-                {items.map((item, itemIdx) => (
+                {renderedItems.map((item) => {
+                  const visualOrder = cumulativeRendered;
+                  cumulativeRendered += 1;
+                  const isPriorityTile = visualOrder < 16;
+                  return (
                   <article
                     key={item.id}
-                    onClick={() => setSelectedId(item.id)}
+                    onClick={() => openInspectorItem(item.id)}
                     role="button"
                     tabIndex={0}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
-                        setSelectedId(item.id);
+                        openInspectorItem(item.id);
                       }
                     }}
                     data-cursor="INSPECT"
-                    style={{
-                      contentVisibility: 'auto',
-                      containIntrinsicSize: '280px 350px',
-                    }}
+                    style={
+                      isPriorityTile
+                        ? undefined
+                        : {
+                            contentVisibility: 'auto',
+                            containIntrinsicSize: '280px 350px',
+                          }
+                    }
                     className={`group relative w-full cursor-pointer overflow-hidden active:scale-[0.99] ${
                       group.id === 'logos'
                         ? 'border border-white/15 bg-[#EFEEEB]'
@@ -379,7 +443,7 @@ export function DesignWorksPage() {
                       <SmoothImage
                         src={item.thumbSrc || item.src}
                         alt={item.alt}
-                        priority={visibleIdx === 0 && itemIdx < 6}
+                        priority={isPriorityTile}
                         className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
                       />
                     </div>
@@ -400,12 +464,17 @@ export function DesignWorksPage() {
                       </div>
                     </div>
                   </article>
-                ))}
+                  );
+                })}
                 </div>
               </div>
             </section>
           );
-        })}
+          });
+        })()}
+        {visibleCount < visibleItems.length && (
+          <div ref={sentinelRef} className="h-6 w-full" aria-hidden="true" />
+        )}
       </div>
       )}
 
@@ -427,11 +496,9 @@ export function DesignWorksPage() {
             touchStartXRef.current = null;
             if (Math.abs(dx) < 45) return;
             if (dx < 0) {
-              setSelectedId(visibleItems[(selectedIndex + 1) % visibleItems.length].id);
+              goNextWork();
             } else {
-              setSelectedId(
-                visibleItems[(selectedIndex - 1 + visibleItems.length) % visibleItems.length].id
-              );
+              goPrevWork();
             }
           }}
         >
@@ -460,53 +527,31 @@ export function DesignWorksPage() {
           <div className="relative flex flex-1 items-center justify-center overflow-hidden px-4 py-6 sm:px-16">
             <button
               type="button"
-              onClick={() =>
-                setSelectedId(
-                  visibleItems[(selectedIndex - 1 + visibleItems.length) % visibleItems.length].id
-                )
-              }
+              onClick={goPrevWork}
               aria-label="Previous work"
-              className="absolute left-6 hidden h-11 w-11 items-center justify-center border border-white/20 text-white transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] sm:flex"
+              className="absolute left-6 z-30 hidden h-11 w-11 items-center justify-center border border-white/20 text-white transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] sm:flex"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
 
-            {inspectorLoadedSrc !== selectedItem.src && (
-              <div
-                role="status"
-                aria-label="Loading work"
-                className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2.5"
-              >
-                <Loader2 className="h-7 w-7 animate-spin text-[var(--accent-primary)]" />
-                <span className="font-archivo text-[10px] font-medium tracking-[0.18em] uppercase text-white/75">
-                  Loading {String(selectedIndex + 1).padStart(2, '0')}...
-                </span>
-              </div>
-            )}
-            <img
-              key={selectedItem.id}
+            <DiffusionLightboxImage
+              itemKey={selectedItem.id}
               src={selectedItem.src}
+              thumbSrc={selectedItem.thumbSrc}
               alt={selectedItem.alt}
-              decoding="async"
-              ref={(el) => {
-                if (el && el.complete && el.naturalWidth > 0 && inspectorLoadedSrc !== selectedItem.src) {
-                  setInspectorLoadedSrc(selectedItem.src);
-                }
-              }}
-              onLoad={() => setInspectorLoadedSrc(selectedItem.src)}
-              onError={() => setInspectorLoadedSrc(selectedItem.src)}
-              className={`max-h-[68vh] max-w-full object-contain shadow-2xl transition-opacity duration-200 sm:max-w-[80vw] ${
-                inspectorLoadedSrc === selectedItem.src ? 'opacity-100' : 'opacity-0'
-              }`}
+              aspect={selectedItem.aspect}
+              direction={inspectorDirection}
+              accentColor={getItemSwatches(selectedItem)[1] || getItemSwatches(selectedItem)[0]}
+              loadingLabel={`Rendering work ${String(selectedIndex + 1).padStart(2, '0')}`}
+              onReady={preloadAdjacentWorks}
+              imgClassName="max-h-[68vh] max-w-full object-contain shadow-2xl sm:max-w-[80vw]"
             />
 
             <button
               type="button"
-              onClick={() =>
-                setSelectedId(visibleItems[(selectedIndex + 1) % visibleItems.length].id)
-              }
+              onClick={goNextWork}
               aria-label="Next work"
-              className="absolute right-6 hidden h-11 w-11 items-center justify-center border border-white/20 text-white transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] sm:flex"
+              className="absolute right-6 z-30 hidden h-11 w-11 items-center justify-center border border-white/20 text-white transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--accent-primary)] sm:flex"
             >
               <ChevronRight className="h-5 w-5" />
             </button>
