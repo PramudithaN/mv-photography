@@ -28,6 +28,8 @@ export const SEO_CONFIG = {
   sameAs: [
     'https://web.facebook.com/mininduvithanage/',
     'https://www.instagram.com/minindu01/',
+    'https://www.instagram.com/southframes.by.minindu/',
+    'https://www.instagram.com/minindu.vithanage.photography/',
     'https://www.behance.net/minindusathsara',
   ],
   address: {
