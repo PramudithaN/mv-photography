@@ -7,7 +7,7 @@ export const SEO_CONFIG = {
   defaultTitle: 'Minindu Vithanage · Designer & Photographer',
   titleTemplate: '%s · Minindu Vithanage',
   defaultDescription:
-    'Official portfolio of Minindu Vithanage: Sri Lankan creative designer and photographer based in Galle & Colombo, available worldwide. Brand identity, photo manipulation, Southframes commercial studio, and wedding, event, convocation, and editorial photography.',
+    'Portfolio of Minindu Vithanage: designer & photographer in Galle & Colombo, Sri Lanka. Brand identity, Southframes studio, and editorial photography.',
   defaultKeywords:
     'Minindu Vithanage, Minindu Vithanage Photography, Minindu Sathsara, Southframes, Sri Lankan photographer, visual designer Sri Lanka, creative designer Galle, photographer Galle, photographer Colombo, brand identity, photo manipulation, commercial photography, wedding photography Sri Lanka, convocation photography, editorial photography',
   defaultOgImage: 'https://minindu.work/og-image.png',
