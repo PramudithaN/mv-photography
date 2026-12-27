@@ -15,6 +15,7 @@ import { DesignWorksPage } from './pages/DesignWorksPage';
 import { DesignDetailPage } from './pages/DesignDetailPage';
 import { SouthframePage } from './pages/SouthframePage';
 import { MininduPhotoPage } from './pages/MininduPhotoPage';
+import { NotFoundPage } from './pages/NotFoundPage';
 
 const AdminPage = lazy(() =>
   import('./pages/AdminPage').then((m) => ({ default: m.AdminPage }))
@@ -52,7 +53,7 @@ function AppShell() {
           <Route path="/photography/southframe" element={<SouthframePage />} />
           <Route path="/photography/minindu" element={<MininduPhotoPage />} />
           <Route path="/admin" element={<AdminPage />} />
-          <Route path="*" element={<HomePage />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>
       {!isAdmin && <Footer />}

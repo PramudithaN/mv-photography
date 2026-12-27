@@ -2,10 +2,55 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { usePortfolio } from '../context/PortfolioContext';
 import { SmoothImage } from '../components/ui/SmoothImage';
+import { SEO_CONFIG } from '../config/seo';
+import { absoluteUrl, useSeo } from '../utils/seo';
 
 export function DesignDetailPage() {
   const { designProjects, site, isLoading } = usePortfolio();
   const { slug } = useParams<{ slug: string }>();
+
+  const matchedProject =
+    designProjects.find((p) => p.slug === slug) ?? designProjects[0] ?? null;
+  const projectPath = matchedProject ? `/design/${matchedProject.slug}` : `/design/${slug || ''}`;
+
+  useSeo({
+    title: matchedProject
+      ? `${matchedProject.title} · ${matchedProject.category}`
+      : 'Design Case Study',
+    description: matchedProject?.summary,
+    path: projectPath,
+    image: matchedProject?.coverImage,
+    imageAlt: matchedProject?.title,
+    ogType: 'article',
+    breadcrumbs: matchedProject
+      ? [
+          { name: 'Home', path: '/' },
+          { name: 'Design Archive', path: '/design' },
+          { name: matchedProject.title, path: projectPath },
+        ]
+      : [
+          { name: 'Home', path: '/' },
+          { name: 'Design Archive', path: '/design' },
+        ],
+    jsonLdNodes: matchedProject
+      ? [
+          {
+            '@type': 'CreativeWork',
+            '@id': `${SEO_CONFIG.siteUrl}${projectPath}#work`,
+            url: `${SEO_CONFIG.siteUrl}${projectPath}`,
+            name: matchedProject.title,
+            headline: `${matchedProject.title} · ${matchedProject.subtitle}`,
+            description: matchedProject.summary,
+            image: absoluteUrl(matchedProject.coverImage),
+            genre: matchedProject.category,
+            dateCreated: matchedProject.year,
+            creator: { '@id': SEO_CONFIG.ids.person },
+            publisher: { '@id': SEO_CONFIG.ids.organization },
+            isPartOf: { '@id': SEO_CONFIG.ids.website },
+          },
+        ]
+      : undefined,
+  });
 
   if (isLoading && designProjects.length === 0) {
     return <main className="min-h-screen bg-[var(--bg-primary)] pt-24 pb-24" />;

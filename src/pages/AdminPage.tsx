@@ -55,6 +55,7 @@ import { runWithConcurrency } from '../utils/uploadQueue';
 import { extractPaletteFromBlob } from '../utils/extractPalette';
 import type { DesignMoodboardCategory, MoodboardItem } from '../data/designMoodboards';
 import type { PhotoItem, PhotographyDivision } from '../types/portfolio';
+import { useSeo } from '../utils/seo';
 
 type AdminTab = 'photography' | 'design' | 'settings';
 type SettingsSubTab = 'profile' | 'covers' | 'socials' | 'clients' | 'kit';
@@ -449,6 +450,13 @@ function ToolChipPicker({
 }
 
 export function AdminPage() {
+  useSeo({
+    title: 'Admin Console',
+    description: 'Private administration console.',
+    path: '/admin',
+    robots: 'noindex, nofollow',
+  });
+
   const cms = usePortfolio();
   const { theme, toggleTheme } = useTheme();
   const [authed, setAuthed] = useState<boolean>(() => {

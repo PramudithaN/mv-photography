@@ -1,0 +1,50 @@
+export const SEO_CONFIG = {
+  siteUrl: 'https://minindu.work',
+  siteName: 'Minindu Vithanage',
+  brandName: 'Minindu Vithanage Studio',
+  studioName: 'Southframes',
+  personalPhotoName: 'Minindu Vithanage Photography',
+  defaultTitle: 'Minindu Vithanage · Designer & Photographer',
+  titleTemplate: '%s · Minindu Vithanage',
+  defaultDescription:
+    'Official portfolio of Minindu Vithanage: Sri Lankan creative designer and photographer based in Galle & Colombo, available worldwide. Brand identity, photo manipulation, Southframes commercial studio, and wedding, event, convocation, and editorial photography.',
+  defaultKeywords:
+    'Minindu Vithanage, Minindu Vithanage Photography, Minindu Sathsara, Southframes, Sri Lankan photographer, visual designer Sri Lanka, creative designer Galle, photographer Galle, photographer Colombo, brand identity, photo manipulation, commercial photography, wedding photography Sri Lanka, convocation photography, editorial photography',
+  defaultOgImage: 'https://minindu.work/og-image.png',
+  defaultOgImageAlt: 'Minindu Vithanage · Designer & Photographer · Southframes Studio',
+  locale: 'en_US',
+  language: 'en',
+  themeColor: '#0D0D0B',
+  email: 'contact@minindu.work',
+  telephone: '+94763691002',
+  alternateNames: [
+    'Minindu Vithanage Photography',
+    'Minindu Sathsara',
+    'Southframes',
+    'Southframes Studio',
+    'Minindu Vithanage Studio',
+    'mininduvithanage',
+  ],
+  sameAs: [
+    'https://web.facebook.com/mininduvithanage/',
+    'https://www.instagram.com/minindu01/',
+    'https://www.behance.net/minindusathsara',
+  ],
+  address: {
+    addressLocality: 'Galle & Colombo',
+    addressRegion: 'Southern Province & Western Province',
+    addressCountry: 'LK',
+  },
+  areaServed: [
+    'Worldwide',
+    'Sri Lanka',
+    'Galle',
+    'Colombo',
+  ],
+  ids: {
+    website: 'https://minindu.work/#website',
+    person: 'https://minindu.work/#person',
+    organization: 'https://minindu.work/#organization',
+    logo: 'https://minindu.work/#logo',
+  },
+} as const;

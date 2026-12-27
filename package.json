@@ -6,7 +6,7 @@
   "description": "Interactive Designer & Photographer Portfolio for Minindu Vithanage — Design, Southframe, and Minindu Vithanage Photography",
   "scripts": {
     "dev": "bunx --bun vite",
-    "build": "bunx tsc -b && bunx --bun vite build",
+    "build": "bun scripts/generate-seo-feeds.mjs && bunx tsc -b && bunx --bun vite build",
     "preview": "bunx --bun vite preview",
     "typecheck": "bunx tsc --noEmit"
   },

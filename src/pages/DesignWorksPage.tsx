@@ -9,6 +9,8 @@ import {
 import { usePortfolio } from '../context/PortfolioContext';
 import { DiffusionLightboxImage } from '../components/ui/DiffusionLightboxImage';
 import { SmoothImage } from '../components/ui/SmoothImage';
+import { SEO_CONFIG } from '../config/seo';
+import { useSeo } from '../utils/seo';
 import {
   extractPaletteFromUrl,
   isDefaultFallbackSwatches,
@@ -30,6 +32,32 @@ function shuffleItems<T>(items: T[]): T[] {
 
 export function DesignWorksPage() {
   const { site, designMoodboards, isLoading } = usePortfolio();
+
+  useSeo({
+    title: 'Design Archive',
+    description:
+      'Curated visual design archive by Minindu Vithanage: brand identity systems, photo manipulations, event posters, UI/UX, and art direction for clients in Sri Lanka and worldwide.',
+    keywords:
+      'Minindu Vithanage design, graphic designer Sri Lanka, brand identity Galle, photo manipulation, visual designer Colombo, UI/UX design, poster design',
+    path: '/design',
+    breadcrumbs: [
+      { name: 'Home', path: '/' },
+      { name: 'Design Archive', path: '/design' },
+    ],
+    jsonLdNodes: [
+      {
+        '@type': 'CollectionPage',
+        '@id': `${SEO_CONFIG.siteUrl}/design#webpage`,
+        url: `${SEO_CONFIG.siteUrl}/design`,
+        name: 'Design Archive · Minindu Vithanage',
+        description:
+          'Curated visual design works, photo manipulations, event posters, and brand identity systems by Minindu Vithanage.',
+        isPartOf: { '@id': SEO_CONFIG.ids.website },
+        about: { '@id': SEO_CONFIG.ids.person },
+        breadcrumb: { '@id': `${SEO_CONFIG.siteUrl}/design#breadcrumb` },
+      },
+    ],
+  });
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
   const [boardSubFilters, setBoardSubFilters] = useState<Record<string, string>>({});
   const [selectedId, setSelectedId] = useState<string | null>(null);

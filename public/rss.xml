@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Minindu Vithanage · Design &amp; Photography</title>
+    <link>https://minindu.work/</link>
+    <description>Portfolio of Minindu Vithanage: Visual Designer &amp; Photographer in Sri Lanka and worldwide. Brand identity, photo manipulation, Southframes commercial studio, and editorial photography.</description>
+    <language>en-us</language>
+    <lastBuildDate>Sun, 27 Dec 2026 07:26:59 GMT</lastBuildDate>
+    <atom:link href="https://minindu.work/rss.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>Minindu Vithanage · Design &amp; Photography Portfolio</title>
+      <link>https://minindu.work/</link>
+      <guid isPermaLink="true">https://minindu.work/</guid>
+      <description>Portfolio of Minindu Vithanage: Visual Designer &amp; Photographer in Sri Lanka and worldwide. Brand identity, photo manipulation, Southframes commercial studio, and editorial photography.</description>
+      <pubDate>Sun, 27 Dec 2026 07:26:59 GMT</pubDate>
+    </item>
+    <item>
+      <title>Design Archive · Visual Identity &amp; Photo Manipulation</title>
+      <link>https://minindu.work/design</link>
+      <guid isPermaLink="true">https://minindu.work/design</guid>
+      <description>Curated visual design works, photo manipulations, event posters, and brand identity systems by Minindu Vithanage.</description>
+      <pubDate>Sun, 27 Dec 2026 07:26:59 GMT</pubDate>
+    </item>
+    <item>
+      <title>Southframes · Commercial, Brand &amp; Event Photography Studio</title>
+      <link>https://minindu.work/photography/southframe</link>
+      <guid isPermaLink="true">https://minindu.work/photography/southframe</guid>
+      <description>Commercial campaigns, architectural photography, keynote &amp; gala events, and luxury product studies by Southframes Studio.</description>
+      <pubDate>Sun, 27 Dec 2026 07:26:59 GMT</pubDate>
+    </item>
+    <item>
+      <title>Minindu Vithanage Photography · Editorial &amp; Fine Art</title>
+      <link>https://minindu.work/photography/minindu</link>
+      <guid isPermaLink="true">https://minindu.work/photography/minindu</guid>
+      <description>Personal editorial portraiture, monochrome street studies, weddings, convocations, and fine-art photography by Minindu Vithanage.</description>
+      <pubDate>Sun, 27 Dec 2026 07:26:59 GMT</pubDate>
+    </item>
+    <item>
+      <title>KORA Atelier · Monolithic Packaging &amp; Brand Identity System</title>
+      <link>https://minindu.work/design/kora-botanicals</link>
+      <guid isPermaLink="true">https://minindu.work/design/kora-botanicals</guid>
+      <description>A tactile charcoal-and-oxblood identity system for a botanical fragrance atelier rooted in restraint, shadow, and architectural form.</description>
+      <pubDate>Thu, 01 Jan 2026 00:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>Velour OS · Dark-Mode Editorial Platform &amp; Design System</title>
+      <link>https://minindu.work/design/velour-digital-system</link>
+      <guid isPermaLink="true">https://minindu.work/design/velour-digital-system</guid>
+      <description>A precision Swiss-grid digital platform designed for curating contemporary architecture, film, and photographic archives without visual clutter.</description>
+      <pubDate>Thu, 01 Jan 2026 00:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>Monolith Press · Exhibition Monograph &amp; Graphic Architecture</title>
+      <link>https://minindu.work/design/monolith-press</link>
+      <guid isPermaLink="true">https://minindu.work/design/monolith-press</guid>
+      <description>A 240-page architectural monograph and poster series translating brutalist shadow play into geometric print typography.</description>
+      <pubDate>Wed, 01 Jan 2025 00:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>Nocturne Gallery · Spatial Wayfinding &amp; Environmental Identity</title>
+      <link>https://minindu.work/design/atelier-nocturne</link>
+      <guid isPermaLink="true">https://minindu.work/design/atelier-nocturne</guid>
+      <description>Minimal anodized aluminum wayfinding and atmospheric lighting cues crafted for a private darkroom photography gallery.</description>
+      <pubDate>Wed, 01 Jan 2025 00:00:00 GMT</pubDate>
+    </item>
+  </channel>
+</rss>
