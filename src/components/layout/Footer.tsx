@@ -42,7 +42,7 @@ export function Footer() {
                 Design Archive
               </Link>
               <Link
-                to="/photography/southframe"
+                to="/photography/southframes"
                 className="transition-colors hover:text-[var(--accent-primary)]"
               >
                 Southframes Studio

@@ -14,21 +14,21 @@ export function SouthframePage() {
       'Southframes Studio by Minindu Vithanage: commercial campaigns, architectural photography, keynote & gala events, and luxury product shoots in Galle, Colombo, and worldwide.',
     keywords:
       'Southframes, Southframes Studio, Minindu Vithanage, commercial photographer Sri Lanka, event photography Colombo, architectural photography Galle, product photography Sri Lanka',
-    path: '/photography/southframe',
+    path: '/photography/southframes',
     breadcrumbs: [
       { name: 'Home', path: '/' },
-      { name: studioName, path: '/photography/southframe' },
+      { name: studioName, path: '/photography/southframes' },
     ],
     jsonLdNodes: [
       {
         '@type': 'CollectionPage',
-        '@id': `${SEO_CONFIG.siteUrl}/photography/southframe#webpage`,
-        url: `${SEO_CONFIG.siteUrl}/photography/southframe`,
+        '@id': `${SEO_CONFIG.siteUrl}/photography/southframes#webpage`,
+        url: `${SEO_CONFIG.siteUrl}/photography/southframes`,
         name: `${studioName} · Commercial & Event Photography`,
         description: SOUTHFRAME_META.subtitle,
         isPartOf: { '@id': SEO_CONFIG.ids.website },
         about: { '@id': SEO_CONFIG.ids.organization },
-        breadcrumb: { '@id': `${SEO_CONFIG.siteUrl}/photography/southframe#breadcrumb` },
+        breadcrumb: { '@id': `${SEO_CONFIG.siteUrl}/photography/southframes#breadcrumb` },
       },
     ],
   });

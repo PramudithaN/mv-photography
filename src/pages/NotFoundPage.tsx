@@ -35,7 +35,7 @@ export function NotFoundPage() {
             <span>Design Archive</span>
             <ArrowRight className="h-4 w-4" />
           </Link>
-          <Link to="/photography/southframe" className="btn-pamidor-outline">
+          <Link to="/photography/southframes" className="btn-pamidor-outline">
             <span>Southframes</span>
             <ArrowRight className="h-4 w-4" />
           </Link>

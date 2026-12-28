@@ -91,7 +91,7 @@ export function SkillsetBandSection() {
         ),
         image: lead.thumbSrc || lead.src,
         alt: lead.alt || 'Southframes commercial studio photography',
-        to: '/photography/southframe',
+        to: '/photography/southframes',
         countLabel: `${southframePhotos.length} ${southframePhotos.length === 1 ? 'Frame' : 'Frames'}`,
       });
     }

@@ -26,7 +26,7 @@ interface PhotoGalleryViewProps {
 const GRID_BATCH_SIZE = 12;
 
 function getDesktopColCount(width: number): number {
-  if (width >= 1280) return 4;
+  if (width >= 1280) return 5;
   if (width >= 1024) return 3;
   return 2;
 }
@@ -183,7 +183,7 @@ export function PhotoGalleryView({
   const categoryList = dynamicCategories.length > 0 ? dynamicCategories : categories;
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-blueprint-grid pt-24 pb-28">
+    <main className="relative min-h-screen overflow-x-clip bg-blueprint-grid pt-24 pb-28">
       {/* Subtle diagonal window-light shadows (Southframe only) */}
       {isSouthframe && (
         <div

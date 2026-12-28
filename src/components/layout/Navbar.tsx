@@ -140,7 +140,7 @@ export function Navbar() {
                   className="absolute right-0 top-full w-72 border border-[var(--border-rule)] bg-[var(--bg-primary)] p-2 text-[var(--text-primary)] shadow-[0_18px_40px_-12px_rgba(0,0,0,0.45)]"
                 >
                   <Link
-                    to="/photography/southframe"
+                    to="/photography/southframes"
                     className="group/item flex items-start justify-between p-3 transition-colors hover:bg-[var(--text-primary)] hover:text-[var(--bg-primary)]"
                     data-cursor="OPEN"
                   >
@@ -291,7 +291,7 @@ export function Navbar() {
             </Link>
 
             <Link
-              to="/photography/southframe"
+              to="/photography/southframes"
               className="border-t border-[var(--border-rule)] py-4 text-left text-[clamp(2rem,8vw,2.75rem)] font-medium leading-[1.08] tracking-[-0.02em] text-[var(--text-primary)] transition-colors hover:text-[var(--accent-primary)]"
             >
               Southframes

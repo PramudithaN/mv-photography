@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import { useLenis } from './hooks/useLenis';
 import { PortfolioProvider } from './context/PortfolioContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -50,7 +50,8 @@ function AppShell() {
           <Route path="/" element={<HomePage />} />
           <Route path="/design" element={<DesignWorksPage />} />
           <Route path="/design/:slug" element={<DesignDetailPage />} />
-          <Route path="/photography/southframe" element={<SouthframePage />} />
+          <Route path="/photography/southframes" element={<SouthframePage />} />
+          <Route path="/photography/southframe" element={<Navigate to="/photography/southframes" replace />} />
           <Route path="/photography/minindu" element={<MininduPhotoPage />} />
           <Route path="/admin" element={<AdminPage />} />
           <Route path="*" element={<NotFoundPage />} />

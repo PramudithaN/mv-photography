@@ -16,7 +16,7 @@ export interface GearItem {
 }
 
 export const GEAR_LINK_OPTIONS: Array<{ label: string; to: string }> = [
-  { label: 'Explore Southframes', to: '/photography/southframe' },
+  { label: 'Explore Southframes', to: '/photography/southframes' },
   { label: 'Explore Photography', to: '/photography/minindu' },
   { label: 'View Design Works', to: '/design' },
   { label: 'Get in Touch', to: '/#contact' },
@@ -40,7 +40,7 @@ export const DEFAULT_GEAR: GearItem[] = [
     subtitle: 'Full-frame hybrid kit for campaigns & events',
     items: ['Sony A7 IV (33MP)', 'FE 50mm f/1.4 GM', 'FE 24-70mm f/2.8 GM II'],
     linkLabel: 'Explore Southframes',
-    linkTo: '/photography/southframe',
+    linkTo: '/photography/southframes',
     cameraPart: 'cam-front-lens',
   },
   {
@@ -50,7 +50,7 @@ export const DEFAULT_GEAR: GearItem[] = [
     subtitle: 'Controlled studio strobes & run-and-gun rigs',
     items: ['Godox AD400Pro Strobe', 'Godox V1 Speedlight', 'Carbon Tripod & Gimbal'],
     linkLabel: 'Explore Southframes',
-    linkTo: '/photography/southframe',
+    linkTo: '/photography/southframes',
     cameraPart: 'cam-aperture',
   },
   {

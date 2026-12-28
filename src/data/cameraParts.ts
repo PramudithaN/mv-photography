@@ -9,7 +9,7 @@ export const CAMERA_PARTS: CameraPartSpec[] = [
     craftLink: {
       label: 'Explore Southframes',
       discipline: 'Southframes Studio',
-      to: '/photography/southframe',
+      to: '/photography/southframes',
     },
     description:
       'Engineered optical clarity and directional light control: the foundation of Southframes commercial, architectural, and event campaigns.',

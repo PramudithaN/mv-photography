@@ -44,7 +44,7 @@ export function MininduPhotoPage() {
       siblingLink={{
         name: site.studioName,
         label: 'Commercial campaigns, architectural spaces, keynote & gala events.',
-        to: '/photography/southframe',
+        to: '/photography/southframes',
       }}
     />
   );

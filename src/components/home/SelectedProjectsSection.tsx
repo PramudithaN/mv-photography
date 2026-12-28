@@ -300,7 +300,7 @@ export function SelectedProjectsSection() {
           alt: sf.alt,
           title: sf.title,
           tag: 'Southframes',
-          to: '/photography/southframe',
+          to: '/photography/southframes',
           aspectClass: i % 2 === 0 ? 'aspect-[4/3]' : 'aspect-[4/5]',
         });
       });
@@ -333,7 +333,7 @@ export function SelectedProjectsSection() {
           alt: sf.alt,
           title: sf.title,
           tag: 'Southframes',
-          to: '/photography/southframe',
+          to: '/photography/southframes',
           aspectClass: i % 2 === 0 ? 'aspect-[4/3]' : 'aspect-[4/5]',
         });
       }
@@ -426,7 +426,7 @@ export function SelectedProjectsSection() {
         summary:
           'Commercial campaigns, hospitality spaces, and live event coverage directed for modern brands.',
         ctaLabel: `Enter ${studioLabel}`,
-        to: '/photography/southframe',
+        to: '/photography/southframes',
         image: sfCover,
         imageAlt: sfLead?.alt || `${studioLabel} Studio showcase`,
       });
