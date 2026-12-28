@@ -73,8 +73,6 @@ export function ExifLightbox({
   useEffect(() => {
     if (!isOpen || currentIndex === null) return;
 
-    const prevBodyOverflow = document.body.style.overflow;
-    const prevHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = 'hidden';
     document.documentElement.style.overflow = 'hidden';
 
@@ -92,8 +90,8 @@ export function ExifLightbox({
 
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      document.body.style.overflow = prevBodyOverflow;
-      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = '';
+      document.documentElement.style.overflow = '';
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [isOpen, currentIndex, onClose, goNext, goPrev]);

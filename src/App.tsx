@@ -24,6 +24,8 @@ const AdminPage = lazy(() =>
 function ScrollReset() {
   const { pathname, hash } = useLocation();
   useEffect(() => {
+    document.body.style.overflow = '';
+    document.documentElement.style.overflow = '';
     if (!hash) {
       window.scrollTo({ top: 0, behavior: 'auto' });
     }

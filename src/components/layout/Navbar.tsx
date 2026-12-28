@@ -29,8 +29,6 @@ export function Navbar() {
   useEffect(() => {
     document.body.dataset.menuOpen = mobileOpen ? 'true' : 'false';
     if (!mobileOpen) return;
-    const prevBodyOverflow = document.body.style.overflow;
-    const prevHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = 'hidden';
     document.documentElement.style.overflow = 'hidden';
 
@@ -41,8 +39,8 @@ export function Navbar() {
 
     return () => {
       document.body.dataset.menuOpen = 'false';
-      document.body.style.overflow = prevBodyOverflow;
-      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = '';
+      document.documentElement.style.overflow = '';
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [mobileOpen]);
