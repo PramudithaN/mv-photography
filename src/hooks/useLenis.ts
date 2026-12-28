@@ -7,9 +7,10 @@ export function useLenis(disabled = false) {
 
   useEffect(() => {
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // Safari / iOS WebKit already has hardware-composited inertial scrolling;
-    // hijacking wheel/touch events with Lenis fights WebKit's compositor and causes scroll jank.
-    if (disabled || prefersReduced || isWebKitEngine()) {
+    const isTouchDevice = window.matchMedia('(pointer: coarse)').matches;
+    // Safari / iOS WebKit and touch devices already have hardware-composited inertial scrolling;
+    // hijacking wheel/touch events with Lenis fights the compositor and can block mobile scroll.
+    if (disabled || prefersReduced || isWebKitEngine() || isTouchDevice) {
       return;
     }
 
