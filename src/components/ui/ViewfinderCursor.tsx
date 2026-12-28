@@ -95,8 +95,8 @@ export function ViewfinderCursor() {
     const tick = () => {
       const dx = mouseX - ringX;
       const dy = mouseY - ringY;
-      ringX += dx * 0.16;
-      ringY += dy * 0.16;
+      ringX += dx * 0.38;
+      ringY += dy * 0.38;
 
       if (reticleRef.current) {
         reticleRef.current.style.transform = `translate3d(${ringX.toFixed(1)}px, ${ringY.toFixed(1)}px, 0) translate(-50%, -50%)`;
