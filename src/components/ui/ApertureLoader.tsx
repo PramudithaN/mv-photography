@@ -659,13 +659,11 @@ export function RouteTransitionLoader() {
   // Prevent accidental background scrolling behind the opaque loader overlay
   useEffect(() => {
     if (!routeGate.visible || routeGate.exiting) return;
-    const prevBodyOverflow = document.body.style.overflow;
-    const prevHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = 'hidden';
     document.documentElement.style.overflow = 'hidden';
     return () => {
-      document.body.style.overflow = prevBodyOverflow;
-      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = '';
+      document.documentElement.style.overflow = '';
     };
   }, [routeGate.visible, routeGate.exiting]);
 
@@ -885,13 +883,11 @@ export function ApertureLoader() {
   // Prevent background scrolling while the initial opaque loader is active
   useEffect(() => {
     if (done || exiting) return;
-    const prevBodyOverflow = document.body.style.overflow;
-    const prevHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = 'hidden';
     document.documentElement.style.overflow = 'hidden';
     return () => {
-      document.body.style.overflow = prevBodyOverflow;
-      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = '';
+      document.documentElement.style.overflow = '';
     };
   }, [done, exiting]);
 
