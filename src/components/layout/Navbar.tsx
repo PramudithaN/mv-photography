@@ -162,7 +162,7 @@ export function Navbar() {
                   >
                     <div>
                       <div className="font-sans text-sm font-medium tracking-[-0.01em]">
-                        Minindu Photography
+                        Minindu Vithanage Photography
                       </div>
                       <p className="mt-0.5 font-archivo text-[10px] tracking-[0.06em] uppercase opacity-70">
                         Personal · Editorial · Fine-Art
