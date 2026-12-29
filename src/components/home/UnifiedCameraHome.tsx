@@ -1338,9 +1338,9 @@ export function UnifiedCameraHome() {
                 <div className="mt-6 grid grid-cols-1 gap-0 border-t border-[var(--border-rule)] sm:grid-cols-2 lg:mt-7">
                   {[
                     { num: '01', label: 'Brand Identity' },
-                    { num: '02', label: 'Photo Manipulation' },
+                    { num: '02', label: 'Digital Marketing' },
                     { num: '03', label: 'Commercial Shoots' },
-                    { num: '04', label: 'Editorial Direction' },
+                    { num: '04', label: 'Creative Direction' },
                   ].map((item, idx) => (
                     <div
                       key={item.num}
