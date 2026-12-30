@@ -108,9 +108,9 @@ export function Navbar() {
             <Link
               to="/design"
               className="font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)]"
-              data-cursor="DESIGN"
+              data-cursor="GRAPHICS"
             >
-              Design
+              Graphics
             </Link>
 
             {/* Photography Dropdown */}
@@ -125,7 +125,7 @@ export function Navbar() {
                 className="flex items-center gap-1 py-2 font-archivo text-[11px] font-medium tracking-[0.08em] uppercase text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-primary)]"
                 data-cursor="PHOTO"
               >
-                Portraits
+                Photography
                 <ChevronDown
                   className={`h-3 w-3 transition-transform duration-300 ${
                     photoDropdown ? 'rotate-180 text-[var(--accent-primary)]' : ''
@@ -285,7 +285,7 @@ export function Navbar() {
               to="/design"
               className="border-t border-[var(--border-rule)] py-4 text-left text-[clamp(2rem,8vw,2.75rem)] font-medium leading-[1.08] tracking-[-0.02em] text-[var(--text-primary)] transition-colors hover:text-[var(--accent-primary)]"
             >
-              Design Archive
+              Graphics Archive
             </Link>
 
             <Link
@@ -299,7 +299,7 @@ export function Navbar() {
               to="/photography/minindu"
               className="border-t border-[var(--border-rule)] py-4 text-left text-[clamp(2rem,8vw,2.75rem)] font-medium leading-[1.08] tracking-[-0.02em] text-[var(--text-primary)] transition-colors hover:text-[var(--accent-primary)]"
             >
-              Portraits
+              Photography
             </Link>
 
             <button
